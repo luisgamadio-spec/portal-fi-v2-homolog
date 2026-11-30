@@ -147,6 +147,12 @@
   function tituloForm(r) { return ligado(r) && r.modelo ? r.modelo : 'Proposta nº ' + r.proposta; }
   function podePedirRetorno(r) { return pode('pode_solicitar_retorno') && r.faixa !== 'NORMAL' && !retornoAberto(r); }
   function fatTxt(r) { return (r.faturamento_desde_inicio ? 'até ' : '') + data(r.faturamento); }
+  // 30/11/2026 (Luis, correção A): proposta que chegou a PAGA sem o Portal tê-la visto FATURADA numa carga. Texto discreto,
+  // explicação no title. curto = lista/cartão; longo = "+ detalhes".
+  var ENTRE_CARGAS_TXT = 'Faturada e paga entre duas cargas da Base 03: o Portal não a viu como FATURADA, por isso a data de faturamento é a do pagamento. Não entra na média de dias por banco.';
+  function marcaEntre(r, longo) {
+    return r && r.entre_cargas ? ' <small class="fatEntreTxt" title="' + esc(ENTRE_CARGAS_TXT) + '">' + (longo ? 'faturada e paga entre cargas' : 'entre cargas') + '</small>' : '';
+  }
   function badge(f) { return '<span class="fatBadge fat' + f + '">' + esc(FAIXA_LABEL[f] || f) + '</span>'; }
   function soma(l) { return l.reduce(function (s, r) { return s + Number(r.financiado || 0); }, 0); }
   // 18/11/2026 (Luis, opção A): "financiado" = líquido da Base 02 ("Valor Serviço") pelo chassi. Sem essa ligação vem o valor
@@ -515,7 +521,7 @@
       '<td class="fatQuebra" title="' + esc(loja(r.loja)) + '">' + esc(loja(r.loja)) + '</td>' +
       '<td class="fatColBanco">' + bancoTxt(r) + '</td>' +
       '<td class="fatNum">' + finTxt(r, brl) + '</td>' +
-      '<td class="fatNum fatOpc">' + esc(fatTxt(r)) + '</td>' +
+      '<td class="fatNum fatOpc">' + esc(fatTxt(r)) + marcaEntre(r) + '</td>' +
       '<td class="fatColJust">' + estadoJust(r) + estadoRetorno(r) + '</td>' +
       '<td class="fatColSit"><div class="fatSitLinha">' + acoesLinha(r) + faltaTxt(r) + '</div></td>' +
       '<td class="fatColSeta">' + SETA + '</td></tr>';
@@ -527,7 +533,7 @@
       '<p class="fatMono fatCartaoChassi">' + esc(chassiDe(r)) + ' ' + seloOrigem(r) + '</p>' +
       (pedeJust(r) || r.retorno ? '<p class="fatCartaoSit">' + (pedeJust(r) ? estadoJust(r) : '') + estadoRetorno(r) + '</p>' : '') +
       '<dl><div><dt>Loja</dt><dd>' + esc(loja(r.loja)) + '</dd></div><div><dt>Banco</dt><dd>' + esc(r.banco || '—') + (r.subsidiado ? ' · ' + marcaSubs(r) : '') + '</dd></div>' +
-      '<div><dt>Financiado</dt><dd>' + finTxt(r, brl) + '</dd></div><div><dt>Faturamento</dt><dd>' + esc(fatTxt(r)) + '</dd></div>' +
+      '<div><dt>Financiado</dt><dd>' + finTxt(r, brl) + '</dd></div><div><dt>Faturamento</dt><dd>' + esc(fatTxt(r)) + marcaEntre(r) + '</dd></div>' +
       (r.subsidiado ? '<div><dt>Rebate</dt><dd>' + (r.rebate ? esc(brl2(r.rebate.valor)) : '—') + '</dd></div>' : '') + '</dl>' +
       (acoesLinha(r) || faltaTxt(r) ? '<div class="fatCartaoAcoes">' + acoesLinha(r) + faltaTxt(r) + '</div>' : '') + '</li>';
   }
@@ -630,7 +636,7 @@
         blocos +
         '<dl class="fatDetLista">' +
         item('Cliente', esc(r.cliente || '—')) + item('Vendedor', esc(vendedorDe(r))) +
-        item('Data de inclusão', esc(dataLonga(r.inclusao))) + item('Data de faturamento', esc(dataLonga(r.faturamento))) +
+        item('Data de inclusão', esc(dataLonga(r.inclusao))) + item('Data de faturamento', esc(dataLonga(r.faturamento)) + marcaEntre(r, true)) +
         item('Pagamento identificado em', esc(dataLonga(r.pagamento_relatorio))) +
         item('Chassi', '<span class="fatMono">' + esc(chassiDe(r)) + '</span>') + item('Ligação do chassi', seloOrigem(r)) +
         item('Modelo', esc(seLigado(r, r.modelo))) + item('Loja', esc(loja(r.loja))) + item('Banco/Financeira', esc(r.banco || '—')) +
