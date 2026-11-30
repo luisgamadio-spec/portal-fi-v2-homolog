@@ -402,17 +402,19 @@
       '<td class="fatQuebra" title="' + esc(loja(r.loja)) + '">' + esc(loja(r.loja)) + '</td>' +
       '<td class="fatColBanco">' + bancoTxt(r) + '</td>' +
       '<td class="fatNum">' + finTxt(r) + '</td>' +
-      '<td class="fatNum fatOpc">' + esc(data(r.faturamento)) + '</td>' +
+      '<td class="fatNum fatOpc">' + esc(data(r.faturamento)) + marcaEntre(r) + '</td>' +
       '<td class="fatNum fatOpc">' + (p ? esc(data(p.data_credito)) : '<span class="modMuted">—</span>') + '</td>' +
       '<td class="fatColConta">' + (p ? '<span class="fatQuebra" title="' + esc(loja(p.conta_loja)) + '">' + esc(loja(p.conta_loja)) + '</span>' + marcaOutra(r) : '<span class="modMuted">—</span>') + '</td>' +
       '<td class="fatNum">' + creditoTxt(r) + '</td>' +
-      '<td class="fatColSit"><div class="fatSitLinha">' + botaoPag(r) + botaoReb(r) + faltaTxt(r) + '</div></td>' +
+      '<td class="fatColSit"><div class="fatSitLinha">' + botaoPag(r) + botaoReb(r) + faltaTxt(r) +
+        // abaixo de 1280 px a coluna "Faturada em" some; a marca passa para a situação (CSS .fatEntreSit)
+        (r.entre_cargas ? marcaEntre(r).replace('class="fatEntreTxt"', 'class="fatEntreTxt fatEntreSit"') : '') + '</div></td>' +
       '<td class="fatColSeta">' + SETA + '</td></tr>';
   }
   function cartaoPagoHtml(r) {
     var p = r.pagamento;
     return '<li class="fatCartao fatCartaoPago fatAbre' + (aCompletar(r) ? ' fatFalta' : '') + '"' + abre(r) + '><div class="fatCartaoTopo"><span class="fatBadge fatPAGA">Paga</span>' +
-      '<span class="fatCartaoDias">faturada ' + esc(data(r.faturamento)) + SETA + '</span></div>' +
+      '<span class="fatCartaoDias">faturada ' + esc(data(r.faturamento)) + marcaEntre(r) + SETA + '</span></div>' +
       '<p class="fatCartaoModelo">' + esc(seLigado(r, r.modelo)) + '</p>' +
       '<p class="fatMono fatCartaoChassi">' + esc(chassiDe(r)) + ' ' + seloOrigem(r) + '</p>' +
       '<dl><div><dt>Loja</dt><dd>' + esc(loja(r.loja)) + '</dd></div><div><dt>Banco</dt><dd>' + esc(r.banco || '—') + (r.subsidiado ? ' · ' + marcaSubs(r) : '') + '</dd></div>' +
@@ -526,7 +528,7 @@
       '<td class="fatQuebra" title="' + esc(loja(r.loja)) + '">' + esc(loja(r.loja)) + '</td>' +
       '<td class="fatColBanco">' + bancoTxt(r) + '</td>' +
       '<td class="fatNum">' + finTxt(r, brl) + '</td>' +
-      '<td class="fatNum fatOpc">' + esc(fatTxt(r)) + marcaEntre(r) + '</td>' +
+      '<td class="fatNum fatOpc">' + esc(fatTxt(r)) + '</td>' +
       '<td class="fatColJust">' + estadoJust(r) + estadoRetorno(r) + '</td>' +
       '<td class="fatColSit"><div class="fatSitLinha">' + acoesLinha(r) + faltaTxt(r) + '</div></td>' +
       '<td class="fatColSeta">' + SETA + '</td></tr>';
@@ -538,7 +540,7 @@
       '<p class="fatMono fatCartaoChassi">' + esc(chassiDe(r)) + ' ' + seloOrigem(r) + '</p>' +
       (pedeJust(r) || r.retorno ? '<p class="fatCartaoSit">' + (pedeJust(r) ? estadoJust(r) : '') + estadoRetorno(r) + '</p>' : '') +
       '<dl><div><dt>Loja</dt><dd>' + esc(loja(r.loja)) + '</dd></div><div><dt>Banco</dt><dd>' + esc(r.banco || '—') + (r.subsidiado ? ' · ' + marcaSubs(r) : '') + '</dd></div>' +
-      '<div><dt>Financiado</dt><dd>' + finTxt(r, brl) + '</dd></div><div><dt>Faturamento</dt><dd>' + esc(fatTxt(r)) + marcaEntre(r) + '</dd></div>' +
+      '<div><dt>Financiado</dt><dd>' + finTxt(r, brl) + '</dd></div><div><dt>Faturamento</dt><dd>' + esc(fatTxt(r)) + '</dd></div>' +
       (r.subsidiado ? '<div><dt>Rebate</dt><dd>' + (r.rebate ? esc(brl2(r.rebate.valor)) : '—') + '</dd></div>' : '') + '</dl>' +
       (acoesLinha(r) || faltaTxt(r) ? '<div class="fatCartaoAcoes">' + acoesLinha(r) + faltaTxt(r) + '</div>' : '') + '</li>';
   }
