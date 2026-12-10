@@ -66,5 +66,7 @@ window.NX_INTELLIGENCE_CONFIG = {
   // Pages homologation hostname as HOMOLOGATION, never production.
   // Exact string match only (environment-guard.js uses indexOf, not a
   // pattern) -- no wildcard, no *.github.io.
-  authorizedHomologationHostnames: ['luisgamadio-spec.github.io']
+  authorizedHomologationHostnames: ['luisgamadio-spec.github.io'],
+  // 10/12/2026 (Luis): Brabus IA da homologação = função própria. A produção segue em brabus-intelligence.
+  biFunction: 'brabus-intelligence-homolog'
 };

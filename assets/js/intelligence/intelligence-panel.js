@@ -91,9 +91,16 @@
 
   function config() { return window.NX_INTELLIGENCE_CONFIG || {}; }
 
+  // 10/12/2026 (Luis): a homologação tem a própria função (brabus-intelligence-homolog), escolhida pela
+  // configuração do site (biFunction). Sem esse campo — produção — continua brabus-intelligence.
+  function nomeDaFuncao() {
+    var f = config().biFunction;
+    return (typeof f === 'string' && /^brabus-intelligence(-homolog)?$/.test(f)) ? f : 'brabus-intelligence';
+  }
+
   function endpoint() {
     var url = config().supabaseUrl;
-    return url ? String(url).replace(/\/$/, '') + '/functions/v1/brabus-intelligence' : null;
+    return url ? String(url).replace(/\/$/, '') + '/functions/v1/' + nomeDaFuncao() : null;
   }
 
   function accessToken() {
