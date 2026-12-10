@@ -11,7 +11,7 @@
   var sh = null; // utilitários do shell: esc, errorStateHtml, renderPanel, renderNxModal, clearNxModal, fieldRow, SU_VM, filtroSelectHtml
   var st = {
     loading: false, loaded: false, error: null, dados: null,
-    filtros: { preset: '30d', dtIni: '', dtFim: '', loja: '', departamento: '', perfil: '', busca: '' },
+    filtros: { preset: '30d', dtIni: '', dtFim: '', loja: '', departamento: '', perfil: '', busca: '', ambiente: 'producao' },
     ordenacao: 'ultimo_uso_desc', nuncaAberto: false, drawerId: null
   };
 
@@ -24,7 +24,7 @@
   }
   function load() {
     st.loading = true; st.error = null; sh.renderPanel();
-    window.NX_MASTER_IA_USAGE_PROVIDER.loadUsage(st.filtros.dtIni, st.filtros.dtFim).then(function (d) {
+    window.NX_MASTER_IA_USAGE_PROVIDER.loadUsage(st.filtros.dtIni, st.filtros.dtFim, st.filtros.ambiente).then(function (d) {
       st.dados = d; st.loading = false; st.loaded = true; sh.renderPanel();
     }, function (err) {
       st.loading = false; st.loaded = false; st.error = err || { state: 'RPC_ERROR' }; sh.renderPanel();
@@ -66,7 +66,11 @@
     var txtEst = 'De 02/10/2026' + (ini ? ' até ' + esc(sh.SU_VM.fmtDateTimeBR(ini)) : ' até agora') +
       ', as perguntas são <b>estimadas</b> pela auditoria da Brabus IA (ferramentas da mesma conversa com menos de 60 s entre si contam como 1 pergunta); perguntas respondidas sem ferramenta não aparecem nesse período.';
     var txtReg = ini ? ' A partir de ' + esc(sh.SU_VM.fmtDateTimeBR(ini)) + ', cada pergunta é registrada (sem o texto).' : ' O registro por pergunta começa na primeira pergunta feita depois da atualização da Brabus IA de 26/10/2026.';
-    return '<div class="note suBanner suBannerOk"><b>Só utilização — o texto das perguntas nunca é guardado.</b><p class="maSubtle">' + txtEst + txtReg + '</p></div>';
+    var txtAmb = d.ambiente === 'homolog'
+      ? ' <b>Vendo a homologação</b>: perguntas da Brabus IA de teste e dos usuários de teste — não são uso real.' +
+        (d.sem_marcacao ? ' ' + d.sem_marcacao + ' pergunta(s) sem marcação (feitas em 10/12, antes da marcação; não dá para saber o ambiente).' : '')
+      : ' Mostrando só a produção (uso real).';
+    return '<div class="note suBanner suBannerOk"><b>Só utilização — o texto das perguntas nunca é guardado.</b><p class="maSubtle">' + txtEst + txtReg + txtAmb + '</p></div>';
   }
 
   function html() {
@@ -80,6 +84,9 @@
     out += '<div class="suPresetGroup">' + presets.map(function (p) {
       return '<button type="button" class="' + (f.preset === p[0] ? 'modBtn' : 'modBtnGhost') + ' iaPresetBtn" data-preset="' + p[0] + '">' + p[1] + '</button>';
     }).join('') + '<button type="button" class="modBtnGhost" id="iaExportBtn">Exportar XLSX</button></div>';
+    out += '<div class="suPresetGroup" role="group" aria-label="Ambiente">' + [['producao', 'Produção'], ['homolog', 'Homologação']].map(function (a) {
+      return '<button type="button" class="' + (f.ambiente === a[0] ? 'modBtn' : 'modBtnGhost') + ' iaAmbBtn" data-amb="' + a[0] + '" aria-pressed="' + (f.ambiente === a[0]) + '">' + a[1] + '</button>';
+    }).join('') + '</div>';
     out += '<div class="modFilters">' +
       '<div class="modField"><label for="iaDtIni">Data inicial</label><input type="date" id="iaDtIni" value="' + esc(f.dtIni) + '"></div>' +
       '<div class="modField"><label for="iaDtFim">Data final</label><input type="date" id="iaDtFim" value="' + esc(f.dtFim) + '"></div>' +
@@ -166,7 +173,7 @@
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dados.length ? dados : [{ 'Aviso': 'Nenhuma pergunta no período.' }]), 'Utilizacao');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(nunca.length ? nunca : [{ 'Aviso': 'Todos os usuários com acesso já utilizaram.' }]), 'Nunca utilizaram');
-    XLSX.writeFile(wb, 'utilizacao_brabus_ia_' + st.filtros.dtIni + '_a_' + st.filtros.dtFim + '.xlsx');
+    XLSX.writeFile(wb, 'utilizacao_brabus_ia_' + (st.filtros.ambiente === 'homolog' ? 'homologacao_' : '') + st.filtros.dtIni + '_a_' + st.filtros.dtFim + '.xlsx');
   }
 
   function setPreset(p) {
@@ -179,6 +186,9 @@
     on('iaRetryBtn', 'click', load);
     document.querySelectorAll('.iaPresetBtn').forEach(function (el) { el.addEventListener('click', function () { setPreset(el.getAttribute('data-preset')); }); });
     on('iaExportBtn', 'click', exportar);
+    document.querySelectorAll('.iaAmbBtn').forEach(function (el) { el.addEventListener('click', function () {
+      var a = el.getAttribute('data-amb'); if (a === st.filtros.ambiente) return; st.filtros.ambiente = a; load();
+    }); });
     on('iaDtIni', 'change', function (e) { st.filtros.preset = 'custom'; st.filtros.dtIni = e.target.value; load(); });
     on('iaDtFim', 'change', function (e) { st.filtros.preset = 'custom'; st.filtros.dtFim = e.target.value; load(); });
     on('iaLoja', 'change', function (e) { st.filtros.loja = e.target.value; sh.renderPanel(); });
