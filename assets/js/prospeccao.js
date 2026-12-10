@@ -24,6 +24,16 @@
   var DEPS = [{ v: 'NOVOS', label: 'Novos' }, { v: 'SEMINOVOS', label: 'Seminovos' }];
   var TIPO_LABEL = { NOVOS_LINEAR: 'Novos Linear', NOVOS_BALAO: 'Novos Balão', SEMINOVOS_LINEAR: 'Seminovos Linear', SEMINOVOS_BALAO: 'Seminovos Balão' };
   var POR_PAGINA = 50;
+  // 10/12/2026 (Luis): andamento de cada contrato. Quem vê o contrato muda a situação; tudo fica no histórico (+ Detalhes).
+  var SIT = { A_CONTATAR: 'A contatar', EM_CONTATO: 'Em contato', RETORNAR: 'Retornar em', EM_NEGOCIACAO: 'Em negociação', VENDIDO: 'Vendido',
+              SEM_INTERESSE: 'Sem interesse', SEM_CONTATO: 'Sem contato', NAO_CONTATAR: 'Não contatar' };
+  var SIT_ORDEM = ['A_CONTATAR', 'EM_CONTATO', 'RETORNAR', 'EM_NEGOCIACAO', 'VENDIDO', 'SEM_INTERESSE', 'SEM_CONTATO'];
+  var GRUPOS = [{ v: 'ABERTOS', label: 'Abertos', dica: 'A contatar, em contato, em negociação e retornos de hoje' },
+                { v: 'AGENDADOS', label: 'Retornos agendados', curto: 'Agendados', dica: 'Retornar em uma data futura: voltam sozinhos para os abertos no dia' },
+                { v: 'ENCERRADOS', label: 'Encerrados', dica: 'Vendido, sem interesse, sem contato e não contatar' },
+                { v: 'PARADOS', label: 'Parados', gestor: true, dica: 'A contatar/em contato há 7 dias ou mais sem mudança, em negociação há 15 dias ou mais, vendido sem confirmação da base há 60 dias ou mais' },
+                { v: 'TODOS', label: 'Todos', dica: 'Todos os contratos da faixa' }];
+  var MOTIVOS = { TELEFONE_ERRADO: 'telefone errado', NAO_ATENDE: 'não atende' };
   var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
   var outletRef = null, S = null, buscaTimer = null;
@@ -99,14 +109,20 @@
     var f = S.filtros;
     return { p_tipo: null, p_faixa: f.faixa, p_loja: f.loja || null, p_banco: null, p_vendedor: f.vendedor || null,
              p_limite: POR_PAGINA, p_deslocamento: desloc || 0, p_abrir: !S.abriuTela, p_busca: f.busca || null, p_ocultar_novo: !!f.ocultarNovo,
-             p_departamento: f.departamento || 'PADRAO' };   // 'PADRAO' = o banco escolhe o departamento do usuário
+             p_departamento: f.departamento || 'PADRAO',   // 'PADRAO' = o banco escolhe o departamento do usuário
+             p_andamento: f.andamento || 'ABERTOS' };
   }
   function carregar() {
     S.carregando = true; S.erro = null; render();
     return rpc('prospeccao_painel', params(0)).then(function (d) {
+      var primeira = !S.dados;
       S.abriuTela = true; S.dados = d; S.lista = (d && d.lista) || []; S.carregando = false;
       if (d && d.departamento) S.filtros.departamento = d.departamento;
       S.aberto = null; S.det = {}; S.sel = {};
+      // depois de salvar um andamento: o contrato continua aberto se ainda estiver na lista
+      var reabrir = S.reabrir; S.reabrir = null;
+      if (reabrir && contrato(reabrir)) { abrir(reabrir); S.focarOp = reabrir; }
+      if (primeira && d && d.pode_resumo_equipe) carregarResumo();
       render();
     }).catch(function (e) {
       S.carregando = false;
@@ -132,8 +148,48 @@
     var titulo = S.dados && S.dados.perfil === 'VENDEDOR' ? 'Meus clientes com financiamento terminando' : 'Prospecção · Financiamentos terminando';
     return '<header class="pspTopo"><div><h1 class="pspTitulo">' + titulo + '</h1>' +
       '<p class="pspSub">Contratos pagos de financiamento F&amp;I, por data de término.</p></div>' +
+      '<div class="pspTopoAcoes">' +
+      (S.dados && S.dados.pode_resumo_equipe ? '<button type="button" class="modBtn modBtnSecondary" data-acao="resumo-equipe">Resumo da equipe</button>' : '') +
       (S.dados && S.dados.pode_exportar ? '<button type="button" class="modBtn modBtnSecondary pspExportar" data-acao="exportar"' + (S.exportando ? ' disabled' : '') + '>' + (S.exportando ? 'Exportando…' : 'Exportar') + '</button>' : '') +
-      '</header>';
+      '</div></header>';
+  }
+  // ---- andamento: filtro por grupo (abre em "Abertos"), alerta de parados e etiqueta da situação
+  function gruposHtml() {
+    var c = (S.dados && S.dados.andamento_contagem) || {}, atual = S.filtros.andamento || 'ABERTOS', h = '<div class="pspGrupos" role="group" aria-label="Andamento">';
+    GRUPOS.forEach(function (g) {
+      if (g.gestor && !gestor()) return;
+      var on = atual === g.v, n = Number(c[g.v] || 0);
+      h += '<button type="button" class="pspGrupo' + (on ? ' isOn' : '') + (g.v === 'PARADOS' && n ? ' isAlerta' : '') + '" data-acao="grupo" data-v="' + g.v + '" aria-pressed="' + on + '" title="' + esc(g.dica) + '">' +
+        '<span class="pspLongo">' + g.label + '</span><span class="pspCurto">' + (g.curto || g.label) + '</span> <b>' + num(n) + '</b></button>';
+    });
+    h += '</div>';
+    var hojeN = Number(c.RETORNO_HOJE || 0);
+    if (hojeN && atual === 'ABERTOS') h += '<p class="pspRetHoje" role="status"><b>' + plural(hojeN, 'cliente para retornar hoje', 'clientes para retornar hoje') + '</b> nesta faixa: ' + (hojeN === 1 ? 'está' : 'estão') + ' no topo da lista.</p>';
+    return h;
+  }
+  function alertaParadosHtml() {
+    var r = S.resumo && S.resumo.dados; if (!gestor() || !r || !r.alertas) return '';
+    var a = r.alertas, partes = [];
+    if (Number(a.parados_7)) partes.push('<b>' + num(a.parados_7) + '</b> a contatar ou em contato há 7 dias ou mais sem mudança');
+    if (Number(a.parados_negociacao_15)) partes.push('<b>' + num(a.parados_negociacao_15) + '</b> em negociação há 15 dias ou mais');
+    if (Number(a.vendido_sem_confirmacao_60)) partes.push('<b>' + num(a.vendido_sem_confirmacao_60) + '</b> ' + (Number(a.vendido_sem_confirmacao_60) === 1 ? 'vendido' : 'vendidos') + ' sem confirmação da base há 60 dias ou mais');
+    if (!partes.length) return '';
+    return '<div class="pspAviso pspAlerta" role="status"><p><b>Contratos parados</b> (todas as faixas): ' + partes.join(' · ') + '.</p>' +
+      '<div class="pspAvisoAcoes"><button type="button" class="modBtn modBtnSecondary" data-acao="grupo" data-v="' + (S.filtros.andamento === 'PARADOS' ? 'ABERTOS' : 'PARADOS') + '">' +
+      (S.filtros.andamento === 'PARADOS' ? 'Ver os abertos' : 'Ver os parados') + '</button></div></div>';
+  }
+  function diasTxt(n) { return Number(n) === 1 ? '1 dia' : num(n) + ' dias'; }
+  function sitTag(r) {
+    var s = r.situacao || 'A_CONTATAR', t = '';
+    if (r.nao_contatar) return '';   // a marca "não contatar" já aparece
+    if (s === 'EM_CONTATO') t = '<span class="pspTag sit">em contato' + (r.tentativas ? ' · ' + plural(r.tentativas, 'tentativa', 'tentativas') : '') + '</span>';
+    else if (s === 'RETORNAR') t = r.retorno_vencido ? '<span class="pspTag red">retornar hoje</span>' : '<span class="pspTag sit">retornar em ' + dt(r.retornar_em) + '</span>';
+    else if (s === 'EM_NEGOCIACAO') t = '<span class="pspTag ok">em negociação</span>';
+    else if (s === 'VENDIDO') t = r.vendido_confirmado ? '<span class="pspTag ok">vendido · confirmado pela base</span>' : '<span class="pspTag amb">vendido · aguardando a base</span>';
+    else if (s === 'SEM_INTERESSE') t = '<span class="pspTag">sem interesse' + (r.reabrir_em ? ' · volta em ' + dt(r.reabrir_em) : '') + '</span>';
+    else if (s === 'SEM_CONTATO') t = '<span class="pspTag">sem contato' + (r.reabrir_em ? ' · volta em ' + dt(r.reabrir_em) : '') + '</span>';
+    if (r.parado && gestor()) t += '<span class="pspTag amb">' + (s === 'VENDIDO' ? 'sem confirmação' : 'parado') + ' há ' + diasTxt(r.dias_sem_mudanca) + '</span>';
+    return t;
   }
   function faixasHtml() {
     var h = '<nav class="pspFaixas" aria-label="Faixas de término">';
@@ -175,7 +231,7 @@
     return h;
   }
   function etiquetas(r) {
-    return (r.proprio && gestor() ? '<span class="pspTag ok">seu cliente</span>' : '') + (r.pj ? '<span class="pspTag">PJ</span>' : '') + (r.ja_fez_novo ? '<span class="pspTag amb">já fez novo contrato</span>' : '') +
+    return sitTag(r) + (r.proprio && gestor() ? '<span class="pspTag ok">seu cliente</span>' : '') + (r.pj ? '<span class="pspTag">PJ</span>' : '') + (r.ja_fez_novo ? '<span class="pspTag amb">já fez novo contrato</span>' : '') +
       (r.nao_contatar ? '<span class="pspTag red">não contatar</span>' : '');
   }
   function vendedorHtml(r) {
@@ -258,7 +314,7 @@
             (ve.entrada != null ? '<dt>Entrada</dt><dd>' + brl(ve.entrada) + (ve.entrada_aproximada ? ' <span class="pspTag" title="Valor do veículo menos o financiado da Base 03, que inclui tarifas e às vezes acessórios">aproximada</span>' : '') + '</dd>' : '') +
             (g && r.ligacao ? '<dt>Ligação</dt><dd>' + (r.ligacao === 'FANDI' ? 'pelo vendedor informado no FANDI' : 'pelo ' + (r.ligacao === 'DOCUMENTO' ? 'documento' : 'nome') + ' do cliente') + '</dd>' : '') + '</dl>'
          : '<p class="pspVazio">Dados do veículo não disponíveis para este contrato.</p>') +
-      '</section></div>' +
+      '</section></div>' + andamentoHtml(r, d) +
       '<footer class="pspDetRodape"><div class="pspDoc">' +
       (d.revelado ? '<span class="pspDocTxt">' + esc(d.revelado) + '</span> <span class="pspMini">consulta registrada</span>'
         : (r.pode_revelar ? '<span class="pspDocTxt">' + esc(r.documento || '') + '</span> <button type="button" class="modBtn modBtnSecondary modBtnSm" data-acao="revelar" data-op="' + esc(r.op_codigo) + '">Revelar ' + (r.pj ? 'CNPJ' : 'CPF/CNPJ') + '</button>'
@@ -274,9 +330,152 @@
     }
     return h + '</footer></div>';
   }
+  // ---- andamento no "+ Detalhes": situação atual, formulário (quem vê o contrato pode mudar) e histórico
+  function isoLocal(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dataHora(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso); if (isNaN(d)) return dt(iso);
+    return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function form(op, r) {
+    S.form = S.form || {};
+    if (!S.form[op]) {
+      var s = r.situacao || 'A_CONTATAR';
+      S.form[op] = { sit: s === 'A_CONTATAR' ? 'EM_CONTATO' : s, tentativa: s === 'A_CONTATAR' || s === 'EM_CONTATO' || s === 'RETORNAR', data: '', motivo: '', obs: '' };
+    }
+    return S.form[op];
+  }
+  function andamentoHtml(r, d) {
+    var a = (d.dados && d.dados.andamento) || {}, hist = (d.dados && d.dados.historico) || [], s = a.situacao || r.situacao || 'A_CONTATAR';
+    var tent = Number(a.tentativas != null ? a.tentativas : r.tentativas) || 0, op = r.op_codigo;
+    var atual = '<b>' + esc(SIT[s] || s) + '</b>';
+    if (s === 'RETORNAR' && a.retornar_em) atual += ' ' + dt(a.retornar_em);
+    if (s === 'VENDIDO') atual += a.vendido_confirmado ? ' · confirmado pela base' + (a.vendido_data ? ' (contrato novo de ' + dt(a.vendido_data) + ')' : '') +
+      (a.vendido_por ? ' · vendeu: ' + esc(nomeP(a.vendido_por)) : ' · <span class="pspTag amb">vendedor não identificado</span>') : ' · aguardando confirmação da base';
+    if ((s === 'SEM_INTERESSE' || s === 'SEM_CONTATO') && a.reabrir_em) atual += ' · volta para "A contatar" em ' + dt(a.reabrir_em);
+    var linhaAtual = '<p class="pspAndAtual">Situação: ' + atual + (tent ? ' · ' + plural(tent, 'tentativa', 'tentativas') + (a.ultima_tentativa_em ? ', a última em ' + dataHora(a.ultima_tentativa_em) : '') : '') +
+      (a.atualizado_por && a.atualizado_em ? ' <span class="pspMini">· atualizado por ' + esc(nomeP(a.atualizado_por)) + ' em ' + dataHora(a.atualizado_em) + '</span>' : '') + '</p>';
+    var h = '<section class="pspAnd" aria-label="Andamento"><h4>Andamento</h4>' + linhaAtual;
+    if (r.nao_contatar) h += '<p class="pspVazio">Cliente marcado para não contatar: o andamento não muda enquanto a marca estiver ativa.</p>';
+    else if (s === 'VENDIDO' && a.vendido_confirmado) h += '<p class="pspVazio">Venda confirmada pela base: o andamento está encerrado.</p>';
+    else h += andamentoFormHtml(r, op, s, tent);
+    if (hist.length) {
+      h += '<details class="pspHist"' + (S.histAberto && S.histAberto[op] ? ' open' : '') + ' data-op="' + esc(op) + '"><summary>Histórico (' + num(hist.length) + ')</summary><ol>' + hist.map(function (x) {
+        var quem = x.origem === 'BASE' ? 'Base' : (x.origem === 'ROTINA' ? 'Rotina' : esc(nomeP(x.por) || '—') + (x.perfil ? ' <span class="pspMini">(' + esc(x.perfil.charAt(0) + x.perfil.slice(1).toLowerCase()) + ')</span>' : ''));
+        var mud = x.de && x.de !== x.para ? esc(SIT[x.de] || x.de) + ' → ' + esc(SIT[x.para] || x.para) : esc(SIT[x.para] || x.para);
+        var extra = [];
+        if (x.tentativa) extra.push('tentativa de contato');
+        if (x.retornar_em) extra.push('retornar em ' + dt(x.retornar_em));
+        if (x.motivo) extra.push(MOTIVOS[x.motivo] || x.motivo);
+        return '<li><span class="pspHistQuando">' + dataHora(x.em) + '</span> <span>' + quem + ': ' + mud + (extra.length ? ' · ' + extra.join(' · ') : '') + '</span>' +
+          (x.observacao ? '<q class="pspHistObs">' + esc(x.observacao) + '</q>' : '') + '</li>';
+      }).join('') + '</ol></details>';
+    }
+    return h + '</section>';
+  }
+  function andamentoFormHtml(r, op, s, tent) {
+    var f = form(op, r), amanha = new Date(hoje().getTime() + 86400000), limite = new Date(hoje().getTime() + 365 * 86400000);
+    var ops = SIT_ORDEM.filter(function (x) { return x !== 'A_CONTATAR' || s !== 'A_CONTATAR'; });
+    var h = '<div class="pspAndForm" data-op="' + esc(op) + '"><div class="pspAndOps" role="radiogroup" aria-label="Nova situação">' + ops.map(function (x) {
+      var on = f.sit === x;
+      return '<button type="button" role="radio" aria-checked="' + on + '" class="pspAndOp' + (on ? ' isOn' : '') + '" data-acao="and-sit" data-op="' + esc(op) + '" data-v="' + x + '">' +
+        (x === 'A_CONTATAR' ? 'Voltar para A contatar' : esc(SIT[x])) + '</button>';
+    }).join('') + '</div><div class="pspAndCampos">';
+    if (f.sit === 'RETORNAR') h += '<label class="pspAndCampo"><span>Retornar em</span><input type="date" data-campo="andData" data-op="' + esc(op) + '" min="' + isoLocal(amanha) + '" max="' + isoLocal(limite) + '" value="' + esc(f.data) + '"></label>';
+    if (f.sit === 'SEM_CONTATO') {
+      var podeNao = tent + (f.tentativa ? 1 : 0) >= 3;
+      h += '<label class="pspAndCampo"><span>Motivo</span><select data-campo="andMotivo" data-op="' + esc(op) + '"><option value="">Escolha…</option>' +
+        '<option value="TELEFONE_ERRADO"' + (f.motivo === 'TELEFONE_ERRADO' ? ' selected' : '') + '>Telefone errado</option>' +
+        '<option value="NAO_ATENDE"' + (f.motivo === 'NAO_ATENDE' ? ' selected' : '') + (podeNao ? '' : ' disabled') + '>Não atende' + (podeNao ? '' : ' (só depois de 3 tentativas)') + '</option></select></label>';
+    }
+    if (f.sit !== 'A_CONTATAR') h += '<label class="pspCheck pspAndTent"><input type="checkbox" data-campo="andTent" data-op="' + esc(op) + '"' + (f.tentativa ? ' checked' : '') + '> Foi uma tentativa de contato (ligação ou mensagem)</label>';
+    h += '</div><label class="pspAndObs"><span>Observação <span class="pspMini">(opcional)</span></span>' +
+      '<textarea rows="2" maxlength="200" data-campo="andObs" data-op="' + esc(op) + '" placeholder="Ex.: pediu proposta do modelo novo; prefere contato à tarde">' + esc(f.obs) + '</textarea>' +
+      '<span class="pspAndAviso">Não escreva CPF, telefone ou e-mail do cliente: se aparecerem, são apagados ao salvar. <span class="pspAndConta" data-op="' + esc(op) + '">' + num(f.obs.length) + '/200</span></span></label>' +
+      (f.erro ? '<div class="modErrorState pspAndErro" role="alert">' + esc(f.erro) + '</div>' : '') +
+      '<div class="pspAndBotoes">' +
+      (s !== 'VENDIDO' ? '<button type="button" class="modBtn modBtnSecondary modBtnSm" data-acao="and-tentativa" data-op="' + esc(op) + '"' + (f.enviando ? ' disabled' : '') + ' title="Registra uma tentativa sem mudar a situação (A contatar vira Em contato)">+ Tentativa sem resposta</button>' : '') +
+      '<button type="button" class="modBtn modBtnPrimary modBtnSm" data-acao="and-salvar" data-op="' + esc(op) + '"' + (f.enviando ? ' disabled' : '') + '>' + (f.enviando ? 'Salvando…' : 'Salvar andamento') + '</button></div></div>';
+    return h;
+  }
+  function salvarAndamento(op, soTentativa) {
+    var r = contrato(op); if (!r) return;
+    var f = form(op, r), s = r.situacao || 'A_CONTATAR', corpo;
+    if (soTentativa) {
+      corpo = { p_op: op, p_situacao: (s === 'A_CONTATAR' || s === 'VENDIDO') ? 'EM_CONTATO' : s, p_observacao: f.obs || null, p_tentativa: true,
+                p_retornar_em: s === 'RETORNAR' ? r.retornar_em : null, p_motivo: null };
+      if (s === 'RETORNAR' && r.retorno_vencido) corpo.p_situacao = 'EM_CONTATO';   // o retorno de hoje já aconteceu
+      if (s === 'SEM_CONTATO' || s === 'SEM_INTERESSE') corpo.p_situacao = 'EM_CONTATO';
+    } else {
+      if (f.sit === 'RETORNAR' && !f.data) { f.erro = 'Escolha a data do retorno.'; render(); return; }
+      if (f.sit === 'SEM_CONTATO' && !f.motivo) { f.erro = 'Escolha o motivo: telefone errado ou não atende.'; render(); return; }
+      corpo = { p_op: op, p_situacao: f.sit, p_observacao: f.obs || null, p_tentativa: f.sit !== 'A_CONTATAR' && !!f.tentativa,
+                p_retornar_em: f.sit === 'RETORNAR' ? f.data : null, p_motivo: f.sit === 'SEM_CONTATO' ? f.motivo : null };
+    }
+    f.enviando = true; f.erro = null; render();
+    rpc('prospeccao_andamento_mudar', corpo).then(function (res) {
+      delete S.form[op];
+      var p = corpo.p_situacao, txt = 'Andamento salvo: ' + (SIT[p] || p) + (corpo.p_tentativa ? ' (tentativa registrada)' : '') + '.';
+      if (p === 'RETORNAR') txt += ' O contrato sai dos abertos e volta sozinho em ' + dt(corpo.p_retornar_em) + ', no topo da lista.';
+      if (p === 'SEM_INTERESSE' || p === 'SEM_CONTATO') txt += ' Volta para "A contatar" daqui a 6 meses.';
+      if (p === 'VENDIDO') txt += ' Fica aguardando a confirmação da base (contrato novo do cliente).';
+      if (res && res.observacao_mascarada) txt += ' Removemos da observação dados do cliente (CPF, telefone ou e-mail).';
+      S.msg = txt; S.reabrir = op;
+      if (S.resumo) carregarResumo();
+      // o formulário só é montado de novo com a situação nova (a lista recarregada)
+      return Promise.resolve(carregar()).then(function () { delete S.form[op]; render(); });
+    }).catch(function (e) { f.enviando = false; f.erro = (e && e.message) || 'Não foi possível salvar.'; render(); });
+  }
+  // ---- resumo da equipe (Gerente, Analista e Master): por vendedor no período + alertas
+  function periodoDe(k) {
+    var h = hoje(), ini, fim = h;
+    if (k === 'MES_PASSADO') { ini = new Date(h.getFullYear(), h.getMonth() - 1, 1); fim = new Date(h.getFullYear(), h.getMonth(), 0); }
+    else if (k === '90') ini = new Date(h.getTime() - 89 * 86400000);
+    else if (k === '365') ini = new Date(h.getTime() - 365 * 86400000);
+    else ini = new Date(h.getFullYear(), h.getMonth(), 1);
+    return { ini: isoLocal(ini), fim: isoLocal(fim) };
+  }
+  function carregarResumo() {
+    var k = (S.resumo && S.resumo.periodo) || 'MES', p = periodoDe(k);
+    S.resumo = { periodo: k, carregando: true, aberto: S.resumo && S.resumo.aberto, dados: S.resumo && S.resumo.dados };
+    render();
+    return rpc('prospeccao_resumo_equipe', { p_ini: p.ini, p_fim: p.fim }).then(function (d) {
+      if (!S.resumo || S.resumo.periodo !== k) return;
+      S.resumo.dados = d; S.resumo.carregando = false; S.resumo.erro = null; render();
+    }).catch(function (e) { if (S.resumo) { S.resumo.carregando = false; S.resumo.erro = (e && e.message) || 'Não foi possível carregar o resumo.'; render(); } });
+  }
+  function resumoHtml() {
+    var R = S.resumo; if (!R || !R.aberto) return '';
+    var d = R.dados, per = [['MES', 'Este mês'], ['MES_PASSADO', 'Mês passado'], ['90', 'Últimos 90 dias'], ['365', 'Últimos 12 meses']];
+    var h = '<div class="pspModalFundo" data-acao="fechar-resumo"></div><div class="pspModal pspModalLargo" role="dialog" aria-modal="true" aria-labelledby="pspResTit">' +
+      '<div class="pspResTopo"><h3 id="pspResTit">Resumo da equipe</h3><select data-campo="resumoPeriodo" aria-label="Período">' +
+      per.map(function (p) { return '<option value="' + p[0] + '"' + (R.periodo === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select></div>';
+    if (d && d.periodo) h += '<p class="pspMini">De ' + dt(d.periodo.ini) + ' a ' + dt(d.periodo.fim) + '. Só os contratos que você vê.' + (R.carregando ? ' Atualizando…' : '') + '</p>';
+    if (R.erro) h += '<div class="modErrorState">' + esc(R.erro) + '</div>';
+    else if (!d) h += '<div class="modLoadingState">Carregando…</div>';
+    else {
+      var lin = (d.por_vendedor || []).slice().sort(function (a, b) { return nomeP(a.vendedor).localeCompare(nomeP(b.vendedor), 'pt-BR'); });
+      var col = [['contatados', 'Contatados'], ['em_negociacao', 'Em negociação'], ['vendidos', 'Vendidos'], ['vendidos_nao_confirmados', 'Vendido não confirmado'], ['sem_interesse', 'Sem interesse']];
+      var tot = {}; col.forEach(function (c) { tot[c[0]] = lin.reduce(function (s, x) { return s + Number(x[c[0]] || 0); }, 0); });
+      h += '<div class="pspRes" role="table" aria-label="Resumo por vendedor"><div class="pspResLinha pspResCab" role="row"><span role="columnheader">Vendedor</span>' +
+        col.map(function (c) { return '<span role="columnheader">' + c[1] + '</span>'; }).join('') + '</div>' +
+        lin.map(function (x) {
+          return '<div class="pspResLinha" role="row"><span class="pspResNome" role="cell">' + esc(nomeP(x.vendedor)) + '</span>' +
+            col.map(function (c) { var n = Number(x[c[0]] || 0); return '<span role="cell" data-rot="' + c[1] + '"' + (n ? '' : ' class="isZero"') + '>' + num(n) + '</span>'; }).join('') + '</div>';
+        }).join('') +
+        '<div class="pspResLinha pspResTotal" role="row"><span class="pspResNome" role="cell">Total</span>' + col.map(function (c) { return '<span role="cell" data-rot="' + c[1] + '">' + num(tot[c[0]]) + '</span>'; }).join('') + '</div></div>';
+      if (Number(d.vendidos_vendedor_nao_identificado)) h += '<p class="pspResNI"><b>' + plural(d.vendidos_vendedor_nao_identificado, 'venda confirmada', 'vendas confirmadas') + ' com vendedor não identificado</b> no período: não ' + (Number(d.vendidos_vendedor_nao_identificado) === 1 ? 'conta' : 'contam') + ' para nenhum vendedor.</p>';
+      h += '<p class="pspMini pspResNota">Contatados e Sem interesse: mudanças feitas no período. Vendidos: confirmados pela base, pela data do contrato novo. Em negociação e Vendido não confirmado: situação de hoje.</p>';
+    }
+    return h + '<div class="pspModalAcoes"><button type="button" class="modBtn modBtnSecondary" data-acao="fechar-resumo">Fechar</button></div></div>';
+  }
   function listaHtml() {
     var d = S.dados, total = Number(d.total_filtrado || 0), g = gestor();
     if (!S.lista.length) {
+      var grp = S.filtros.andamento || 'ABERTOS';
+      if (grp === 'AGENDADOS') return '<div class="pspEstado"><b>Nenhum retorno agendado nesta faixa.</b><span>Ao escolher "Retornar em", o contrato sai dos abertos e volta sozinho na data.</span></div>';
+      if (grp === 'ENCERRADOS') return '<div class="pspEstado"><b>Nenhum contrato encerrado nesta faixa.</b><span>Vendido, sem interesse, sem contato e não contatar aparecem aqui.</span></div>';
+      if (grp === 'PARADOS') return '<div class="pspEstado"><b>Nenhum contrato parado nesta faixa.</b><span>Veja as outras faixas ou os abertos.</span></div>';
       if (!g && sem_nenhum()) return '<div class="pspEstado"><b>Você ainda não tem clientes atribuídos.</b><span>Fale com seu gerente.</span></div>';
       if (!g) return '<div class="pspEstado"><b>Você não tem clientes nesta faixa.</b><span>Veja as outras faixas.</span></div>';
       return '<div class="pspEstado"><b>Nenhum contrato com estes filtros.</b><span>Mude a faixa ou limpe os filtros.</span></div>';
@@ -287,7 +486,7 @@
       '<th>Cliente</th><th class="pspNum">Termina</th><th class="pspNum">Paga hoje</th><th class="pspNum">Parcela final</th>' + (g ? '<th>Vendedor</th>' : '') + '<th><span class="pspSr">Abrir</span></th></tr></thead><tbody>' +
       S.lista.map(linhaHtml).join('') + '</tbody></table>' +
       '<div class="pspCartoes">' + (g ? '<label class="pspCheck pspSelTodosM"><input type="checkbox" data-acao="sel-todos"' + (todosSel ? ' checked' : '') + '> Selecionar todos os mostrados</label>' : '') + S.lista.map(cartaoHtml).join('') + '</div>' +
-      '<div class="pspMais"><span>Mostrando <b>' + num(S.lista.length) + '</b> de <b>' + num(total) + '</b> · ordenados por quem termina primeiro</span>' +
+      '<div class="pspMais"><span>Mostrando <b>' + num(S.lista.length) + '</b> de <b>' + num(total) + '</b> · retornos de hoje primeiro, depois quem termina primeiro</span>' +
       (S.lista.length < total ? '<button type="button" class="modBtn modBtnSecondary" data-acao="mais"' + (S.carregandoMais ? ' disabled' : '') + '>' + (S.carregandoMais ? 'Carregando…' : 'Carregar mais') + '</button>' : '') + '</div>';
     return h;
   }
@@ -333,15 +532,17 @@
 
   function render() {
     if (!outletRef) return;
+    // guarda o "aberto" do histórico (details) entre redesenhos
+    Array.prototype.forEach.call(outletRef.querySelectorAll('details.pspHist'), function (el) { S.histAberto = S.histAberto || {}; S.histAberto[el.getAttribute('data-op')] = el.open; });
     var h = '<div class="pspPagina' + (gestor() ? ' isGestor' : ' isVendedor') + '">';
     if (S.erro && !S.dados) h += topoHtml() + '<div class="modErrorState">' + esc(S.erro) + ' <button type="button" class="modBtn modBtnSecondary" data-acao="recarregar">Tentar novamente</button></div>';
     else if (!S.dados) h += topoHtml() + '<div class="modLoadingState">Carregando…</div>';
     else {
-      h += topoHtml() + faixasHtml() + avisoDistribuirHtml() + filtrosHtml() +
+      h += topoHtml() + alertaParadosHtml() + faixasHtml() + gruposHtml() + avisoDistribuirHtml() + filtrosHtml() +
         (S.msg ? '<div class="pspMsg" role="status">' + esc(S.msg) + ' <button type="button" class="pspLinkSec" data-acao="fechar-msg">ok</button></div>' : '') +
         (S.carregando ? '<div class="modLoadingState pspAtualizando">Atualizando…</div>' : '') + listaHtml();
     }
-    h += '</div>' + barraSelHtml() + dividirHtml() + confirmarTrocaHtml();
+    h += '</div>' + barraSelHtml() + dividirHtml() + confirmarTrocaHtml() + resumoHtml();
     var foco = document.activeElement, focoBusca = foco && foco.classList && foco.classList.contains('pspBusca'), pos = focoBusca ? foco.selectionStart : null;
     outletRef.innerHTML = h;
     if (focoBusca) { var b = outletRef.querySelector('.pspBusca'); if (b) { b.focus(); try { b.setSelectionRange(pos, pos); } catch (e) { /* */ } } }
@@ -447,16 +648,25 @@
     var H = window.NX_XLSX_EXPORT_HELPER, f = S.filtros;
     if (!H) { S.msg = 'Exportação indisponível nesta página.'; render(); return; }
     S.exportando = true; render();
-    rpc('prospeccao_exportar', { p_tipo: null, p_faixa: f.faixa, p_loja: f.loja || null, p_banco: null, p_vendedor: f.vendedor || null, p_departamento: f.departamento || null }).then(function (d) {
+    rpc('prospeccao_exportar', { p_tipo: null, p_faixa: f.faixa, p_loja: f.loja || null, p_banco: null, p_vendedor: f.vendedor || null, p_departamento: f.departamento || null,
+                                 p_andamento: f.andamento || 'ABERTOS' }).then(function (d) {
       var linhas = ((d && d.lista) || []).map(function (r) {
         return [r.cliente || '', loja(r.loja), TIPO_LABEL[r.tipo] || r.tipo, r.banco || '', Number(r.parcelas) || 0, Number(r.valor_parcela) || 0,
                 H.excelDateValue(r.data_contrato) || '', H.excelDateValue(r.data_fim) || '', r.balao_valor != null ? Number(r.balao_valor) : '',
                 nomeP(r.vendedor) || 'Sem vendedor', r.vendedor_origem === 'ATRIBUICAO' ? 'Atribuído' : (r.vendedor_origem === 'VENDA' ? (r.vendedor_saiu ? 'Venda original · vendedor saiu' : 'Venda original') : ''),
                 nomeP(r.vendedor_original) || '',
-                r.pj ? 'Sim' : '', r.ja_fez_novo ? 'Sim' : '', r.nao_contatar ? 'Sim' : ''];
+                r.pj ? 'Sim' : '', r.ja_fez_novo ? 'Sim' : '', r.nao_contatar ? 'Sim' : '',
+                // 10/12/2026: andamento (as observações NUNCA saem na exportação)
+                r.nao_contatar ? 'Não contatar' : (SIT[r.situacao] || 'A contatar'), Number(r.tentativas) || 0,
+                r.ultima_tentativa_em ? H.excelDateValue(isoLocal(new Date(r.ultima_tentativa_em))) || '' : '',
+                r.situacao === 'RETORNAR' && r.retornar_em ? H.excelDateValue(r.retornar_em) || '' : '',
+                r.situacao === 'VENDIDO' ? (r.vendido_confirmado ? 'Confirmado pela base' : 'Aguardando a base') : '',
+                r.vendido_confirmado ? (nomeP(r.vendido_por) || 'Não identificado') : '',
+                r.parado ? 'Sim' : ''];
       });
-      var cab = ['Cliente', 'Loja', 'Tipo', 'Banco', 'Parcelas', 'Parcela', 'Contrato', 'Termina', 'Parcela final', 'Vendedor', 'Origem do vendedor', 'Vendedor da venda original', 'PJ', 'Já fez novo contrato', 'Não contatar'];
-      H.downloadWorkbook(cab, linhas, 'Prospecção', 'Prospeccao_' + H.excelFileStamp() + '.xlsx', { moneyCols: ['Parcela', 'Parcela final'], dateCols: ['Contrato', 'Termina'] });
+      var cab = ['Cliente', 'Loja', 'Tipo', 'Banco', 'Parcelas', 'Parcela', 'Contrato', 'Termina', 'Parcela final', 'Vendedor', 'Origem do vendedor', 'Vendedor da venda original', 'PJ', 'Já fez novo contrato', 'Não contatar',
+                 'Situação', 'Tentativas', 'Última tentativa', 'Retornar em', 'Venda', 'Quem vendeu', 'Parado'];
+      H.downloadWorkbook(cab, linhas, 'Prospecção', 'Prospeccao_' + H.excelFileStamp() + '.xlsx', { moneyCols: ['Parcela', 'Parcela final'], dateCols: ['Contrato', 'Termina', 'Última tentativa', 'Retornar em'] });
       S.exportando = false; render();
     }).catch(function (e) { S.exportando = false; S.msg = (e && e.message) || 'Não foi possível exportar.'; render(); });
   }
@@ -471,6 +681,15 @@
     if (a === 'sel') { e.stopPropagation(); S.sel[op] = alvo.checked; atualizarBarra(); return; }
     if (a === 'sel-todos') { var marcar = alvo.checked; S.lista.forEach(function (r) { S.sel[r.op_codigo] = marcar; }); atualizarBarra(); return; }
     if (a === 'faixa') { S.filtros.faixa = alvo.getAttribute('data-v'); carregar(); return; }
+    // andamento
+    if (a === 'grupo') { var gv = alvo.getAttribute('data-v'); if (gv === (S.filtros.andamento || 'ABERTOS') && !alvo.closest('.pspAlerta')) return; S.filtros.andamento = gv; carregar(); return; }
+    if (a === 'and-sit') { var rr = contrato(op); if (!rr) return; var ff = form(op, rr); ff.sit = alvo.getAttribute('data-v'); ff.erro = null;
+      if (ff.sit === 'VENDIDO' || ff.sit === 'SEM_INTERESSE' || ff.sit === 'A_CONTATAR') ff.tentativa = false; render(); return; }
+    if (a === 'and-salvar') { salvarAndamento(op, false); return; }
+    if (a === 'and-tentativa') { salvarAndamento(op, true); return; }
+    if (a === 'resumo-equipe') { S.resumo = S.resumo || { periodo: 'MES' }; S.resumo.aberto = true; if (!S.resumo.dados || S.resumo.erro) carregarResumo(); else render();
+      var fx = outletRef.querySelector('.pspModal select'); if (fx) fx.focus(); return; }
+    if (a === 'fechar-resumo') { S.resumo.aberto = false; render(); return; }
     if (a === 'dep') {
       var novo = alvo.getAttribute('data-v'); if (novo === S.filtros.departamento) return;
       S.filtros.departamento = novo;
@@ -516,9 +735,25 @@
     var c = e.target.getAttribute('data-campo'); if (!c) return;
     if (c === 'loja' || c === 'vendedor') { S.filtros[c] = e.target.value; carregar(); }
     else if (c === 'ocultarNovo') { S.filtros.ocultarNovo = e.target.checked; carregar(); }
+    else if (c === 'resumoPeriodo') { S.resumo.periodo = e.target.value; carregarResumo(); }
+    else if (c === 'andData' || c === 'andMotivo' || c === 'andTent') {
+      var op = e.target.getAttribute('data-op'), r = contrato(op); if (!r) return;
+      var f = form(op, r); f.erro = null;
+      if (c === 'andData') f.data = e.target.value;
+      else if (c === 'andMotivo') f.motivo = e.target.value;
+      else { f.tentativa = e.target.checked; render(); }   // muda o "Não atende" (3 tentativas)
+    }
   }
   function onInput(e) {
-    if (e.target.getAttribute('data-campo') !== 'busca') return;
+    var campo = e.target.getAttribute('data-campo');
+    if (campo === 'andObs') {   // sem redesenhar (não perde o cursor): só o contador
+      var op = e.target.getAttribute('data-op'), r = contrato(op); if (!r) return;
+      form(op, r).obs = e.target.value;
+      Array.prototype.forEach.call(outletRef.querySelectorAll('.pspAndConta[data-op="' + op + '"]'), function (x) { x.textContent = e.target.value.length + '/200'; });
+      Array.prototype.forEach.call(outletRef.querySelectorAll('textarea[data-campo="andObs"][data-op="' + op + '"]'), function (x) { if (x !== e.target) x.value = e.target.value; });
+      return;
+    }
+    if (campo !== 'busca') return;
     S.filtros.busca = e.target.value;
     clearTimeout(buscaTimer); buscaTimer = setTimeout(carregar, 350);   // a busca vai ao banco: procura na faixa inteira
   }
@@ -526,6 +761,7 @@
     if (!outletRef || !document.body.contains(outletRef)) return;
     if (e.key === 'Escape' && S.confirmarTroca) { S.confirmarTroca = null; render(); return; }
     if (e.key === 'Escape' && S.dividir) { S.dividir = null; render(); return; }
+    if (e.key === 'Escape' && S.resumo && S.resumo.aberto) { S.resumo.aberto = false; render(); return; }
     var linha = e.target.closest && e.target.closest('.pspLinha');
     if (linha && (e.key === 'Enter' || e.key === ' ') && e.target === linha) { e.preventDefault(); S.focarOp = linha.getAttribute('data-op'); abrir(S.focarOp); }
   }
@@ -556,9 +792,10 @@
       if (outletRef !== outlet) { outlet.addEventListener('click', onClick); outlet.addEventListener('change', onChange); outlet.addEventListener('input', onInput); }
       if (!outletRef) document.addEventListener('keydown', onKey);
       outletRef = outlet;
-      S = { filtros: { faixa: 'PROX_30', departamento: '', loja: '', vendedor: '', busca: '', ocultarNovo: false },
+      S = { filtros: { faixa: 'PROX_30', departamento: '', loja: '', vendedor: '', busca: '', ocultarNovo: false, andamento: 'ABERTOS' },
             dados: null, lista: [], erro: null, msg: null, carregando: false, carregandoMais: false, exportando: false,
-            aberto: null, det: {}, sel: {}, barra: null, dividir: null, abriuTela: false, cacheVend: {} };
+            aberto: null, det: {}, sel: {}, barra: null, dividir: null, abriuTela: false, cacheVend: {},
+            form: {}, histAberto: {}, resumo: null, reabrir: null };
       return carregar();
     }
   };

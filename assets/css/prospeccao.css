@@ -124,7 +124,74 @@
 .pspOk { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(46,160,67,.14); color: #8fd19e; font-size: 13px; }
 .pspModalAcoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
+/* ---- andamento (10/12/2026) */
+.pspTopoAcoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+.pspGrupos { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 10px; }
+.pspGrupo { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.03); color: var(--color-text-secondary, #c9c9cf);
+  font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.pspGrupo b { color: var(--color-text-primary, #f2f2f2); margin-left: 2px; }
+.pspGrupo:hover { border-color: rgba(255,255,255,.28); }
+.pspGrupo.isOn { background: rgba(255,255,255,.14); color: var(--color-text-primary, #f2f2f2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.pspGrupo.isAlerta b { color: #f5c451; }
+.pspGrupo:focus-visible, .pspAndOp:focus-visible { outline: 2px solid var(--color-accent-primary, #e30613); outline-offset: 2px; }
+.pspRetHoje { margin: -4px 0 10px; font-size: 13px; color: #ff7b82; }
+.pspAlerta { border-color: rgba(240,180,41,.45); }
+.pspTag.sit { background: rgba(120,160,255,.14); color: #a9c1ff; }
+.pspAnd { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.08); }
+.pspAnd h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--color-text-muted, #9a9aa2); }
+.pspAndAtual { margin: 0 0 10px; font-size: 13.5px; }
+.pspAndOps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.pspAndOp { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.04); color: inherit; font-size: 12.5px; cursor: pointer; }
+.pspAndOp.isOn { border-color: var(--color-accent-primary, #e30613); background: rgba(227,6,19,.10); box-shadow: inset 0 0 0 1px var(--color-accent-primary, #e30613); font-weight: 700; }
+.pspAndCampos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; margin-bottom: 8px; }
+.pspAndCampos:empty { display: none; }
+.pspAndCampo { display: inline-flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-secondary, #c9c9cf); }
+.pspAndCampo input, .pspAndCampo select { height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background-color: var(--mod-surface-elevated, #1c1c21); color: inherit; padding: 0 10px; font-size: 13px; color-scheme: dark; }
+.pspAndObs { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-secondary, #c9c9cf); max-width: 720px; }
+.pspAndObs textarea { width: 100%; box-sizing: border-box; min-height: 52px; resize: vertical; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: var(--mod-surface-elevated, #1c1c21);
+  color: inherit; padding: 8px 10px; font: inherit; font-size: 13px; }
+.pspAndAviso { font-size: 11.5px; color: #f5c451; display: flex; justify-content: space-between; gap: 10px; }
+.pspAndConta { color: var(--color-text-muted, #9a9aa2); flex: none; }
+.pspAndErro { margin-top: 8px; }
+.pspAndBotoes { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 10px; max-width: 720px; }
+.pspHist { margin-top: 12px; font-size: 13px; }
+.pspHist summary { cursor: pointer; color: var(--color-text-secondary, #c9c9cf); font-weight: 600; }
+.pspHist ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 900px; }
+.pspHist li { padding: 6px 10px; border-left: 2px solid rgba(255,255,255,.16); background: rgba(255,255,255,.025); border-radius: 0 6px 6px 0; }
+.pspHistQuando { color: var(--color-text-muted, #9a9aa2); font-size: 12px; margin-right: 4px; white-space: nowrap; }
+.pspHistObs { display: block; margin-top: 3px; color: var(--color-text-secondary, #c9c9cf); font-style: italic; quotes: "“" "”"; }
+/* resumo da equipe */
+.pspModalLargo { width: min(860px, calc(100vw - 24px)); }
+.pspResTopo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pspResTopo select { height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); padding: 0 10px; font-size: 13px; }
+.pspRes { margin-top: 10px; font-size: 13px; }
+.pspResLinha { display: grid; grid-template-columns: minmax(140px, 1.6fr) repeat(5, minmax(0, 1fr)); gap: 8px; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.07); align-items: center; }
+.pspResLinha > span:not(.pspResNome) { text-align: right; font-weight: 700; }
+.pspResLinha > span.isZero { color: var(--color-text-muted, #9a9aa2); font-weight: 400; }
+.pspResCab > span { font-size: 11px; text-transform: uppercase; letter-spacing: .3px; color: var(--color-text-muted, #9a9aa2); font-weight: 600 !important; }
+.pspResCab > span:first-child { text-align: left; }
+.pspResTotal { border-bottom: 0; border-top: 1px solid rgba(255,255,255,.18); }
+.pspResNome { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.pspResNI { margin: 10px 0 0; font-size: 13px; color: #f5c451; }
+.pspResNota { margin-top: 10px; }
+
 /* ---- celular */
+@media (max-width: 760px) {
+  .pspTopo { flex-wrap: wrap; } .pspTopoAcoes { width: 100%; justify-content: stretch; } .pspTopoAcoes .modBtn { flex: 1 1 0; }
+  .pspGrupos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -4px; }
+  .pspGrupos::-webkit-scrollbar { display: none; }
+  .pspGrupo { flex: none; height: 34px; }
+  .pspAndOps { display: grid; grid-template-columns: 1fr 1fr; }
+  .pspAndOp { min-height: 40px; }
+  .pspAndCampo { flex: 1 1 100%; } .pspAndCampo input, .pspAndCampo select { height: 40px; }
+  .pspAndBotoes .modBtn { flex: 1 1 0; min-height: 42px; }
+  .pspAndAviso { flex-direction: column; gap: 2px; }
+  .pspResCab { display: none; }
+  .pspResLinha { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px 6px; padding: 8px 2px; }
+  .pspResLinha .pspResNome { grid-column: 1 / -1; margin-bottom: 2px; }
+  .pspResLinha > span[data-rot] { display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; }
+  .pspResLinha > span[data-rot]::before { content: attr(data-rot); font-size: 9.5px; font-weight: 400; color: var(--color-text-muted, #9a9aa2); text-align: right; line-height: 1.15; }
+}
 @media (max-width: 760px) {
   .pspTitulo { font-size: 17px; } .pspSub { display: none; }
   .pspTopo { margin-bottom: 10px; }
