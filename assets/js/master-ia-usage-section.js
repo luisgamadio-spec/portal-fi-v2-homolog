@@ -11,7 +11,7 @@
   var sh = null; // utilitários do shell: esc, errorStateHtml, renderPanel, renderNxModal, clearNxModal, fieldRow, SU_VM, filtroSelectHtml
   var st = {
     loading: false, loaded: false, error: null, dados: null,
-    aval: null, avalErro: null, // 14/12/2026: gostei / não gostei (master_ia_avaliacoes_data)
+    aval: null, avalErro: null, avalCarregando: false, // 14/12/2026: gostei / não gostei (master_ia_avaliacoes_data)
     filtros: { preset: '30d', dtIni: '', dtFim: '', loja: '', departamento: '', perfil: '', busca: '', ambiente: 'producao' },
     ordenacao: 'ultimo_uso_desc', nuncaAberto: false, drawerId: null
   };
@@ -23,20 +23,36 @@
     if (!st.filtros.dtIni) { var p = sh.SU_VM.applyPreset('30d', null); st.filtros.dtIni = p.dtIni; st.filtros.dtFim = p.dtFim; }
     load();
   }
+  // 18/12/2026: número da carga mais recente; resposta de uma carga antiga (troca rápida de período ou ambiente) é descartada
+  var cargaAtual = 0;
   function load() {
-    st.loading = true; st.error = null; sh.renderPanel();
+    var carga = ++cargaAtual, f = st.filtros;
+    st.loading = true; st.error = null; st.aval = null; st.avalErro = null; st.avalCarregando = true; sh.renderPanel();
     var P = window.NX_MASTER_IA_USAGE_PROVIDER;
-    // avaliações em paralelo; se falhar (ex.: banco ainda sem a função), só a seção de avaliações avisa
-    var av = typeof P.loadAvaliacoes === 'function'
-      ? P.loadAvaliacoes(st.filtros.dtIni, st.filtros.dtFim, st.filtros.ambiente).then(function (a) { return { ok: a }; }, function (e) { return { erro: e || {} }; })
-      : Promise.resolve({ erro: { message: 'indisponível' } });
-    Promise.all([P.loadUsage(st.filtros.dtIni, st.filtros.dtFim, st.filtros.ambiente), av]).then(function (r) {
-      var d = r[0];
-      st.aval = r[1].ok || null; st.avalErro = r[1].erro || null;
+    // 18/12/2026: o uso é desenhado assim que chega; as avaliações, em paralelo, preenchem a própria seção quando
+    // chegarem (com o próprio "carregando"). Se elas falharem (ex.: banco ainda sem a função), só a seção delas avisa.
+    P.loadUsage(f.dtIni, f.dtFim, f.ambiente).then(function (d) {
+      if (carga !== cargaAtual) return;
       st.dados = d; st.loading = false; st.loaded = true; sh.renderPanel();
     }, function (err) {
+      if (carga !== cargaAtual) return;
       st.loading = false; st.loaded = false; st.error = err || { state: 'RPC_ERROR' }; sh.renderPanel();
     });
+    var av = typeof P.loadAvaliacoes === 'function'
+      ? P.loadAvaliacoes(f.dtIni, f.dtFim, f.ambiente)
+      : Promise.reject({ message: 'indisponível' });
+    av.then(function (a) {
+      if (carga !== cargaAtual) return;
+      st.aval = a; st.avalErro = null; st.avalCarregando = false; redesenhaAvaliacoes();
+    }, function (e) {
+      if (carga !== cargaAtual) return;
+      st.aval = null; st.avalErro = e || {}; st.avalCarregando = false; redesenhaAvaliacoes();
+    });
+  }
+  // só a seção das avaliações, se o uso já estiver na tela (senão ela entra junto com o uso)
+  function redesenhaAvaliacoes() {
+    var a = document.getElementById('iaAvalArea');
+    if (a) a.innerHTML = avaliacoesHtml();
   }
 
   function up(v) { return String(v || '').trim().toUpperCase(); }
@@ -141,7 +157,7 @@
         '<div class="udsCol udsColAcao"><button type="button" class="modBtnGhost iaDetailBtn" data-id="' + esc(l.usuario_id) + '">Ver detalhes</button></div></div>';
     }).join('');
     out += '<div class="udsList">' + head + (rows || '<p class="note" style="padding:16px">Nenhuma pergunta registrada para os filtros selecionados.</p>') + '</div>';
-    out += avaliacoesHtml();
+    out += '<div id="iaAvalArea">' + avaliacoesHtml() + '</div>';
     out += nuncaHtml(nunca);
     return out;
   }
@@ -175,7 +191,10 @@
   }
   function avaliacoesHtml() {
     var out = '<h3>Avaliações das respostas (gostei / não gostei)</h3>';
+    if (st.avalCarregando) return out + '<div class="modLoadingState"><span class="modLoadingDot"></span>Carregando avaliações...</div>';
     if (st.avalErro || !st.aval) return out + '<p class="note">Avaliações indisponíveis neste ambiente agora.</p>';
+    // 18/12/2026: com a pesquisa preenchida, avisa que ela filtrou só o uso, não estes números
+    if (up(st.filtros.busca)) out += '<p class="note">A pesquisa não vale para as avaliações: aqui elas aparecem só em totais, sem a pessoa (os filtros de loja, departamento e perfil valem).</p>';
     var f = { loja: st.filtros.loja, departamento: st.filtros.departamento, perfil: st.filtros.perfil, busca: '' };
     var resp = (st.aval.respostas || []).filter(function (x) { return confere(x, f); });
     var porFer = (st.aval.por_ferramenta || []).filter(function (x) { return confere(x, f); });
