@@ -83,10 +83,10 @@
     try { return crypto.randomUUID(); } catch (e) { return String(Date.now()) + Math.random().toString(16).slice(2); }
   }
 
-  var chat = { historico: [], sessao: novoId(), enviando: false };
+  var chat = { historico: [], sessao: novoId(), enviando: false, abertura: null, aberturaPedida: false };
 
   function resetChat() {
-    chat = { historico: [], sessao: novoId(), enviando: false };
+    chat = { historico: [], sessao: novoId(), enviando: false, abertura: null, aberturaPedida: false };
   }
 
   function config() { return window.NX_INTELLIGENCE_CONFIG || {}; }
@@ -134,6 +134,22 @@
         window.NX_AUTH_CORE.reportSessionExpired();
       }
       return r;
+    });
+  }
+
+  // 14/12/2026 (Passo 4): RPC do Portal com a sessão do usuário (só bi_avaliar). Sem texto: id da resposta + avaliação.
+  function rpcPortal(fn, params) {
+    var url = config().supabaseUrl;
+    return accessToken().then(function (token) {
+      if (!url || !token) throw new Error('sem sessão');
+      return fetch(String(url).replace(/\/$/, '') + '/rest/v1/rpc/' + fn, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, apikey: config().supabasePublishableKey || '' },
+        body: JSON.stringify(params)
+      });
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json().catch(function () { return null; });
     });
   }
 
@@ -1649,7 +1665,7 @@
     return d;
   }
 
-  function bolhaResposta(texto, ferramentas, blocos, avisoVoz, tempos) {
+  function bolhaResposta(texto, ferramentas, blocos, avisoVoz, tempos, msg) {
     var d = el('div', 'biMsg biMsgBot');
     var cards = renderBlocos(blocos);
     if (cards) { d.className += ' biMsgComCartoes'; d.appendChild(cards); }
@@ -1659,7 +1675,71 @@
     if (avisoVoz) d.appendChild(el('p', 'biAvisoVoz', String(avisoVoz)));
     var linhaTempos = tempos && temposVisiveis() ? linhaDeTempos(tempos) : null;
     if (linhaTempos) d.appendChild(linhaTempos);
+    var barra = barraAvaliacao(msg);
+    if (barra) d.appendChild(barra);
     return d;
+  }
+
+  /* AVALIAÇÃO (Passo 4, 14/12/2026): gostei / não gostei em cada resposta; no "não gostei", motivo opcional de
+     lista fixa. Grava só o identificador da resposta + a avaliação (o banco completa pessoa, perfil, loja,
+     ferramentas e ambiente). Nada de texto livre. Sem resposta_id (banco antigo), a barra não aparece. */
+  var MOTIVOS_AVALIACAO = [['numero_errado', 'Número errado'], ['nao_entendeu', 'Não entendeu a pergunta'], ['demorou', 'Demorou'], ['nao_respondeu', 'Não respondeu']];
+  var SVG_POLEGAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true" focusable="false">' +
+    '<path d="M7 11v9H4v-9h3zm2 9h7.6a2 2 0 0 0 2-1.6l1.2-6A2 2 0 0 0 17.8 10H14V6.5A2.5 2.5 0 0 0 11.5 4L9 11v9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+
+  function botaoAvaliacao(rotulo, ativo, invertido) {
+    var b = el('button', 'biAvBtn' + (ativo ? ' biAvOn' : '') + (invertido ? ' biAvBaixo' : ''));
+    b.type = 'button';
+    b.innerHTML = SVG_POLEGAR; // constante, sem texto do modelo
+    b.title = rotulo;
+    b.setAttribute('aria-label', rotulo);
+    b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+    return b;
+  }
+
+  function barraAvaliacao(m) {
+    var id = m && Number(m.resposta_id);
+    if (!id || !isFinite(id)) return null;
+    var box = el('div', 'biAvaliar');
+    function desenha() {
+      box.textContent = '';
+      var up = botaoAvaliacao('Gostei', m.avaliacao === 'gostei', false);
+      var dn = botaoAvaliacao('Não gostei', m.avaliacao === 'nao_gostei', true);
+      up.addEventListener('click', function () { avaliar(m, 'gostei', null, desenha); });
+      dn.addEventListener('click', function () { avaliar(m, 'nao_gostei', m.avaliacao === 'nao_gostei' ? m.motivo : null, desenha); });
+      box.appendChild(up); box.appendChild(dn);
+      if (m.avaliacao === 'gostei') box.appendChild(el('span', 'biAvObrigado', 'Obrigado pela avaliação.'));
+      if (m.avaliacao === 'nao_gostei') {
+        var mot = el('div', 'biAvMotivos');
+        mot.appendChild(el('span', 'biAvRotulo', 'O que houve? (opcional)'));
+        MOTIVOS_AVALIACAO.forEach(function (x) {
+          var on = m.motivo === x[0];
+          var b = el('button', 'biChipTag biAvMotivo' + (on ? ' biChipAccent' : ''), x[1]);
+          b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.addEventListener('click', function () { avaliar(m, 'nao_gostei', on ? null : x[0], desenha); });
+          mot.appendChild(b);
+        });
+        box.appendChild(mot);
+      }
+      if (m.avErro) box.appendChild(el('span', 'biAvErro', m.avErro));
+    }
+    desenha();
+    return box;
+  }
+
+  function avaliar(m, avaliacao, motivo, redesenha) {
+    if (m.avEnviando) return;
+    var antes = { a: m.avaliacao, mo: m.motivo };
+    m.avEnviando = true; m.avaliacao = avaliacao; m.motivo = motivo; m.avErro = null;
+    redesenha();
+    rpcPortal('bi_avaliar', { p_pergunta_id: Number(m.resposta_id), p_avaliacao: avaliacao, p_motivo: motivo }).then(function () {
+      m.avEnviando = false;
+    }, function () {
+      m.avEnviando = false; m.avaliacao = antes.a; m.motivo = antes.mo;
+      m.avErro = 'Não consegui registrar a avaliação agora. Tente de novo.';
+      redesenha();
+    });
   }
 
   // Dev-only timing line (backend `tempos`): hidden by default everywhere; shown only with
@@ -1718,7 +1798,43 @@
     if (body) body.scrollTop = body.scrollHeight;
   }
 
+  /* ABERTURA (Passo 5, 14/12/2026): ao abrir uma conversa vazia, a função devolve o cumprimento pelo primeiro nome
+     e pela hora de Brasília + 2 ou 3 atalhos pelo uso. Sem modelo de linguagem e sem contar como pergunta.
+     Falhou → fica a tela de sugestões de sempre. */
+  function bolhaAbertura(a) {
+    var d = el('div', 'biMsg biMsgBot biAbertura');
+    d.appendChild(el('p', null, a.cumprimento));
+    if (a.atalhos.length) {
+      var sug = el('div', 'biSugestoes');
+      a.atalhos.forEach(function (x) {
+        var b = el('button', 'biChip', x.rotulo);
+        b.type = 'button';
+        b.title = x.pergunta;
+        b.addEventListener('click', function () { enviar(x.pergunta); });
+        sug.appendChild(b);
+      });
+      d.appendChild(sug);
+    }
+    return d;
+  }
+
+  function carregarAbertura() {
+    if (chat.aberturaPedida || chat.abertura || chat.historico.length) return;
+    chat.aberturaPedida = true;
+    var conversa = chat;
+    chamarBi({ abertura: true }).then(function (r) {
+      if (conversa !== chat || r.status !== 200 || !r.j || typeof r.j.cumprimento !== 'string' || !r.j.cumprimento) return;
+      var atalhos = (Array.isArray(r.j.atalhos) ? r.j.atalhos : []).filter(function (x) {
+        return x && typeof x.rotulo === 'string' && typeof x.pergunta === 'string';
+      }).slice(0, 3);
+      chat.abertura = { cumprimento: String(r.j.cumprimento).slice(0, 120), atalhos: atalhos };
+      if (!chat.historico.length) renderConversa();
+    }, function () {});
+  }
+
   function renderVazio(lista) {
+    var drawer = document.getElementById('baiPanelDrawer');
+    if (drawer && !drawer.hidden) carregarAbertura();
     var vazio = el('div', 'biVazio');
     vazio.appendChild(el('p', null, 'Pergunte sobre planos, parcelas, entrada mínima, antecipação ou resultados. Por exemplo:'));
     var sug = el('div', 'biSugestoes');
@@ -1736,9 +1852,10 @@
     var lista = document.getElementById('biLista');
     if (!lista) return;
     lista.textContent = '';
-    if (!chat.historico.length) { renderVazio(lista); return; }
+    if (chat.abertura) lista.appendChild(bolhaAbertura(chat.abertura));
+    if (!chat.historico.length) { if (!chat.abertura) renderVazio(lista); rolar(); return; }
     chat.historico.forEach(function (m) {
-      lista.appendChild(m.papel === 'user' ? bolhaUsuario(m.texto) : bolhaResposta(m.texto, m.ferramentas, m.blocos));
+      lista.appendChild(m.papel === 'user' ? bolhaUsuario(m.texto) : bolhaResposta(m.texto, m.ferramentas, m.blocos, null, null, m));
     });
     rolar();
   }
@@ -1771,11 +1888,9 @@
 
     pedir(pergunta).then(function (j) {
       pensando.remove();
-      chat.historico.push(
-        { papel: 'user', texto: pergunta },
-        { papel: 'assistant', texto: j.resposta, ferramentas: j.ferramentas || [], blocos: Array.isArray(j.blocos) ? j.blocos : [] }
-      );
-      lista.appendChild(bolhaResposta(j.resposta, j.ferramentas, j.blocos, null, j.tempos));
+      var msgBot = { papel: 'assistant', texto: j.resposta, ferramentas: j.ferramentas || [], blocos: Array.isArray(j.blocos) ? j.blocos : [], resposta_id: j.resposta_id || null };
+      chat.historico.push({ papel: 'user', texto: pergunta }, msgBot);
+      lista.appendChild(bolhaResposta(j.resposta, j.ferramentas, j.blocos, null, j.tempos, msgBot));
     }).catch(function (e) {
       pensando.remove();
       lista.appendChild(bolhaErro((e && e.message) || String(e)));
@@ -2113,12 +2228,10 @@
       var pergunta = typeof j.transcricao === 'string' && j.transcricao.trim() ? j.transcricao.trim() : 'Pergunta por voz';
       bolha.className = 'biMsg biMsgUser';
       bolha.firstChild.textContent = pergunta;
-      chat.historico.push(
-        { papel: 'user', texto: pergunta },
-        { papel: 'assistant', texto: j.resposta, ferramentas: j.ferramentas || [], blocos: Array.isArray(j.blocos) ? j.blocos : [] }
-      );
+      var msgVoz = { papel: 'assistant', texto: j.resposta, ferramentas: j.ferramentas || [], blocos: Array.isArray(j.blocos) ? j.blocos : [], resposta_id: j.resposta_id || null };
+      chat.historico.push({ papel: 'user', texto: pergunta }, msgVoz);
       // text and cards right away; the voice follows piece by piece
-      var resposta = bolhaResposta(j.resposta, j.ferramentas, j.blocos, j.aviso_voz, j.tempos);
+      var resposta = bolhaResposta(j.resposta, j.ferramentas, j.blocos, j.aviso_voz, j.tempos, msgVoz);
       lista.appendChild(resposta);
       if (Array.isArray(j.fala_partes) && j.fala_partes.length) { partes = j.fala_partes; linhaTempos = resposta.querySelector('.biTempos'); }
       else if (j.audio && typeof j.audio.base64 === 'string' && j.audio.base64) falando = tocarResposta(j.audio); // older backend
@@ -2337,6 +2450,7 @@
     document.body.classList.add('bai-panel-open');
     var input = document.getElementById('biInput');
     if (input) input.focus();
+    if (!chat.historico.length && !chat.abertura) renderConversa(); // pede a abertura (cumprimento + atalhos)
     rolar();
     mostraDicaPrimeiraVez();
   }

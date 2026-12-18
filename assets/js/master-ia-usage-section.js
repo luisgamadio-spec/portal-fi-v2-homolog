@@ -11,6 +11,7 @@
   var sh = null; // utilitários do shell: esc, errorStateHtml, renderPanel, renderNxModal, clearNxModal, fieldRow, SU_VM, filtroSelectHtml
   var st = {
     loading: false, loaded: false, error: null, dados: null,
+    aval: null, avalErro: null, // 14/12/2026: gostei / não gostei (master_ia_avaliacoes_data)
     filtros: { preset: '30d', dtIni: '', dtFim: '', loja: '', departamento: '', perfil: '', busca: '', ambiente: 'producao' },
     ordenacao: 'ultimo_uso_desc', nuncaAberto: false, drawerId: null
   };
@@ -24,7 +25,14 @@
   }
   function load() {
     st.loading = true; st.error = null; sh.renderPanel();
-    window.NX_MASTER_IA_USAGE_PROVIDER.loadUsage(st.filtros.dtIni, st.filtros.dtFim, st.filtros.ambiente).then(function (d) {
+    var P = window.NX_MASTER_IA_USAGE_PROVIDER;
+    // avaliações em paralelo; se falhar (ex.: banco ainda sem a função), só a seção de avaliações avisa
+    var av = typeof P.loadAvaliacoes === 'function'
+      ? P.loadAvaliacoes(st.filtros.dtIni, st.filtros.dtFim, st.filtros.ambiente).then(function (a) { return { ok: a }; }, function (e) { return { erro: e || {} }; })
+      : Promise.resolve({ erro: { message: 'indisponível' } });
+    Promise.all([P.loadUsage(st.filtros.dtIni, st.filtros.dtFim, st.filtros.ambiente), av]).then(function (r) {
+      var d = r[0];
+      st.aval = r[1].ok || null; st.avalErro = r[1].erro || null;
       st.dados = d; st.loading = false; st.loaded = true; sh.renderPanel();
     }, function (err) {
       st.loading = false; st.loaded = false; st.error = err || { state: 'RPC_ERROR' }; sh.renderPanel();
@@ -133,7 +141,56 @@
         '<div class="udsCol udsColAcao"><button type="button" class="modBtnGhost iaDetailBtn" data-id="' + esc(l.usuario_id) + '">Ver detalhes</button></div></div>';
     }).join('');
     out += '<div class="udsList">' + head + (rows || '<p class="note" style="padding:16px">Nenhuma pergunta registrada para os filtros selecionados.</p>') + '</div>';
+    out += avaliacoesHtml();
     out += nuncaHtml(nunca);
+    return out;
+  }
+
+  /* 14/12/2026 (Passo 4): gostei / não gostei das respostas, por período (o mesmo da tela), por ferramenta e por
+     perfil, com os motivos do "não gostei". Só contagens: nada de pessoa nem de texto. Filtros de loja,
+     departamento e perfil valem aqui; a pesquisa por nome não (não há nome nas avaliações). */
+  var MOTIVOS = [['numero_errado', 'Número errado'], ['nao_entendeu', 'Não entendeu a pergunta'], ['demorou', 'Demorou'], ['nao_respondeu', 'Não respondeu'], ['', 'Sem motivo']];
+  function nomeFerramenta(f) { return f === 'sem_ferramenta' ? 'Conversa (sem ferramenta)' : String(f || '').replace(/_/g, ' '); }
+  function somaPor(lista, chave) {
+    var g = {};
+    lista.forEach(function (x) {
+      var k = chave(x); if (!g[k]) g[k] = { gostei: 0, nao_gostei: 0 };
+      g[k][x.avaliacao === 'gostei' ? 'gostei' : 'nao_gostei'] += x.qtd || 0;
+    });
+    return g;
+  }
+  function pct(a, b) { return a + b ? Math.round(100 * a / (a + b)) + '%' : '—'; }
+  function tabelaAval(titulo, rotuloCol, grupos, nome) {
+    var esc = sh.esc;
+    var ks = Object.keys(grupos).sort(function (a, b) { return (grupos[b].gostei + grupos[b].nao_gostei) - (grupos[a].gostei + grupos[a].nao_gostei) || a.localeCompare(b, 'pt-BR'); });
+    if (!ks.length) return '';
+    return '<h4>' + esc(titulo) + '</h4><div class="udsList iaAvalTabela"><div class="udsRow udsRowHead"><div class="udsMain">' + esc(rotuloCol) + '</div>' +
+      '<div class="udsCol udsColNum">Gostei</div><div class="udsCol udsColNum">Não gostei</div><div class="udsCol udsColNum">% gostei</div></div>' +
+      ks.map(function (k) {
+        var g = grupos[k];
+        return '<div class="udsRow"><div class="udsMain"><div class="udsName">' + esc(nome(k)) + '</div></div>' +
+          '<div class="udsCol udsColNum" data-label="Gostei">' + g.gostei + '</div><div class="udsCol udsColNum" data-label="Não gostei">' + g.nao_gostei + '</div>' +
+          '<div class="udsCol udsColNum" data-label="% gostei">' + pct(g.gostei, g.nao_gostei) + '</div></div>';
+      }).join('') + '</div>';
+  }
+  function avaliacoesHtml() {
+    var out = '<h3>Avaliações das respostas (gostei / não gostei)</h3>';
+    if (st.avalErro || !st.aval) return out + '<p class="note">Avaliações indisponíveis neste ambiente agora.</p>';
+    var f = { loja: st.filtros.loja, departamento: st.filtros.departamento, perfil: st.filtros.perfil, busca: '' };
+    var resp = (st.aval.respostas || []).filter(function (x) { return confere(x, f); });
+    var porFer = (st.aval.por_ferramenta || []).filter(function (x) { return confere(x, f); });
+    var tot = somaPor(resp, function () { return 'total'; }).total || { gostei: 0, nao_gostei: 0 };
+    out += '<div class="suKpiCards">' +
+      '<div class="pcCard"><div class="pcCardK">Gostei</div><div class="pcCardV" id="iaKpiGostei">' + tot.gostei + '</div></div>' +
+      '<div class="pcCard"><div class="pcCardK">Não gostei</div><div class="pcCardV" id="iaKpiNaoGostei">' + tot.nao_gostei + '</div></div>' +
+      '<div class="pcCard"><div class="pcCardK">% gostei</div><div class="pcCardV">' + pct(tot.gostei, tot.nao_gostei) + '</div></div></div>';
+    if (!tot.gostei && !tot.nao_gostei) return out + '<p class="note">Nenhuma resposta avaliada no período.</p>';
+    out += tabelaAval('Por ferramenta (uma resposta com duas ferramentas conta nas duas)', 'Ferramenta', somaPor(porFer, function (x) { return x.ferramenta; }), nomeFerramenta);
+    out += tabelaAval('Por perfil', 'Perfil', somaPor(resp, function (x) { return up(x.perfil) || '—'; }), function (k) { return k; });
+    var mot = {}; resp.filter(function (x) { return x.avaliacao === 'nao_gostei'; }).forEach(function (x) { var k = x.motivo || ''; mot[k] = (mot[k] || 0) + (x.qtd || 0); });
+    out += '<h4>Motivos do "não gostei"</h4><div class="udsCompareGrid iaTemas">' + MOTIVOS.filter(function (m) { return mot[m[0]]; }).map(function (m) {
+      return '<div class="udsCompareCard"><div class="udsCompareTitle">' + sh.esc(m[1]) + '</div><div class="udsCompareRow"><span>Respostas</span><b>' + mot[m[0]] + '</b></div></div>';
+    }).join('') + '</div>';
     return out;
   }
 
