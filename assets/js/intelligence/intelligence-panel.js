@@ -1559,7 +1559,13 @@
     card.appendChild(abas);
     paineis.forEach(function (p) { card.appendChild(p.painel); });
     seleciona(paineis.filter(function (p) { return p.taxa === inicial; })[0] || paineis[0], false);
-    card.appendChild(el('p', 'smFootnote', 'Rebate é o custo comercial da taxa subsidiada — nunca um desconto concedido ao cliente. Valor final de venda já considera o valor líquido para a loja. Taxa banco = taxa a cadastrar no banco (botão “Copiar Taxa Banco” do Simulador).'));
+    // 21/12/2026 (= tela): modelo e subsídio da montadora; o valor final desconta só o custo da loja.
+    var comSub = typeof b.modelo_subsidio === 'string' && num(b.subsidio_montadora_ate) != null;
+    var temCopia = linhas.some(function (l) { return 'taxa_banco_cadastrar_pct_am' in l; });
+    card.appendChild(el('p', 'smFootnote', 'Rebate é o custo comercial da taxa subsidiada — nunca um desconto concedido ao cliente. ' +
+      (comSub ? 'Modelo: ' + b.modelo_subsidio + ' (subsídio da montadora de até ' + fmt(b.subsidio_montadora_ate, 'brl') + '). Valor final de venda desconta só a parte da loja (rebate total − subsídio da montadora).'
+              : 'Valor final de venda já considera o valor líquido para a loja.') +
+      (temCopia ? ' Taxa banco = taxa a cadastrar no banco (botão “Copiar Taxa Banco” do Simulador).' : '')));
   }
 
   function linhaSub(rotulo, valor, enfase, sub) {
@@ -1588,9 +1594,36 @@
     c.appendChild(linhaSub('Parcela', fmt(l.parcela, 'brl')));
     c.appendChild(linhaSub('Rebate — custo comercial', fmt(l.rebate, 'brl'), true,
       num(l.rebate_pct_do_financiado) != null ? pct2(l.rebate_pct_do_financiado) + ' do valor financiado' : null));
+    divisaoSubsidio(c, l);
     c.appendChild(linhaSub('Valor final de venda', fmt(l.valor_final_venda, 'brl'), true));
     if (num(l.taxa_banco_cadastrar_pct_am) != null) c.appendChild(linhaSub('Taxa banco', NF_TAXA_BANCO.format(l.taxa_banco_cadastrar_pct_am) + '% a.m.'));
+    else if (typeof l.taxa_banco_aviso === 'string') c.appendChild(linhaSub('Taxa banco', l.taxa_banco_aviso));
     return c;
+  }
+
+  // 21/12/2026: mesma divisão da tela (subsidioDivisaoHtml do Simulador de Novos) — limite do modelo, quanto a montadora
+  // usa e o que falta (custo da loja, em vermelho) ou sobra (verde, custo da loja R$ 0). Só com os campos novos da IA.
+  function linhaSubsMsg(rotulo, valor, cls) {
+    var r = el('div', 'smSubsidiadaCardRow biSubsLinha' + (cls ? ' ' + cls : ''));
+    r.appendChild(el('span', 'kpiLabel', rotulo));
+    r.appendChild(el('strong', null, valor));
+    return r;
+  }
+  function divisaoSubsidio(c, l) {
+    var limite = num(l.subsidio_montadora_limite), usado = num(l.subsidio_montadora_usado), loja = num(l.custo_loja), rebate = num(l.rebate);
+    if (limite == null || usado == null || loja == null || rebate == null) return;
+    if (!(limite > 0)) {
+      c.appendChild(linhaSubsMsg('Montadora pode pagar', fmt(0, 'brl')));
+      c.appendChild(linhaSubsMsg('Falta (custo da loja)', fmt(loja, 'brl'), 'biSubsFalta'));
+      return;
+    }
+    c.appendChild(linhaSubsMsg('Montadora pode pagar', fmt(limite, 'brl')));
+    c.appendChild(linhaSubsMsg('Usando do limite', fmt(usado, 'brl')));
+    if (rebate > limite + 0.005) c.appendChild(linhaSubsMsg('Falta (custo da loja)', fmt(loja, 'brl'), 'biSubsFalta'));
+    else if (rebate < limite - 0.005) {
+      c.appendChild(linhaSubsMsg('Sobra do limite', fmt(limite - usado, 'brl'), 'biSubsSobra'));
+      c.appendChild(el('p', 'biSubsNota', 'Custo da loja: ' + fmt(0, 'brl')));
+    } else c.appendChild(el('p', 'biSubsIgual', 'Usa o limite inteiro — custo da loja: ' + fmt(0, 'brl')));
   }
 
   function planoSemestral(card, b) {
