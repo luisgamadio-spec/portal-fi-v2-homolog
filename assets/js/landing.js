@@ -342,7 +342,7 @@
     return '<div class="fResultadoMesCta">' +
       '<a class="fResultadoMesBtn" id="landingResultadoMesBtn" href="#/resultado-mes">' +
         '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3.2v9.6L13 8z" fill="currentColor"/></svg>' +
-        'Resultado do Mês' +
+        'Brabus Resultados' +
       '</a>' +
     '</div>';
   }

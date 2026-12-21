@@ -1,0 +1,4 @@
+PptxGenJS 4.0.1 (MIT, ver LICENSE), copiado do registro do npm (registry.npmjs.org/pptxgenjs/-/pptxgenjs-4.0.1.tgz) em 21/12/2026.
+Integridade conferida: sha512-TeJISr8wouAuXw4C1F/mC33xbZs/FuEG6nH9FG1Zj+nuPcGMP5YRHl6X+j3HSUnS1f3at6k75ZZXPMZlA5Lj9A==
+Só o arquivo dist/pptxgen.bundle.js (já inclui o JSZip), sem alteração. O .map não foi copiado.
+Usado só pelo Brabus Resultados (botão "Baixar em PowerPoint"), carregado sob demanda no clique.

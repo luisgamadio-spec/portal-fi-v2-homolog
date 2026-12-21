@@ -1,0 +1,1624 @@
+/* PORTAL-NEXT V2 — Brabus Resultados (21/12/2026). Substitui a tela do Resultado do Mês (rota e módulo continuam
+   #/resultado-mes e resultadoMes). Contrato com a função do servidor "resultado-mes":
+   brabus-banco-estrutura/supabase/brabus_resultados/CONTRATO.md.
+   - A pessoa pede qualquer recorte (escrevendo ou falando); a função responde em fluxo (NDJSON): buscando → pedido →
+     dados → apresentação → frases (com o áudio de cada uma) → fim. A tela não faz conta de negócio: só desenha o que
+     recebe. As cenas apontam para os dados por referência; o número vem dos conjuntos, nunca do texto da IA.
+   - 7 peças: numero, anel, linha_tempo, barras, comparativo, podio, tabela. Todas em 3D (fundo three.js; barras e pódio
+     com prismas de frente, proporcionais) e em 2D (mesmos números e o mesmo tempo).
+   - Uma cena por vez; a cena troca no começo da frase; legenda palavra por palavra pelo tempo de cada palavra.
+   - "Baixar em PowerPoint": PptxGenJS do próprio Portal, baixado só no clique; gráficos nativos editáveis.
+   - Microfone: o mesmo jeito da Brabus IA (toque para falar, toque de novo para enviar; Enter envia, Esc cancela; 1 s a
+     60 s). O áudio vai para a função, que devolve a transcrição no evento "buscando".
+   - "Resultado do mês até agora": toca a apresentação do Resultado do Mês (resultado-mes.js) e volta para cá. */
+(function () {
+  'use strict';
+
+  var BASE_JS = (document.currentScript && document.currentScript.src) ? new URL('./', document.currentScript.src).href : 'assets/js/';
+  var THREE_URL = BASE_JS + 'vendor/three-0.160.0/three.module.min.js';
+  var PPTX_URL = BASE_JS + 'vendor/pptxgenjs-4.0.1/pptxgen.bundle.js';
+  var LOGO_URL = new URL('../images/brabus-logo.png', BASE_JS).href;
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  var MEDIDA_NOME = { vendas: 'vendas', financiadas: 'financiadas', share: 'share', sem_financiamento: 'sem financiamento' };
+  var COLUNA_NOME = { vendas: 'Vendas', financiadas: 'Financiadas', share: 'Share', sem_financiamento: 'Sem financ.' };
+  var COLUNA_CURTA = { vendas: 'Vend.', financiadas: 'Fin.', share: 'Share', sem_financiamento: 'S/ fin.' };   // tabela no celular
+  var QUEDA_FPS = 40;
+  // 10 ms de silêncio: tocado dentro do toque, para o iPhone deixar a voz tocar depois (igual à Brabus IA)
+  var SILENCIO = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+
+  // ------------------------------------------------------------------ utilitários
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pc(v) {
+    if (v == null || isNaN(v)) return '—';
+    var r = Math.round(v * 10) / 10;
+    return (r === Math.round(r) ? String(Math.round(r)) : r.toFixed(1).replace('.', ',')) + '%';
+  }
+  function inteiro(v) { return v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString('pt-BR'); }
+  function fmt(medida, v) { return medida === 'share' ? pc(v) : inteiro(v); }
+  function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+  function saida(x) { x = clamp01(x); return 1 - Math.pow(1 - x, 3); }
+  function suave(x) { x = clamp01(x); return x * x * (3 - 2 * x); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function ambiente() { return (window.NX_ENVIRONMENT && window.NX_ENVIRONMENT.name === 'AUTHORIZED_PRODUCTION') ? 'producao' : 'homolog'; }
+  function reduzMovimento() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function temWebGL() {
+    try { var c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); }
+    catch (e) { return false; }
+  }
+  function aparelhoFraco() { var m = navigator.deviceMemory, n = navigator.hardwareConcurrency; return (m && m < 3) || (n && n < 4); }
+  function noop() {}
+  function nomeCurto(n) {   // nome em maiúsculas vira "Nome Sobrenome"
+    if (!n) return '';
+    if (n !== n.toUpperCase()) return n;
+    var ps = n.toLowerCase().split(/\s+/).filter(Boolean).map(function (p) { return p.charAt(0).toUpperCase() + p.slice(1); });
+    return ps.length > 2 ? ps[0] + ' ' + ps[ps.length - 1] : ps.join(' ');
+  }
+  // destaque com empate: se o item em destaque tem o maior valor, todos os que têm esse mesmo valor ficam em destaque
+  function listaDestaques(c) { var r = {}; (Array.isArray(c && c.destaques) ? c.destaques : []).forEach(function (k) { r[String(k)] = true; }); return Object.keys(r).length ? r : null; }
+  function destaquesBarras(lista, med, dest, c) {
+    var srv = listaDestaques(c); if (srv) return srv;
+    var r = {}; if (dest == null) return r;
+    dest = String(dest); r[dest] = true;
+    var vals = lista.map(function (it) { return num(it[med]); }), max = Math.max.apply(null, vals.filter(function (v) { return v != null; }).concat([-Infinity]));
+    var alvo = lista.filter(function (it) { return String(it.chave) === dest; })[0];
+    if (alvo && num(alvo[med]) === max) lista.forEach(function (it) { if (num(it[med]) === max) r[String(it.chave)] = true; });
+    return r;
+  }
+  // ranking (tabela/pódio): a linha em destaque (ou a 1ª) e, se ela está no empate do topo, todas as empatadas
+  function destaquesRanking(linhas, dest, c) {
+    var srv = listaDestaques(c); if (srv) return srv;
+    var r = {}, base = dest != null ? linhas.filter(function (it) { return String(it.chave) === String(dest); }) : linhas.slice(0, 1);
+    base.forEach(function (it) { r[String(it.chave)] = true; });
+    if (base.some(function (it) { return it.empatado; })) linhas.forEach(function (it) { if (it.empatado) r[String(it.chave)] = true; });
+    return r;
+  }
+  // nome de vendedor/loja: nunca quebra no meio da palavra. Se uma palavra não cabe, "Nome S." e, em último caso, reticências;
+  // o nome inteiro fica no title/aria-label
+  function nomeAttr(nome, completo) { var c = completo || nome; return ' data-nome="1" title="' + esc(c) + '" aria-label="' + esc(c) + '"'; }
+  function nomeCompleto(it, nomes) {
+    var ch = String(it && it.chave == null ? '' : it && it.chave);
+    if (/^V\d+$/.test(ch) && nomes && nomes[ch]) { var n = String(nomes[ch]); return n === n.toUpperCase() ? n.toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }) : n; }
+    return nomeItem(it, nomes);
+  }
+  function palavraNaoCabe(e) {
+    var w = e.clientWidth; if (!w) return false;
+    var rg = document.createRange(), txt = e.textContent, re = /\S+/g, m, no = e.firstChild;
+    if (!no || no.nodeType !== 3) return e.scrollWidth > w + 1;
+    while ((m = re.exec(txt))) { rg.setStart(no, m.index); rg.setEnd(no, m.index + m[0].length); if (rg.getBoundingClientRect().width > w + 0.5) return true; }
+    return e.scrollWidth > w + 1;
+  }
+  function ajustarNomes(raiz) {
+    if (!raiz) return;
+    raiz.querySelectorAll('[data-nome]').forEach(function (e) {
+      if (e.hidden || !palavraNaoCabe(e)) return;
+      var ps = e.textContent.trim().split(/\s+/);
+      if (ps.length > 1) { e.textContent = ps[0] + ' ' + ps[ps.length - 1].charAt(0) + '.'; if (!palavraNaoCabe(e)) return; }
+      e.classList.add('brNomeCorta');
+    });
+  }
+  function hojeBR() { var d = new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+
+  // ------------------------------------------------------------------ referências aos conjuntos (CONTRATO: caminho com pontos;
+  // um segmento depois de uma lista escolhe o item pela chave)
+  function caminho(ref) { return typeof ref === 'string' ? ref : (ref && typeof ref.ref === 'string' ? ref.ref : null); }
+  function resolver(conj, ref) {
+    var c = caminho(ref); if (!c) return undefined;
+    var atual = conj;
+    var partes = c.split('.');
+    for (var i = 0; i < partes.length; i++) {
+      if (atual == null) return undefined;
+      var p = partes[i];
+      if (Array.isArray(atual)) {
+        var achou = null;
+        for (var k = 0; k < atual.length; k++) if (atual[k] && String(atual[k].chave) === p) { achou = atual[k]; break; }
+        if (!achou && /^\d+$/.test(p)) achou = atual[+p];
+        atual = achou;
+      } else atual = atual[p];
+    }
+    return atual;
+  }
+  // o nome de quem o dado é: o rótulo mais perto no caminho (ex.: comparacao.a.total → comparacao.a.rotulo)
+  function rotuloDe(conj, ref) {
+    var c = caminho(ref); if (!c) return '';
+    var partes = c.split('.'), nome = '';
+    for (var i = 1; i <= partes.length; i++) {
+      var o = resolver(conj, partes.slice(0, i).join('.'));
+      if (o && !Array.isArray(o) && typeof o === 'object' && o.rotulo) nome = o.rotulo;
+    }
+    return nome;
+  }
+  function trocaMarcadores(texto, nomes) {
+    return String(texto == null ? '' : texto).replace(/\[V(\d+)\]/g, function (m, n) {
+      var nome = nomes && nomes['V' + n];
+      return nome ? nomeCurto(nome) : 'Vendedor ' + n;
+    });
+  }
+  function nomeItem(item, nomes) {
+    if (!item) return '';
+    var ch = String(item.chave == null ? '' : item.chave);
+    if (/^V\d+$/.test(ch)) return nomes && nomes[ch] ? nomeCurto(nomes[ch]) : 'Vendedor ' + ch.slice(1);
+    return trocaMarcadores(item.rotulo || ch, nomes);
+  }
+
+  // ------------------------------------------------------------------ transporte (função do servidor resultado-mes)
+  function classifica(code, status) {
+    if (code === '42501' || status === 403) return 'PERMISSION_DENIED';
+    if (status === 401) return 'SESSION_EXPIRED';
+    if (status === 429 || code === '54000') return 'LIMIT';
+    if (status === 400 || status === 404 || code === '22023' || code === 'P0002') return 'VALIDATION';
+    return 'BACKEND_ERROR';
+  }
+  function abrirChamada(body, signal) {
+    var cfg = window.NX_INTELLIGENCE_CONFIG || {};
+    if (!cfg.supabaseUrl || !cfg.supabasePublishableKey) return Promise.reject({ state: 'BACKEND_ERROR', message: 'Configuração real ausente neste ambiente.' });
+    if (!window.NX_AUTH || typeof window.NX_AUTH.getAccessToken !== 'function') return Promise.reject({ state: 'SESSION_EXPIRED', message: 'Sessão indisponível.' });
+    return window.NX_AUTH.getAccessToken().then(function (token) {
+      if (!token) return Promise.reject({ state: 'SESSION_EXPIRED', message: 'Sessão expirada.' });
+      return fetch(cfg.supabaseUrl + '/functions/v1/resultado-mes', {
+        method: 'POST', signal: signal,
+        headers: { 'Content-Type': 'application/json', 'apikey': cfg.supabasePublishableKey, 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify(body || {})
+      }).then(function (resp) {
+        if (resp.ok) return resp;
+        return resp.json().catch(function () { return null; }).then(function (b) {
+          var st = classifica(b && b.code, resp.status);
+          if (st === 'SESSION_EXPIRED' && window.NX_AUTH_CORE && window.NX_AUTH_CORE.reportSessionExpired) window.NX_AUTH_CORE.reportSessionExpired();
+          var msg = (st === 'VALIDATION' || st === 'LIMIT' || st === 'PERMISSION_DENIED') && b && (b.message || b.erro || b.mensagem) ? (b.message || b.erro || b.mensagem)
+            : 'Não foi possível carregar agora. Tente novamente.';
+          return Promise.reject({ state: st, message: msg });
+        });
+      }, function (e) {
+        if (e && e.name === 'AbortError') return Promise.reject({ state: 'ABORTED' });
+        return Promise.reject({ state: 'BACKEND_ERROR', rede: true, message: 'Sem conexão. Confira o sinal e tente de novo.' });
+      });
+    });
+  }
+  function chamarJson(body) { return abrirChamada(body).then(function (r) { return r.json(); }); }
+  // fluxo NDJSON: uma linha JSON por evento; lê com ReadableStream (sem ele, lê tudo de uma vez)
+  function chamarFluxo(body, aoEvento, signal) {
+    return abrirChamada(body, signal).then(function (resp) {
+      var buf = '';
+      function linhas(txt, final) {
+        buf += txt;
+        var partes = buf.split('\n'); buf = final ? '' : partes.pop();
+        partes.forEach(function (l) {
+          l = l.trim(); if (!l) return;
+          var ev = null; try { ev = JSON.parse(l); } catch (e) { return; }
+          aoEvento(ev);
+        });
+      }
+      if (!resp.body || typeof resp.body.getReader !== 'function' || typeof TextDecoder === 'undefined') {
+        return resp.text().then(function (t) { linhas(t, true); });
+      }
+      var leitor = resp.body.getReader(), dec = new TextDecoder();
+      function ler() {
+        return leitor.read().then(function (r) {
+          if (r.done) { linhas(dec.decode(), true); return; }
+          linhas(dec.decode(r.value, { stream: true }), false);
+          return ler();
+        });
+      }
+      return ler();
+    });
+  }
+  var provider = {
+    contexto: function () { return chamarJson({ acao: 'contexto', ambiente: ambiente() }); },
+    pedir: function (dados, aoEvento, signal) { return chamarFluxo(Object.assign({ acao: 'pedir', ambiente: ambiente() }, dados), aoEvento, signal); },
+    exportou: function (pedidoId, slides) { return chamarJson({ acao: 'exportou', ambiente: ambiente(), pedido_id: pedidoId, slides: slides }).catch(noop); },
+    uso: function (evento) { return chamarJson({ acao: 'uso', ambiente: ambiente(), evento: evento }).catch(noop); }
+  };
+
+  // ------------------------------------------------------------------ legenda: trechos de até ~58 letras, palavra por palavra
+  // palavras: [{texto, inicio_ms, fim_ms}] relativos ao começo do segmento
+  function palavrasEstimadas(texto, dur) {
+    var ps = String(texto || '').split(/\s+/).filter(Boolean), pesos = ps.map(function (p) { return p.length + 3; });
+    var soma = pesos.reduce(function (a, b) { return a + b; }, 0) || 1, acc = 0;
+    return ps.map(function (p, i) { var ini = dur * acc / soma; acc += pesos[i]; return { texto: p, inicio_ms: ini, fim_ms: dur * acc / soma }; });
+  }
+  function trechosDe(palavras) {
+    var grupos = [], atual = [], tam = 0, LIM = 58;
+    palavras.forEach(function (p, i) {
+      atual.push(p); tam += String(p.texto).length + 1;
+      var quebra = /[,:;.]$/.test(p.texto) && tam > 26;
+      if ((quebra || tam > LIM) && i < palavras.length - 1) { grupos.push(atual); atual = []; tam = 0; }
+    });
+    if (atual.length) grupos.push(atual);
+    return grupos.map(function (g) { return { palavras: g, inicio: g[0].inicio_ms, fim: g[g.length - 1].fim_ms }; });
+  }
+
+  // ------------------------------------------------------------------ 3D (three.js): fundo + prismas de frente (barras e pódio)
+  function Palco3D(canvas) { this.canvas = canvas; this.ok = false; this.itens = []; this.anel = 0; }
+  Palco3D.prototype.iniciar = function () {
+    var self = this;
+    return import(THREE_URL).then(function (THREE) {
+      self.T = THREE;
+      var r = new THREE.WebGLRenderer({ canvas: self.canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+      r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setClearColor(0x000000, 0); self.r = r;
+      self.cena = new THREE.Scene(); self.cena.fog = new THREE.Fog(0x000000, 14, 34);
+      self.cam = new THREE.PerspectiveCamera(32, 1, 0.1, 120);
+      self.cena.add(new THREE.AmbientLight(0xffffff, 0.55));
+      var luz = new THREE.DirectionalLight(0xffffff, 1.4); luz.position.set(4, 9, 7); self.cena.add(luz);
+      // poeira fina vermelha e branca, quase parada (estilo do filme)
+      var n = 420, pos = new Float32Array(n * 3), cor = new Float32Array(n * 3);
+      for (var i = 0; i < n; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 40; pos[i * 3 + 1] = Math.random() * 16 - 3; pos[i * 3 + 2] = -Math.random() * 30 + 4;
+        var v = Math.random() < 0.18;
+        cor[i * 3] = v ? 0.88 : 0.7; cor[i * 3 + 1] = v ? 0.09 : 0.7; cor[i * 3 + 2] = v ? 0.18 : 0.72;
+      }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+      self.poeira = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.05, vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }));
+      self.cena.add(self.poeira);
+      self.cena.add(new THREE.GridHelper(60, 60, 0x2a2a2a, 0x161616));
+      var linha = new THREE.Mesh(new THREE.PlaneGeometry(60, 0.03), new THREE.MeshBasicMaterial({ color: 0xe0182d }));
+      linha.rotation.x = -Math.PI / 2; linha.position.set(0, 0.01, -6); self.cena.add(linha);
+      // anel vermelho da abertura (decorativo, sem dado)
+      self.toro = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.03, 12, 180), new THREE.MeshBasicMaterial({ color: 0xe0182d, transparent: true, opacity: 0 }));
+      self.toro.position.set(0, 3.1, -3); self.cena.add(self.toro);
+      self.toro2 = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.012, 8, 180), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+      self.toro2.position.set(0, 3.1, -3.4); self.cena.add(self.toro2);
+      // prismas: cena própria desenhada por cima, com câmera ORTOGRÁFICA de frente — o tamanho na tela é exatamente
+      // proporcional ao número; o volume vem de girar o prisma em torno do próprio comprimento.
+      self.frente = new THREE.Scene();
+      self.frente.add(new THREE.AmbientLight(0xffffff, 0.62));
+      var lf = new THREE.DirectionalLight(0xffffff, 1.5); lf.position.set(-3, 6, 9); self.frente.add(lf);
+      self.camO = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
+      self.grupo = new THREE.Group(); self.frente.add(self.grupo);
+      self.ok = true;
+      return self;
+    });
+  };
+  var COR3D = { vermelho: [0xe0182d, 0x5a0610], branco: [0xf2f2f2, 0x111111], cinza: [0x8c8c8c, 0x0a0a0a] };
+  // itens: [{chave, valor, cor, pos}] ; forma: 'colunas' (de pé) ou 'deitadas' (celular) ; quadro: frações da tela
+  Palco3D.prototype.definir = function (itens, forma, quadro) {
+    var T = this.T, self = this;
+    this.limpar();
+    var max = Math.max.apply(null, itens.map(function (x) { return x.valor || 0; }).concat([0])) || 1;
+    this.forma = forma; this.quadro = quadro;
+    this.itens = itens.map(function (x) {
+      var c = COR3D[x.cor] || COR3D.branco;
+      var m = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: c[0], roughness: 0.38, metalness: 0.1, emissive: c[1] }));
+      m.userData = { item: x, frac: Math.max(0, x.valor || 0) / max };
+      self.grupo.add(m);
+      return m;
+    });
+    this.layout();
+  };
+  Palco3D.prototype.limpar = function () {
+    var g = this.grupo; if (!g) return;
+    while (g.children.length) { var m = g.children.pop(); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }
+    this.itens = [];
+  };
+  Palco3D.prototype.tamanho = function (w, h) {
+    if (!this.ok) return;
+    this.w = w; this.h = h;
+    this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.layout();
+  };
+  Palco3D.prototype.layout = function () {
+    if (!this.ok || !this.itens.length || !this.w) return;
+    var w = this.w, h = this.h, asp = w / h, q = this.quadro, o = this.camO, self = this, hw, hh, cx, cy;
+    var poss = this.itens.map(function (m) { return m.userData.item.pos; });
+    var pMin = Math.min.apply(null, poss), pMax = Math.max.apply(null, poss);
+    var esp = q.espessura || 0.9;
+    if (this.forma === 'colunas') {
+      // largura: as colunas ocupam de q.x0 a q.x1 da largura da tela (com no mínimo q.minLarg unidades visíveis)
+      var larg = (pMax - pMin) + esp * 1.39;
+      hw = Math.max(larg / (2 * (q.x1 - q.x0)), q.minLarg || 0); hh = hw / asp;
+      cx = (pMin + pMax) / 2;
+      cy = 2 * hh * q.base - hh;                   // y = 0 (a base) cai em q.base da altura
+      this.alt = 2 * hh * (q.base - q.topo);       // a maior coluna chega a q.topo
+      this.itens.forEach(function (m) {
+        m.rotation.set(0, 0.6, 0, 'XYZ'); m.scale.set(esp, 0.001, esp);
+        m.position.set(m.userData.item.pos, 0, 0);
+      });
+    } else {
+      // deitadas: linhas de q.y0 a q.y1 da altura; começam em q.x0 e a maior chega a q.x1 da largura
+      var alturaPilha = (pMax - pMin) + esp;
+      hh = alturaPilha / (2 * (q.y1 - q.y0)); hw = hh * asp;
+      cx = hw * (1 - 2 * q.x0);
+      this.alt = 2 * hw * (q.x1 - q.x0);
+      cy = 2 * hh * q.y0 - hh - pMin + esp / 2;     // a borda de cima da 1ª linha (pos mínima) cai em q.y0
+      this.itens.forEach(function (m) {
+        m.rotation.set(0.55, 0, -Math.PI / 2, 'XYZ'); m.scale.set(esp * 0.62, 0.001, esp * 0.62);
+        m.userData.y0 = -m.userData.item.pos; m.position.set(0, m.userData.y0, 0);
+      });
+    }
+    this.hw = hw; this.hh = hh; this.cx = cx; this.cy = cy;
+    o.left = -hw; o.right = hw; o.top = hh; o.bottom = -hh; o.updateProjectionMatrix();
+    o.position.set(cx, cy, 20); o.lookAt(cx, cy, 0);
+  };
+  // modo: 'fundo' | 'abertura' | 'prismas' ; p = progresso do crescimento (0..1)
+  Palco3D.prototype.desenhar = function (modo, p, tempo, foco) {
+    if (!this.ok) return;
+    var self = this;
+    this.poeira.rotation.y = tempo * 0.00002; this.poeira.position.y = Math.sin(tempo * 0.0003) * 0.15;
+    this.cam.position.set(Math.sin(tempo * 0.00012) * 1.2, 3.2, 12); this.cam.lookAt(0, 2.2, -4);
+    var alvoAnel = modo === 'abertura' ? 1 : 0;
+    this.anel += (alvoAnel - this.anel) * 0.06;
+    this.toro.material.opacity = 0.7 * this.anel; this.toro2.material.opacity = 0.3 * this.anel;
+    this.toro.rotation.set(0.35 + Math.sin(tempo * 0.0004) * 0.1, tempo * 0.0005, 0); this.toro2.rotation.set(-0.25, -tempo * 0.0003, 0.2);
+    this.toro.visible = this.toro2.visible = this.anel > 0.01;
+    this.r.autoClear = true; this.r.render(this.cena, this.cam);
+    if (modo !== 'prismas' || !this.itens.length) return;
+    var n = this.itens.length;
+    this.itens.forEach(function (m, i) {
+      var ini = 0.02 + i * (0.36 / Math.max(1, n)), k = saida((p - ini) / 0.5), tam = Math.max(0.001, self.alt * m.userData.frac * k);
+      m.scale.y = tam;
+      if (self.forma === 'colunas') m.position.y = tam / 2;
+      else m.position.set(tam / 2, m.userData.y0, 0);
+    });
+    this.r.autoClear = false; this.r.clearDepth(); this.r.render(this.frente, this.camO); this.r.autoClear = true;
+  };
+  // posição na tela (px) da base e da ponta de cada prisma
+  Palco3D.prototype.projetar = function () {
+    if (!this.ok) return [];
+    var T = this.T, cam = this.camO, w = this.w, h = this.h, col = this.forma === 'colunas';
+    return this.itens.map(function (m) {
+      var x = m.userData.item.pos;
+      var base = col ? new T.Vector3(x, 0, 0) : new T.Vector3(0, m.userData.y0, 0);
+      var topo = col ? new T.Vector3(x, m.scale.y, 0) : new T.Vector3(m.scale.y, m.userData.y0, 0);
+      base.project(cam); topo.project(cam);
+      return { item: m.userData.item, bx: (base.x + 1) / 2 * w, by: (1 - base.y) / 2 * h, tx: (topo.x + 1) / 2 * w, ty: (1 - topo.y) / 2 * h };
+    });
+  };
+  Palco3D.prototype.destruir = function () {
+    if (!this.ok) return;
+    this.limpar();
+    this.cena.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    this.r.dispose(); this.ok = false;
+  };
+
+  // ------------------------------------------------------------------ mostrador de share (SVG)
+  var RAIO = 54, CIRC = 2 * Math.PI * RAIO;
+  function dialHtml(cls) {
+    return '<div class="brDial ' + (cls || '') + '"><svg viewBox="0 0 128 128" aria-hidden="true">' +
+      '<circle class="brDialFundo" cx="64" cy="64" r="' + RAIO + '"/>' +
+      '<circle class="brDialArco" cx="64" cy="64" r="' + RAIO + '" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="' + CIRC.toFixed(1) + '" transform="rotate(-90 64 64)"/>' +
+      '</svg><div class="brDialValor"><b data-v>0%</b><small>share</small></div></div>';
+  }
+  function setDial(el, v) {
+    if (!el) return;
+    el.querySelector('.brDialArco').setAttribute('stroke-dashoffset', (CIRC * (1 - clamp01((v || 0) / 100))).toFixed(1));
+    el.querySelector('[data-v]').textContent = pc(v);
+  }
+  function seta(a, b) { return a == null || b == null ? '' : (a > b ? '▲' : (a < b ? '▼' : '=')); }
+
+  // ------------------------------------------------------------------ peças
+  // Cada peça monta o DOM em el e devolve { atualizar(t), prismas?: {itens, forma, quadro, rotulos(pts)} }.
+  // t = ms desde o começo da cena (para a animação de entrada).
+  var PECAS = {};
+
+  PECAS.numero = function (el, c, x) {
+    var d = c.dados || {}, v = num(resolver(x.conj, d.valor)), ant = d.comparar_com ? num(resolver(x.conj, d.comparar_com)) : null;
+    var perc = d.formato === 'percentual' || /share$/.test(caminho(d.valor) || '');
+    var f = function (val) { return perc ? pc(val) : inteiro(val); };
+    el.innerHTML = '<div class="brNumero">' + tituloHtml(c) + '<b class="brGigante" data-n>' + f(0) + '</b>' +
+      '<span class="brSub">' + esc(trocaMarcadores(d.rotulo || '', x.nomes)) + '</span>' +
+      (ant != null ? '<p class="brContra"><span>contra ' + f(ant) + '</span><i class="' + (v < ant ? 'brCaiu' : '') + '">' + seta(v, ant) + '</i></p>' : '') + '</div>';
+    var b = el.querySelector('[data-n]'), contra = el.querySelector('.brContra');
+    return { atualizar: function (t) {
+      var k = saida(t / 1100);
+      b.textContent = v == null ? '—' : f(perc ? Math.round(v * k * 10) / 10 : v * k);
+      if (contra) contra.style.opacity = String(saida((t - 900) / 500));
+    } };
+  };
+
+  PECAS.anel = function (el, c, x) {
+    var d = c.dados || {}, sh = num(resolver(x.conj, d.share)), vd = num(resolver(x.conj, d.vendas)), fi = num(resolver(x.conj, d.financiadas));
+    var ant = d.anterior ? num(resolver(x.conj, d.anterior)) : null;
+    el.innerHTML = '<div class="brAnel">' + tituloHtml(c) + '<div class="brAnelCorpo">' +
+      '<div class="brPar">' + (vd != null ? '<div class="brStat"><b data-v>0</b><span>vendas</span></div>' : '') +
+      (fi != null ? '<div class="brStat"><b data-f>0</b><span>financiadas</span></div>' : '') + '</div>' +
+      '<div class="brAnelDial">' + dialHtml('brDialGigante brDialVermelho') +
+      (ant != null ? '<p class="brContra"><span>antes ' + pc(ant) + '</span><i class="' + (sh < ant ? 'brCaiu' : '') + '">' + seta(sh, ant) + '</i></p>' : '') + '</div></div></div>';
+    var bv = el.querySelector('[data-v]'), bf = el.querySelector('[data-f]'), dial = el.querySelector('.brDial'), dw = el.querySelector('.brAnelDial'), contra = el.querySelector('.brContra');
+    return { atualizar: function (t) {
+      var k = saida(t / 1000);
+      if (bv) bv.textContent = inteiro(vd * k);
+      if (bf) bf.textContent = inteiro(fi * saida((t - 150) / 1000));
+      var s = saida((t - 500) / 1100);
+      dw.style.opacity = String(saida((t - 350) / 400));
+      setDial(dial, (sh || 0) * s);
+      if (contra) contra.style.opacity = String(saida((t - 1500) / 400));
+    } };
+  };
+
+  // linha do tempo (SVG desenhado no tamanho real da área: nada esticado)
+  PECAS.linha_tempo = function (el, c, x) {
+    var d = c.dados || {}, sa = resolver(x.conj, d.serie) || [], sb = d.serie_b ? (resolver(x.conj, d.serie_b) || []) : null;
+    var medidas = Array.isArray(d.medidas) && d.medidas.length ? d.medidas : ['share'];
+    var linhaMed = medidas.indexOf('share') >= 0 ? 'share' : medidas[0];
+    var colunas = !sb && medidas.indexOf('vendas') >= 0 && linhaMed !== 'vendas';
+    var nomeA = rotuloDe(x.conj, d.serie) || '', nomeB = sb ? rotuloDe(x.conj, d.serie_b) : '';
+    el.innerHTML = '<div class="brLinha">' + tituloHtml(c) +
+      '<div class="brLegLinha">' + (sb ? '<span class="brLegA"><i></i>' + esc(nomeA) + '</span><span class="brLegB"><i></i>' + esc(nomeB) + '</span>'
+        : '<span class="brLegA"><i></i>' + esc(MEDIDA_NOME[linhaMed]) + '</span>' + (colunas ? '<span class="brLegCol"><i></i>vendas</span>' : '')) + '</div>' +
+      '<div class="brGraf"></div></div>';
+    var area = el.querySelector('.brGraf');
+    var W = Math.max(200, area.clientWidth), H = Math.max(150, area.clientHeight);
+    var n = sa.length, cel = x.celular;
+    var padL = 8, padR = 8, padT = 30, padB = 30;
+    var slot = (W - padL - padR) / Math.max(1, n);
+    var xs = function (i) { return padL + slot * (i + 0.5); };
+    var vals = sa.map(function (it) { return num(it[linhaMed]); }).concat(sb ? sb.map(function (it) { return num(it[linhaMed]); }) : []).filter(function (v) { return v != null; });
+    var maxV = Math.max.apply(null, vals.concat([1]));
+    var topo = linhaMed === 'share' ? Math.max(60, Math.ceil((maxV + 5) / 10) * 10) : maxV * 1.15;
+    var yLinha = function (v) { return padT + (H - padT - padB) * (1 - v / topo); };
+    var maxCol = colunas ? Math.max.apply(null, sa.map(function (it) { return it.vendas || 0; }).concat([1])) : 1;
+    var altCol = (H - padT - padB) * 0.42;
+    // quais pontos ganham o número: todos no computador; no celular, destaque + maior + menor + último (e os 2 lados com 2 séries)
+    function marcados(serie) {
+      var idx = serie.map(function (_, i) { return i; });
+      if (!cel || n <= 5) return idx;
+      var vs = serie.map(function (it) { return num(it[linhaMed]); });
+      var iMax = vs.indexOf(Math.max.apply(null, vs.filter(function (v) { return v != null; })));
+      var iMin = vs.indexOf(Math.min.apply(null, vs.filter(function (v) { return v != null; })));
+      var iDest = serie.map(function (it) { return String(it.chave); }).indexOf(String(c.destaque));
+      return idx.filter(function (i) { return i === iMax || i === iMin || i === iDest || i === n - 1; });
+    }
+    var svg = '<svg class="brSvg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">';
+    svg += '<line class="brEixo" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + (H - padB) + '" y2="' + (H - padB) + '"/>';
+    if (colunas) sa.forEach(function (it, i) {
+      var hc = altCol * (it.vendas || 0) / maxCol, dest = String(it.chave) === String(c.destaque);
+      svg += '<rect class="brCol' + (dest ? ' brColDest' : '') + '" data-c="' + i + '" x="' + (xs(i) - Math.min(16, slot * 0.32)).toFixed(1) + '" width="' + Math.min(32, slot * 0.64).toFixed(1) +
+        '" y="' + (H - padB - hc).toFixed(1) + '" height="' + hc.toFixed(1) + '"/>' +
+        '<text class="brColNum" data-cn="' + i + '" x="' + xs(i).toFixed(1) + '" y="' + (H - padB - hc - 5).toFixed(1) + '">' + inteiro(it.vendas) + '</text>';
+    });
+    function caminhoSerie(serie) {
+      return serie.map(function (it, i) { var v = num(it[linhaMed]); return v == null ? null : (xs(i).toFixed(1) + ',' + yLinha(v).toFixed(1)); }).filter(Boolean).join(' ');
+    }
+    var series = [{ s: sa, cls: 'brSerieA' }].concat(sb ? [{ s: sb, cls: 'brSerieB' }] : []);
+    series.forEach(function (S, si) {
+      svg += '<polyline class="brPoli ' + S.cls + '" data-p="' + si + '" points="' + caminhoSerie(S.s) + '"/>';
+      var mk = marcados(S.s);
+      S.s.forEach(function (it, i) {
+        var v = num(it[linhaMed]); if (v == null) return;
+        var dest = String(it.chave) === String(c.destaque);
+        svg += '<circle class="brPonto ' + S.cls + (dest ? ' brPontoDest' : '') + '" data-pt="' + si + ':' + i + '" cx="' + xs(i).toFixed(1) + '" cy="' + yLinha(v).toFixed(1) + '" r="' + (dest ? 6 : 4) + '"/>';
+        if (mk.indexOf(i) >= 0) {
+          var outro = sb ? num((si === 0 ? sb : sa)[i] && (si === 0 ? sb : sa)[i][linhaMed]) : null;
+          var abaixo = outro != null && v < outro;
+          svg += '<text class="brPontoNum ' + S.cls + (dest ? ' brPontoNumDest' : '') + '" data-pn="' + si + ':' + i + '" x="' + xs(i).toFixed(1) + '" y="' + (abaixo ? yLinha(v) + 20 : yLinha(v) - 10).toFixed(1) + '">' + fmt(linhaMed, v) + '</text>';
+        }
+      });
+    });
+    sa.forEach(function (it, i) { svg += '<text class="brMesRot' + (String(it.chave) === String(c.destaque) ? ' brMesDest' : '') + '" x="' + xs(i).toFixed(1) + '" y="' + (H - 9) + '">' + esc(it.rotulo || it.chave) + '</text>'; });
+    svg += '</svg>';
+    area.innerHTML = svg;
+    var polis = area.querySelectorAll('.brPoli'), pontos = area.querySelectorAll('.brPonto'), pnums = area.querySelectorAll('.brPontoNum');
+    var cols = area.querySelectorAll('.brCol'), cnums = area.querySelectorAll('.brColNum');
+    var comp = []; polis.forEach(function (pl) { var L = 0; try { L = pl.getTotalLength(); } catch (e) { L = W * 2; } comp.push(L); pl.style.strokeDasharray = L + ' ' + L; pl.style.strokeDashoffset = L; });
+    return { atualizar: function (t) {
+      var kc = saida(t / 900);
+      cols.forEach(function (r, i) { r.style.transform = 'scaleY(' + saida((t - i * 45) / 700) + ')'; });
+      cnums.forEach(function (r) { r.style.opacity = String(saida((t - 600) / 400)); });
+      polis.forEach(function (pl, i) { pl.style.strokeDashoffset = String(comp[i] * (1 - saida((t - 250 - i * 200) / 1400))); });
+      pontos.forEach(function (p) {
+        var k = p.getAttribute('data-pt').split(':'), at = 250 + (+k[0]) * 200 + 1400 * (+k[1] + 0.5) / Math.max(1, n);
+        p.style.opacity = String(saida((t - at) / 200));
+      });
+      pnums.forEach(function (p) {
+        var k = p.getAttribute('data-pn').split(':'), at = 250 + (+k[0]) * 200 + 1400 * (+k[1] + 0.5) / Math.max(1, n);
+        p.style.opacity = String(saida((t - at - 100) / 300));
+      });
+      return kc;
+    } };
+  };
+
+  // barras: 1 série (até 8) ou 2 séries lado a lado (serie_b, ex.: Bandeirantes × Gastão por departamento)
+  PECAS.barras = function (el, c, x) {
+    var d = c.dados || {}, med = d.medida || 'vendas';
+    var sa = (resolver(x.conj, d.serie) || []).slice(0, 8), sb = d.serie_b ? (resolver(x.conj, d.serie_b) || []).slice(0, 8) : null;
+    var nomeA = sb ? rotuloDe(x.conj, d.serie) : '', nomeB = sb ? rotuloDe(x.conj, d.serie_b) : '';
+    var cats = sa.map(function (it) {
+      var b = sb ? sb.filter(function (o) { return String(o.chave) === String(it.chave); })[0] : null;
+      return { chave: it.chave, nome: nomeItem(it, x.nomes), completo: nomeCompleto(it, x.nomes), a: num(it[med]), b: b ? num(b[med]) : null };
+    });
+    var max = Math.max.apply(null, cats.map(function (k) { return Math.max(k.a || 0, k.b || 0); }).concat([0])) || 1;
+    var dests = sb ? {} : destaquesBarras(sa, med, c.destaque, c);
+    var corA = function (k) { return sb || dests[String(k.chave)] ? 'vermelho' : 'branco'; };
+    var legenda = sb ? '<div class="brLegLinha"><span class="brLegA"><i></i>' + esc(nomeA) + '</span><span class="brLegB"><i></i>' + esc(nomeB) + '</span></div>' : '';
+    var usar3d = x.tres && x.palco3d && x.palco3d.ok;
+    if (!usar3d) {
+      el.innerHTML = '<div class="brBarras2d' + (x.celular ? ' brDeitadas' : ' brEmPe') + (sb ? ' brDuplas' : '') + '">' + tituloHtml(c) + legenda + '<div class="brBarrasCorpo">' + cats.map(function (k) {
+        var cls = dests[String(k.chave)] ? ' brDest' : '';
+        var barra = function (v, lado) { return '<div class="brB2Lado' + lado + '"><div class="brTrilho" style="--f:' + ((v || 0) / max).toFixed(4) + '"><i></i><b>' + fmt(med, v) + '</b></div></div>'; };
+        return '<div class="brB2' + cls + '"><span class="brB2Nome"' + nomeAttr(k.nome, k.completo) + '>' + esc(k.nome) + '</span><div class="brB2Valores">' + barra(k.a, ' brLadoA') + (sb ? barra(k.b, ' brLadoB') : '') + '</div></div>';
+      }).join('') + '</div><p class="brMedida">' + esc(MEDIDA_NOME[med] || med) + '</p></div>';
+      var trs = el.querySelectorAll('.brTrilho');
+      return { atualizar: function (t) {
+        trs.forEach(function (tr, k) {
+          var f = parseFloat(tr.style.getPropertyValue('--f')) || 0, kk = saida((t - k * 70) / 900);
+          tr.firstChild.style.transform = (x.celular ? 'scaleX(' : 'scaleY(') + (f * kk) + ')';
+          tr.lastChild.style.opacity = String(saida((t - 500 - k * 70) / 400));
+        });
+      } };
+    }
+    // 3D: o DOM só leva o título e os rótulos; os prismas são do Palco3D
+    el.innerHTML = '<div class="brBarras3d">' + tituloHtml(c) + legenda + '<p class="brMedida brMedida3d">' + esc(MEDIDA_NOME[med] || med) + '</p></div>';
+    var itens = [];
+    cats.forEach(function (k, i) {
+      if (sb) {
+        var g = x.celular ? i * 2.3 : i * 3.2;
+        itens.push({ chave: k.chave, lado: 'a', valor: k.a, nome: k.nome, cor: 'vermelho', pos: g });
+        itens.push({ chave: k.chave, lado: 'b', valor: k.b, nome: k.nome, cor: 'branco', pos: g + (x.celular ? 0.95 : 1.25) });
+      } else itens.push({ chave: k.chave, valor: k.a, nome: k.nome, completo: k.completo, cor: corA(k), pos: i * (x.celular ? 1.0 : 1.5), dest: !!dests[String(k.chave)] });
+    });
+    var quadro = x.celular ? { y0: x.q.topoFrac + 0.04, y1: x.q.baseFrac - 0.05, x0: 0.37, x1: 0.80, espessura: sb ? 0.6 : 0.62 }
+      : { x0: 0.06, x1: 0.94, topo: x.q.topoFrac + 0.06, base: x.q.baseFrac - 0.07, espessura: sb ? 0.75 : 0.9, minLarg: 5.2 };
+    return {
+      prismas: { itens: itens, forma: x.celular ? 'deitadas' : 'colunas', quadro: quadro },
+      rotulosHtml: itens.map(function (it, i) {
+        var cls = it.cor === 'vermelho' && !sb ? ' brRotDest' : '';
+        var mostrarNome = !sb || it.lado === 'a';
+        return '<div class="brRot brRotNome' + cls + (sb ? ' brRotCat' : '') + '" data-i="' + i + '"' + (mostrarNome ? '' : ' hidden') + ' title="' + esc(it.completo || it.nome) + '">' + esc(it.nome) + '</div>' +
+          '<div class="brRot brRotNum' + cls + (sb ? (it.lado === 'a' ? ' brRotA' : ' brRotB') : '') + '" data-n="' + i + '">' + fmt(med, it.valor) + '</div>';
+      }).join(''),
+      posicionar: function (pts, raiz, p, w, h) {
+        var nomes = raiz.querySelectorAll('.brRotNome'), nums = raiz.querySelectorAll('.brRotNum'), cel = x.celular;
+        pts.forEach(function (q, i) {
+          var nm = nomes[i], nu = nums[i], op = String(saida((p - 0.05 - i * 0.03) / 0.3));
+          if (nu) nu.style.opacity = op;
+          if (nm) nm.style.opacity = op;
+          if (cel) {
+            if (nm && !nm.hidden) {
+              var yNome = sb ? (q.by + pts[i + 1].by) / 2 : q.by;
+              nm.style.transform = 'translate(' + (q.bx - 10).toFixed(1) + 'px,' + yNome.toFixed(1) + 'px) translate(-100%,-50%)';
+            }
+            if (nu) nu.style.transform = 'translate(' + Math.min(w - nu.offsetWidth - 6, q.tx + 8).toFixed(1) + 'px,' + q.ty.toFixed(1) + 'px) translate(0,-50%)';
+          } else {
+            if (nu) nu.style.transform = 'translate(' + q.tx.toFixed(1) + 'px,' + (q.ty - 8).toFixed(1) + 'px) translate(-50%,-100%)';
+            if (nm && !nm.hidden) {
+              var xNome = sb ? (q.bx + pts[i + 1].bx) / 2 : q.bx;
+              nm.style.transform = 'translate(' + xNome.toFixed(1) + 'px,' + (q.by + 10).toFixed(1) + 'px) translate(-50%,0)';
+            }
+          }
+        });
+      }
+    };
+  };
+
+  PECAS.comparativo = function (el, c, x) {
+    var d = c.dados || {}, A = resolver(x.conj, d.a) || {}, B = resolver(x.conj, d.b) || {};
+    var medidas = Array.isArray(d.medidas) && d.medidas.length ? d.medidas : ['vendas', 'share'];
+    var nomes = [rotuloDe(x.conj, d.a) || 'A', rotuloDe(x.conj, d.b) || 'B'], lados = [A, B];
+    var dC = listaDestaques(c) || (c.destaque === 'a' || c.destaque === 'b' ? (function () { var o = {}; o[c.destaque] = true; return o; })() : {});
+    var eDest = function (i) { return !!dC[i ? 'b' : 'a']; };
+    var temShare = medidas.indexOf('share') >= 0, outras = medidas.filter(function (m) { return m !== 'share'; });
+    var maxM = {}; outras.forEach(function (m) { maxM[m] = Math.max(num(A[m]) || 0, num(B[m]) || 0) || 1; });
+    el.innerHTML = '<div class="brComp">' + tituloHtml(c) + '<div class="brCompLados">' + lados.map(function (L, i) {
+      return '<div class="brLado' + (eDest(i) ? ' brLadoDest' : '') + '" data-l="' + i + '"><h3' + nomeAttr(nomes[i]) + '>' + esc(nomes[i]) + '</h3>' +
+        (temShare ? dialHtml('brDialMedio' + (eDest(i) ? ' brDialVermelho' : '')) : '') +
+        '<div class="brCompLinhas">' + outras.map(function (m) {
+          return '<div class="brCompLinha"><p><span>' + esc(MEDIDA_NOME[m] || m) + '</span><b data-m="' + m + '">0</b></p><div class="brTrilho brTrilhoH"><i data-b="' + m + '"></i></div></div>';
+        }).join('') + '</div></div>';
+    }).join('') + '</div></div>';
+    var blocos = [0, 1].map(function (i) { var b = el.querySelector('[data-l="' + i + '"]'); return { L: lados[i], b: b, dial: b.querySelector('.brDial') }; });
+    return { atualizar: function (t) {
+      blocos.forEach(function (o, i) {
+        var k = saida((t - i * 120) / 1100);
+        if (o.dial) setDial(o.dial, (num(o.L.share) || 0) * saida((t - 200 - i * 120) / 1200));
+        outras.forEach(function (m) {
+          var v = num(o.L[m]) || 0;
+          o.b.querySelector('[data-m="' + m + '"]').textContent = inteiro(v * k);
+          o.b.querySelector('[data-b="' + m + '"]').style.transform = 'scaleX(' + (v / maxM[m]) * k + ')';
+        });
+      });
+    } };
+  };
+
+  // pódio: os 3 primeiros (ordem 2º-1º-3º); altura proporcional à medida; empate primeiro, desempate depois
+  PECAS.podio = function (el, c, x) {
+    var d = c.dados || {}, med = d.medida || 'financiadas', itens = (resolver(x.conj, d.serie) || []).slice(0, 6);
+    var rk = resolver(x.conj, String(caminho(d.serie) || '').replace(/\.itens$/, '')) || {};
+    var empatados = itens.filter(function (it) { return it.empatado; });
+    var titulo = empatados.length >= 2 ? 'Empate em ' + fmt(med, empatados[0][med]) + ' ' + (MEDIDA_NOME[med] || med) : (c.titulo || '');
+    var ordem = itens.length === 3 ? [1, 0, 2] : itens.map(function (_, i) { return i; });
+    var max = Math.max.apply(null, itens.map(function (it) { return num(it[med]) || 0; }).concat([0])) || 1;
+    var dests = destaquesRanking(itens, null, c);
+    var cartao = function (it, pos) {
+      if (it.posicao != null) pos = it.posicao - 1;
+      return '<span class="brPosN">' + (pos + 1) + 'º</span><b class="brPodNome"' + nomeAttr(nomeItem(it, x.nomes), nomeCompleto(it, x.nomes)) + '>' + esc(nomeItem(it, x.nomes)) + '</b>' +
+        '<em>' + fmt(med, it[med]) + ' ' + esc(MEDIDA_NOME[med] || med) + '</em>' +
+        '<small>' + inteiro(it.vendas) + ' vendas · ' + pc(it.share) + '</small>' + (it.empatado ? '<span class="brSelo">EMPATE</span>' : '');
+    };
+    var cab = '<div class="brTitulo"><h2' + (empatados.length >= 2 ? ' class="brTituloEmpate"' : '') + '>' + esc(titulo) + '</h2>' +
+      (empatados.length >= 2 ? '<p class="brSubTitulo">desempate pelo maior share</p>' : '') + '</div>';
+    var usar3d = x.tres && x.palco3d && x.palco3d.ok && itens.length <= 3;
+    if (!usar3d) {
+      el.innerHTML = '<div class="brPodio' + (itens.length > 3 ? ' brPodioMuitos' : '') + '">' + cab + '<div class="brPodioCorpo">' + ordem.map(function (i) {
+        var it = itens[i];
+        return '<div class="brDegrau brPos' + (i === 0 ? 1 : i + 1) + (dests[String(it.chave)] ? ' brDest' : '') + '" data-i="' + i + '"><div class="brCartao">' + cartao(it, i) + '</div>' +
+          '<div class="brBloco" style="--f:' + ((num(it[med]) || 0) / max).toFixed(4) + '"></div></div>';
+      }).join('') + '</div></div>';
+      var degs = el.querySelectorAll('.brDegrau');
+      return { atualizar: function (t) {
+        degs.forEach(function (g, k) {
+          var i = +g.getAttribute('data-i'), at = Math.max(0, (itens.length - 1 - i)) * 220;
+          g.style.opacity = String(saida((t - at) / 450));
+          g.querySelector('.brBloco').style.transform = 'scaleY(' + saida((t - at) / 800) + ')';
+        });
+      } };
+    }
+    el.innerHTML = '<div class="brPodio brPodio3d">' + cab + '</div>';
+    var pr = ordem.map(function (i, k) { return { chave: itens[i].chave, valor: num(itens[i][med]) || 0, cor: dests[String(itens[i].chave)] ? 'vermelho' : 'branco', pos: k * 2.2, idx: i }; });
+    var quadro = { x0: x.celular ? 0.12 : 0.28, x1: x.celular ? 0.88 : 0.72, topo: x.q.topoFrac + (x.celular ? 0.25 : 0.24), base: x.q.baseFrac - 0.03, espessura: 1.1, minLarg: 3.6 };
+    return {
+      prismas: { itens: pr, forma: 'colunas', quadro: quadro },
+      rotulosHtml: pr.map(function (q, k) {
+        var it = itens[q.idx];
+        return '<div class="brRot brRotPod' + (dests[String(it.chave)] ? ' brRotDest' : '') + '" data-k="' + k + '">' + cartao(it, q.idx) + '</div>';
+      }).join(''),
+      posicionar: function (pts, raiz, p, w, h) {
+        var rs = raiz.querySelectorAll('.brRotPod');
+        pts.forEach(function (q, k) {
+          var r = rs[k]; if (!r) return;
+          var at = (2 - pr[k].idx) * 0.09;
+          r.style.opacity = String(saida((p - at) / 0.25));
+          var larg = Math.min(w / 3 - 8, 260);
+          r.style.width = larg + 'px';
+          r.style.transform = 'translate(' + q.tx.toFixed(1) + 'px,' + (q.ty - 10).toFixed(1) + 'px) translate(-50%,-100%)';
+        });
+      }
+    };
+  };
+
+  PECAS.tabela = function (el, c, x) {
+    var d = c.dados || {}, linhas = (resolver(x.conj, d.serie) || []).slice(0, 6);
+    var cols = (Array.isArray(d.colunas) && d.colunas.length ? d.colunas : ['vendas', 'financiadas', 'share']).filter(function (k) { return COLUNA_NOME[k]; });
+    var dests = destaquesRanking(linhas, c.destaque, c);
+    el.innerHTML = '<div class="brTabela">' + tituloHtml(c) + '<table><thead><tr><th scope="col"><span class="brSr">Nome</span></th>' +
+      cols.map(function (k) { return '<th scope="col"><span class="brColLonga">' + COLUNA_NOME[k] + '</span><abbr class="brColCurta" title="' + COLUNA_NOME[k] + '">' + COLUNA_CURTA[k] + '</abbr></th>'; }).join('') + '</tr></thead><tbody>' +
+      linhas.map(function (it, i) {
+        var eh = !!dests[String(it.chave)];
+        return '<tr class="' + (eh ? 'brLinhaDest' : '') + '"><th scope="row"><span class="brTabNome"' + nomeAttr(nomeItem(it, x.nomes), nomeCompleto(it, x.nomes)) + '>' + esc(nomeItem(it, x.nomes)) + '</span>' + (it.empatado ? '<span class="brSelo">EMPATE</span>' : '') + '</th>' +
+          cols.map(function (k) { return '<td>' + fmt(k, it[k]) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+    var trs = el.querySelectorAll('tbody tr');
+    return { atualizar: function (t) { trs.forEach(function (r, i) { var k = saida((t - i * 140) / 450); r.style.opacity = String(k); r.style.transform = 'translateY(' + ((1 - k) * 10).toFixed(1) + 'px)'; }); } };
+  };
+
+  function tituloHtml(c) { return c && c.titulo ? '<div class="brTitulo"><h2>' + esc(c.titulo) + '</h2></div>' : ''; }
+  // conferência interna: a soma dos meses tem de bater com o total do período (só aviso no console, nada na tela)
+  function difereSoma(conj, ref) {
+    var cam = caminho(ref); if (!cam || !/(^|\.)por_mes$/.test(cam)) return false;
+    var lista = resolver(conj, cam) || [], tot = resolver(conj, cam.replace(/por_mes$/, 'total'));
+    if (!tot && cam.indexOf('.') > 0) { var pai = resolver(conj, cam.replace(/\.por_mes$/, '')); if (pai && pai.vendas != null) tot = pai; }
+    if (!tot || !lista.length) return false;
+    var sv = 0, sf = 0; lista.forEach(function (m) { sv += m.vendas || 0; sf += m.financiadas || 0; });
+    return (tot.vendas != null && sv !== tot.vendas) || (tot.financiadas != null && sf !== tot.financiadas);
+  }
+  function conferirSomas(conj) {
+    ['por_mes', 'comparacao.a.por_mes', 'comparacao.b.por_mes'].forEach(function (cam) {
+      try { if (resolver(conj, cam) && difereSoma(conj, { ref: cam })) console.warn('[Brabus Resultados] soma de ' + cam + ' difere do total do período'); } catch (e) {}
+    });
+  }
+
+  // ------------------------------------------------------------------ cenas da tela (abertura, buscando, aviso)
+  function cenaAbertura(el, cena, texto, idx) {
+    var tipo = /marca/.test(cena) ? 'marca' : (/recorte|periodo|pe[cç]a/.test(cena) ? 'recortes' : (/ppt|power|apresent/.test(cena) ? 'ppt' : (/falar|escrever|pergunt|voz/.test(cena) ? 'falar' : ['marca', 'recortes', 'ppt', 'falar'][Math.min(3, idx)])));
+    if (tipo === 'marca') {
+      el.innerHTML = '<div class="brAbre"><img class="brLogoGrande" src="' + LOGO_URL + '" alt=""><i class="brRisco"></i><h2 class="brMarcaGrande">Resultados</h2></div>';
+      var r = el.querySelector('.brRisco'), h = el.querySelector('.brMarcaGrande');
+      return { atualizar: function (t) { r.style.transform = 'scaleX(' + saida(t / 900) + ')'; h.style.opacity = String(saida((t - 300) / 600)); h.style.letterSpacing = lerp(0.2, 0.04, saida(t / 1400)) + 'em'; } };
+    }
+    if (tipo === 'recortes') {
+      var ws = ['Período', 'Modelo', 'Loja', 'Departamento'];
+      el.innerHTML = '<div class="brRecortes"><p class="brMiudo">Últimos 12 meses</p>' + ws.map(function (w) { return '<span class="brRecorte">' + w + '</span>'; }).join('') + '</div>';
+      var sp = el.querySelectorAll('.brRecorte');
+      return { atualizar: function (t) { sp.forEach(function (s, i) { var k = saida((t - 500 - i * 420) / 380); s.style.opacity = String(k); s.style.transform = 'translateY(' + ((1 - k) * 14).toFixed(1) + 'px)'; }); } };
+    }
+    if (tipo === 'ppt') {
+      el.innerHTML = '<div class="brPptIcone"><div class="brSlide"><i></i><i></i><i></i></div><div class="brSlide brSlide2"><i></i><i></i><i></i></div><p class="brMiudo">Apresentação · PowerPoint</p></div>';
+      var ss = el.querySelectorAll('.brSlide');
+      return { atualizar: function (t) { ss.forEach(function (s, i) { var k = saida((t - i * 500) / 600); s.style.opacity = String(k); s.style.transform = 'translate(' + (i * 22 * k).toFixed(1) + 'px,' + (i * 16 * k).toFixed(1) + 'px)'; }); } };
+    }
+    el.innerHTML = '<div class="brFalarIcone"><div class="brCampoFalso"><span>como foi o Eclipse Cross…</span><i class="brMicFalso"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i></div><p class="brMiudo">Escreva ou fale</p></div>';
+    var cf = el.querySelector('.brCampoFalso');
+    return { atualizar: function (t) { cf.style.opacity = String(saida(t / 500)); cf.style.transform = 'scale(' + lerp(0.94, 1, saida(t / 700)) + ')'; } };
+  }
+
+  // ------------------------------------------------------------------ a tela
+  function Tela(raiz, opcoes) {
+    this.raiz = raiz; this.op = opcoes || {};
+    this.ctx = null; this.segs = []; this.i = -1; this.tSeg = 0; this.tocando = false; this.mudo = false;
+    this.modo2d = false; this.estado = 'carregando'; this.anterior = null; this.sessao = null; this.cenaChave = null;
+    this.players = null; this.vez = 0;
+  }
+  Tela.prototype.montar = function () {
+    var self = this;
+    this.raiz.innerHTML =
+      '<div class="brPalco" data-estado="carregando">' +
+        '<canvas class="brCanvas" aria-hidden="true"></canvas>' +
+        '<header class="brTopo"><img class="brLogo" src="' + LOGO_URL + '" alt="Grupo Brabus Mitsubishi"><h1 class="brMarca"><span class="brSr">Brabus </span>Resultados</h1>' +
+          '<button type="button" class="brFechar" data-a="fechar" aria-label="Fechar o Brabus Resultados"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>' +
+        '<p class="brFaixa" aria-live="polite"></p>' +
+        '<div class="brCena"></div>' +
+        '<div class="brRotulos" aria-hidden="true"></div>' +
+        '<div class="brLegenda" aria-live="off"><p></p></div>' +
+        '<div class="brControles" role="group" aria-label="Controles da apresentação">' +
+          '<button type="button" class="brBtn" data-a="voltar" aria-label="Voltar à frase anterior" title="Voltar"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>' +
+          '<button type="button" class="brBtn brBtnPrincipal" data-a="pausa" aria-label="Pausar" title="Pausar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>' +
+          '<button type="button" class="brBtn" data-a="repetir" aria-label="Repetir do início" title="Repetir"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg></button>' +
+          '<button type="button" class="brBtn" data-a="som" aria-label="Som" title="Som"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path data-som d="M16.5 8.5a5 5 0 0 1 0 7"/></svg></button>' +
+          '<button type="button" class="brBtn brBtnTexto" data-a="modo" aria-label="Trocar entre 3D e 2D" title="3D ou 2D">2D</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="brDock">' +
+        '<div class="brPosAcoes" hidden><button type="button" class="brRepetir" data-a="repetir"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>Repetir</button>' +
+          '<button type="button" class="brPpt" data-a="ppt"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Baixar em PowerPoint</button></div>' +
+        '<div class="brExemplos" role="group" aria-label="Exemplos de pedido"></div>' +
+        '<form class="brPergunta" autocomplete="off"><label class="brSr" for="brTexto">Seu pedido</label>' +
+          '<input id="brTexto" type="text" maxlength="200" enterkeyhint="send" placeholder="Ex.: Triton este ano" aria-label="Peça um resultado">' +
+          '<span class="brMicArea"><button type="button" class="brMic" data-a="mic" aria-label="Pedir por voz" aria-pressed="false" title="Toque para falar, toque de novo para enviar">' +
+            '<svg viewBox="0 0 24 24" data-i="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>' +
+            '<svg viewBox="0 0 24 24" data-i="enviar"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>' +
+            '<span class="brMicDica" role="tooltip" hidden>Toque para falar, toque de novo para enviar</span></span>' +
+          '<button type="submit" class="brEnviar" aria-label="Enviar pedido"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' +
+        '<div class="brVoz" hidden><span class="brVozStatus"></span><span class="brVozTempo"></span><button type="button" class="brVozCancelar" data-a="micCancelar">Cancelar</button></div>' +
+        '<p class="brVozAviso" role="status" hidden></p>' +
+        '<p class="brRestam" aria-live="polite"></p>' +
+      '</div>';
+    this.palco = this.raiz.querySelector('.brPalco');
+    this.cenaEl = this.raiz.querySelector('.brCena');
+    this.rotEl = this.raiz.querySelector('.brRotulos');
+    this.legEl = this.raiz.querySelector('.brLegenda p');
+    this.faixaEl = this.raiz.querySelector('.brFaixa');
+    this.canvas = this.raiz.querySelector('.brCanvas');
+    this.input = this.raiz.querySelector('#brTexto');
+    this.raiz.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-a]'); if (!b || !self.raiz.contains(b)) return;
+      self.acao(b.getAttribute('data-a'), b, e);
+    });
+    this.raiz.querySelector('.brPergunta').addEventListener('submit', function (e) {
+      e.preventDefault(); var t = self.input.value.trim(); if (!t) return;
+      self.pedir({ texto: t }, t);
+    });
+    this.aoRedimensionar = function () { self.redimensionar(); };
+    window.addEventListener('resize', this.aoRedimensionar);
+    // o palco muda de altura quando o rodapé muda (exemplos, PowerPoint, teclado do celular): a cena se refaz no tamanho novo
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(function () { self.redimensionar(); }); this.ro.observe(this.palco); }
+    var forca = this.op.modo;
+    var motivo = forca === '2d' ? 'escolha' : (forca === '3d' ? null : (reduzMovimento() ? 'menos_movimento' : (!temWebGL() ? 'sem_webgl' : (aparelhoFraco() ? 'aparelho_fraco' : null))));
+    if (motivo) this.usar2d(motivo, true); else this.preparar3d();
+    this.redimensionar();
+    this.voz = new Microfone(this);
+    this.loop();
+    this.carregarContexto();
+  };
+  Tela.prototype.preparar3d = function () {
+    var self = this;
+    this.palco3d = new Palco3D(this.canvas);
+    this.medindo = this.op.modo === '3d' ? null : { ini: null, quadros: 0 };
+    this.palco3d.iniciar().then(function () { self.ultW = null; self.redimensionar(); self.cenaChave = null; }).catch(function (e) {
+      console.error('[brabus-resultados] 3D indisponível', e); self.usar2d('sem_webgl', true);
+    });
+  };
+  Tela.prototype.usar2d = function (motivo, silencioso) {
+    this.modo2d = true; this.palco.classList.add('br2d');
+    var b = this.raiz.querySelector('[data-a="modo"]'); if (b) b.textContent = '3D';
+    if (this.palco3d) { this.palco3d.destruir(); this.palco3d = null; }
+    this.cenaChave = null;
+    if (!silencioso) provider.uso('versao_2d');
+  };
+  Tela.prototype.usar3d = function () {
+    if (!temWebGL()) return;
+    this.modo2d = false; this.palco.classList.remove('br2d');
+    var b = this.raiz.querySelector('[data-a="modo"]'); if (b) b.textContent = '2D';
+    this.cenaChave = null; this.semQueda = true;
+    this.preparar3d();
+  };
+  Tela.prototype.redimensionar = function () {
+    var w = this.palco.clientWidth, h = this.palco.clientHeight;
+    if (w === this.ultW && h === this.ultH && this.cenaChave) return;
+    this.ultW = w; this.ultH = h;
+    this.celular = w < 700 || w / h < 0.9;
+    this.raiz.classList.toggle('brCelular', this.celular);
+    if (this.palco3d) this.palco3d.tamanho(w, h);
+    this.cenaChave = null;   // remonta a cena no tamanho novo
+  };
+  Tela.prototype.medirFps = function (agora) {
+    var m = this.medindo;
+    if (!m || this.modo2d || !this.palco3d || !this.palco3d.ok || this.semQueda) return;
+    if (m.ini == null) { m.ini = agora; m.quadros = 0; return; }
+    m.quadros++;
+    if (agora - m.ini >= 2000) {
+      var fps = m.quadros * 1000 / (agora - m.ini); this.fpsMedido = Math.round(fps); this.medindo = null;
+      if (fps < QUEDA_FPS) this.usar2d('lento', false);
+    }
+  };
+
+  // ---------------- contexto + abertura
+  Tela.prototype.carregarContexto = function () {
+    var self = this;
+    this.setEstado('carregando');
+    this.cenaFixa('<div class="brAviso"><p class="brMiudo">Carregando…</p></div>');
+    provider.contexto().then(function (ctx) {
+      if (self.morto) return;
+      self.ctx = ctx || {};
+      provider.uso('abriu');
+      self.faixa(ctx.importacao ? 'Números até a importação de ' + ctx.importacao : '');
+      self.montarExemplos(ctx.exemplos || []);
+      self.atualizarRestam(ctx.perguntas_restantes);
+      if (ctx.voz_liberada === false) self.semVoz = true;
+      self.tocarAbertura();
+    }).catch(function (e) {
+      if (self.morto) return;
+      self.setEstado('erro');
+      self.cenaFixa('<div class="brAviso"><h2>Brabus Resultados</h2><p>' + esc((e && e.message) || 'Não foi possível abrir agora.') + '</p><button type="button" class="brBotao" data-a="recarregar">Tentar de novo</button></div>');
+    });
+  };
+  Tela.prototype.tocarAbertura = function () {
+    var ab = (this.ctx && this.ctx.abertura) || {}, legs = (ab.legendas || []).slice().sort(function (a, b) { return a.inicio_ms - b.inicio_ms; });
+    if (!legs.length) { this.pronto(); return; }
+    var audio = ab.audio_url && !this.semVoz ? this.novoAudio(ab.audio_url) : null;
+    var segs = legs.map(function (l, k) {
+      var dur = Math.max(400, l.fim_ms - l.inicio_ms);
+      var prox = legs[k + 1], ate = prox ? prox.inicio_ms - l.inicio_ms : dur + 900;   // o tempo até a próxima legenda conta na cena
+      return { tipo: 'abertura', cena: l.cena || ('abertura_' + k), idx: k, texto: l.texto, palavras: palavrasEstimadas(l.texto, dur), dur: Math.max(dur, ate),
+        falaDur: dur, audio: audio, audioIni: l.inicio_ms, compartilhado: true };
+    });
+    this.sessao = { tipo: 'abertura', fluxoFim: true };
+    this.iniciarSegs(segs, 'abertura');
+  };
+  Tela.prototype.pronto = function () {
+    this.pararAudio();
+    this.setEstado('pronto');
+    this.segs = []; this.i = -1;
+    this.limparPrismas();
+    this.faixa(this.ctx && this.ctx.importacao ? 'Números até a importação de ' + this.ctx.importacao : '');
+    var at = this.ctx && this.ctx.atualizando;
+    this.cenaFixa('<div class="brPronto"><img class="brLogoMedio" src="' + LOGO_URL + '" alt=""><h2>O que você quer ver?</h2><p>Escreva ou fale o seu pedido. Os números vão até a importação de ' + esc((this.ctx && this.ctx.importacao) || '—') + '.</p>' +
+      (at ? '<p class="brAvisoAtualizando" role="status">' + esc(at.mensagem || ('Os números estão sendo atualizados com a importação de ' + (at.importacao || '') + '. Tente em instantes.')) + '</p>' : '') + '</div>');
+    this.legEl.innerHTML = '';
+  };
+
+  // ---------------- dock: exemplos, restam
+  Tela.prototype.montarExemplos = function (exemplos) {
+    var self = this, box = this.raiz.querySelector('.brExemplos');
+    this.exemplos = exemplos;
+    box.innerHTML = exemplos.map(function (ex, k) { return '<button type="button" class="brChip" data-ex="' + k + '">' + esc(ex.rotulo) + '</button>'; }).join('');
+    box.querySelectorAll('[data-ex]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var ex = self.exemplos[+b.getAttribute('data-ex')];
+        if (ex.acao === 'resultado_mes' || ex.acao === 'atual') self.tocarResultadoMes();
+        else self.pedir({ texto: ex.texto || ex.rotulo }, ex.texto || ex.rotulo);
+      });
+    });
+  };
+  Tela.prototype.atualizarRestam = function (n) {
+    if (n == null) return;
+    this.restam = n;
+    var el = this.raiz.querySelector('.brRestam');
+    var lim = this.ctx && this.ctx.limite_dia;
+    el.textContent = (n > 0 ? (n === 1 ? 'Resta 1 pergunta hoje.' : 'Restam ' + n + ' perguntas hoje.') : 'Você usou ' + (lim ? 'as ' + lim + ' perguntas' : 'as perguntas') + ' de hoje. O "Resultado do mês até agora" continua liberado.') +
+      (this.semVoz ? ' Voz pausada: só legenda.' : '');
+    this.raiz.querySelector('.brPergunta').classList.toggle('brEsgotado', n <= 0);
+    this.input.disabled = n <= 0;
+  };
+  Tela.prototype.faixa = function (txt, importacao) {
+    // linha 1: título · período; linha 2 (no celular) ou continuação (no computador): de qual importação são os números
+    this.faixaEl.innerHTML = '<span class="brFaixaTxt">' + esc(txt || '') + '</span>' +
+      (importacao ? '<span class="brFaixaImp">números da importação de ' + esc(importacao) + '</span>' : '');
+    this.raiz.classList.toggle('brComImp', !!importacao);
+  };
+  // de qual importação são os números desta resposta: o campo que o servidor manda em cada evento; senão o dos conjuntos
+  function importacaoDe(s) { return (s && (s.importacao || (s.conj && s.conj.importacao))) || ''; }
+  Tela.prototype.setEstado = function (e) { this.estado = e; this.palco.setAttribute('data-estado', e); this.raiz.setAttribute('data-estado', e); };
+  Tela.prototype.cenaFixa = function (html) {
+    this.limparPrismas();
+    this.cenaEl.className = 'brCena'; this.cenaEl.innerHTML = html; this.rotEl.innerHTML = ''; this.atualizarCena = null; this.cenaChave = 'fixa';
+    this.palco.removeAttribute('data-peca');
+  };
+  Tela.prototype.limparPrismas = function () { if (this.palco3d && this.palco3d.ok) this.palco3d.limpar(); this.prismas = null; };
+
+  // ---------------- pedido (fluxo NDJSON)
+  Tela.prototype.pedir = function (dados, textoMostrado) {
+    var self = this;
+    if (this.restam != null && this.restam <= 0 && !dados.audio_base64 && !dados.forcar) { /* o servidor confere o limite; a tela só avisa */ }
+    if (this.sessao && this.sessao.ctrl) { try { this.sessao.ctrl.abort(); } catch (e) {} }
+    this.pararAudio(); this.voz.pararSeGravando(true);
+    this.prepararPlayers();   // dentro do toque: libera a voz no iPhone
+    var s = { tipo: 'pedido', texto: textoMostrado || '', ctrl: typeof AbortController === 'function' ? new AbortController() : null, apresentacao: null, conj: null, nomes: null,
+      frases: [], fluxoFim: false, pedido: null, pedidoId: null, inicio: performance.now(), marcas: {} };
+    this.sessao = s; this.segs = []; this.i = -1; this.tocando = false;
+    this.input.value = ''; this.input.blur();
+    this.raiz.querySelector('.brPosAcoes').hidden = true;
+    this.mostrarBuscando(s);
+    var corpo = Object.assign({ anterior: this.anterior }, dados);
+    provider.pedir(corpo, function (ev) { if (self.sessao === s) self.evento(s, ev); }, s.ctrl ? s.ctrl.signal : undefined).then(function () {
+      if (self.sessao !== s) return;
+      if (!s.terminou) { s.fluxoFim = true; self.talvezTerminar(); }
+    }).catch(function (e) {
+      if (self.sessao !== s || (e && e.state === 'ABORTED')) return;
+      self.mostrarErro((e && e.message) || 'Não foi possível responder agora.');
+    });
+  };
+  Tela.prototype.mostrarBuscando = function (s) {
+    this.setEstado('buscando');
+    this.legEl.innerHTML = '';
+    this.faixa(this.ctx && this.ctx.importacao ? 'Números até a importação de ' + this.ctx.importacao : '');
+    this.cenaFixa('<div class="brBuscando"><p class="brMiudo">Buscando os números…</p><i class="brVarredura"><b></b></i>' +
+      '<p class="brPedidoTexto">' + (s.texto ? '“' + esc(s.texto) + '”' : '<span class="brOuvindo">Pedido por voz</span>') + '</p><p class="brResumo"></p></div>');
+    s.marcas.buscando = performance.now() - s.inicio;
+  };
+  Tela.prototype.evento = function (s, ev) {
+    var t = ev && ev.tipo, agora = performance.now() - s.inicio;
+    if (s.atualizando) return;   // depois do aviso de atualização nada desta resposta entra na tela
+    if (t && s.marcas[t] == null) s.marcas[t] = agora;
+    if (ev && ev.importacao) s.importacao = ev.importacao;
+    if (t === 'buscando') {
+      if (ev.texto) { s.texto = ev.texto; var p = this.cenaEl.querySelector('.brPedidoTexto'); if (p) p.textContent = '“' + ev.texto + '”'; }
+    } else if (t === 'pedido') {
+      s.pedido = ev.pedido || null;
+      var r = this.cenaEl.querySelector('.brResumo'); if (r && ev.resumo) r.textContent = ev.resumo;
+      s.resumo = ev.resumo || '';
+    } else if (t === 'atualizando') {
+      s.atualizando = true; s.terminou = true; s.fluxoFim = true;
+      this.mostrarAtualizando(ev.importacao || s.importacao || '', ev.mensagem);
+      if (ev.perguntas_restantes != null && (this.restam == null || ev.perguntas_restantes >= this.restam)) this.atualizarRestam(ev.perguntas_restantes);
+    } else if (t === 'limite') {
+      s.terminou = true; s.fluxoFim = true;
+      this.mostrarLimite(ev);
+    } else if (t === 'dados') {
+      s.conj = ev.conjuntos || {}; s.nomes = ev.nomes || null;
+      conferirSomas(s.conj);
+      if (s.pedido) this.anterior = s.pedido;   // a próxima pergunta completa este recorte
+    } else if (t === 'apresentacao') {
+      s.apresentacao = ev.apresentacao || null; s.origem = ev.origem;
+      if (s.apresentacao) this.faixa([s.apresentacao.titulo, s.apresentacao.periodo].filter(Boolean).join(' · '), importacaoDe(s));
+    } else if (t === 'frase') {
+      var pal = Array.isArray(ev.palavras) && ev.palavras.length ? ev.palavras : palavrasEstimadas(ev.texto, ev.duracao_ms || 3000);
+      var seg = { tipo: 'frase', cena: ev.cena, indice: ev.indice, texto: ev.texto, palavras: pal,
+        dur: Math.max(600, ev.duracao_ms || (pal.length ? pal[pal.length - 1].fim_ms + 250 : 3000)), audioUrl: ev.audio_url || null };
+      s.frases.push(seg);
+      if (this.estado === 'buscando') { this.iniciarSegs(s.frases, 'tocando'); }
+      else if (this.estado === 'aguardando') { this.segs = s.frases; this.avancar(); }
+      this.prepararAudioSeguinte();
+    } else if (t === 'fim') {
+      s.pedidoId = ev.pedido_id; s.fluxoFim = true; s.reaproveitado = ev.reaproveitado;
+      if (ev.perguntas_restantes != null) this.atualizarRestam(ev.perguntas_restantes);
+      this.talvezTerminar();
+    } else if (t === 'erro') {
+      s.terminou = true; s.fluxoFim = true;
+      this.mostrarErro(ev.mensagem || 'Não foi possível responder agora.');
+    }
+  };
+  Tela.prototype.mostrarLimite = function (ev) {
+    var self = this;
+    this.pararAudio(); this.setEstado('limite'); this.legEl.innerHTML = '';
+    var rot = { janela: 'Fora da janela de dados', permissao: 'Não liberado para o seu perfil', tema: 'Fora do tema', limite_diario: 'Limite do dia' }[ev.motivo] || 'Aviso';
+    var sug = Array.isArray(ev.sugestoes) ? ev.sugestoes : [];
+    this.cenaFixa('<div class="brLimite brLimite_' + esc(ev.motivo || '') + '"><p class="brMiudo">' + rot + '</p><p class="brLimiteMsg">' + esc(ev.mensagem || '') + '</p>' +
+      (sug.length ? '<div class="brSugestoes">' + sug.map(function (x, k) { return '<button type="button" class="brBotao' + (k ? ' brBotaoContorno' : '') + '" data-sug="' + k + '">' + esc(x.rotulo) + '</button>'; }).join('') + '</div>' : '') + '</div>');
+    this.cenaEl.querySelectorAll('[data-sug]').forEach(function (b) {
+      b.addEventListener('click', function () { var x = sug[+b.getAttribute('data-sug')]; self.pedir({ texto: x.texto || x.rotulo }, x.texto || x.rotulo); });
+    });
+    if (ev.perguntas_restantes != null) this.atualizarRestam(ev.perguntas_restantes);
+    else if (ev.motivo === 'limite_diario') this.atualizarRestam(0);
+  };
+  // a base de números está sendo refeita depois de uma importação: sem número antigo, sem voz, sem mexer no "Restam N"
+  Tela.prototype.mostrarAtualizando = function (importacao, mensagem) {
+    this.pararAudio(); this.segs = []; this.i = -1; this.tocando = false; this.limparPrismas();
+    this.setEstado('atualizando'); this.legEl.innerHTML = '';
+    this.faixa('Números em atualização');
+    this.cenaFixa('<div class="brAviso brAtualizando"><p class="brMiudo">Atualizando os números</p><i class="brVarredura"><b></b></i><p>' + (mensagem ? esc(mensagem) :
+      importacao ? 'Os números estão sendo atualizados com a importação de ' + esc(importacao) + '. Tente em instantes.' : 'Os números estão sendo atualizados com a última importação. Tente em instantes.') + '</p></div>');
+  };
+  Tela.prototype.mostrarErro = function (msg) {
+    this.pararAudio(); this.setEstado('erro'); this.legEl.innerHTML = '';
+    this.cenaFixa('<div class="brAviso"><p class="brMiudo">Não deu certo</p><p>' + esc(msg) + '</p></div>');
+  };
+
+  // ---------------- reprodução: segmentos (abertura = 1 áudio para todas as legendas; pedido = 1 áudio por frase)
+  Tela.prototype.iniciarSegs = function (segs, estado) {
+    this.segs = segs; this.i = -1; this.setEstado(estado);
+    this.tocando = true; this.palco.classList.remove('brPausado'); this.setIcone(true);
+    this.raiz.querySelector('.brPosAcoes').hidden = true;
+    this.avancar();
+  };
+  Tela.prototype.avancar = function () {
+    var prox = this.i + 1;
+    if (prox >= this.segs.length) {
+      if (this.sessao && !this.sessao.fluxoFim) { this.setEstado('aguardando'); return; }   // a próxima frase ainda vem
+      this.terminar(); return;
+    }
+    this.entrarSeg(prox, true);
+  };
+  Tela.prototype.entrarSeg = function (k, tocar) {
+    var seg = this.segs[k], ant = this.segs[this.i];
+    this.i = k; this.tSeg = 0;
+    if (this.estado === 'aguardando') this.setEstado('tocando');
+    // a especificação da cena é lida no começo da frase (a apresentação pode ter chegado completa depois da 1ª)
+    if (seg.tipo === 'frase' && this.sessao && this.sessao.apresentacao) seg.spec = (this.sessao.apresentacao.cenas || [])[seg.cena] || seg.spec || null;
+    var novaCena = !ant || ant.cena !== seg.cena || k === 0;
+    if (novaCena) { this.cenaChave = null; this.tCenaIni = this.tempoGlobal(k); }
+    this.legChave = null;
+    // áudio
+    if (seg.compartilhado && seg.audio) {
+      this.audioAtual = seg.audio;
+      if (!ant || ant.audio !== seg.audio || Math.abs(seg.audio.currentTime * 1000 - seg.audioIni) > 350) { try { seg.audio.currentTime = seg.audioIni / 1000; } catch (e) {} }
+      if (tocar && this.tocando) this.tocarAudio(seg.audio);
+    } else {
+      if (this.audioAtual && this.audioAtual !== seg.audioEl) { try { this.audioAtual.pause(); } catch (e) {} }
+      this.audioAtual = null;
+      if (seg.audioUrl && !this.semVoz) {
+        var el = seg.audioEl && seg.audioEl.brUrl === seg.audioUrl ? seg.audioEl : this.carregarAudioSeg(seg);
+        this.audioAtual = el;
+        try { el.currentTime = 0; } catch (e) {}
+        if (tocar && this.tocando) this.tocarAudio(el);
+      }
+    }
+    this.prepararAudioSeguinte();
+  };
+  Tela.prototype.tempoGlobal = function (k) { var t = 0; for (var j = 0; j < k; j++) t += this.segs[j].dur; return t; };
+  Tela.prototype.prepararPlayers = function () {
+    if (!this.players) this.players = [new Audio(), new Audio()];
+    this.players.forEach(function (p) { p.preload = 'auto'; p.src = SILENCIO; var r = p.play(); if (r && r.catch) r.catch(noop); });
+    this.vez = 0;
+  };
+  Tela.prototype.carregarAudioSeg = function (seg) {
+    if (!this.players) this.players = [new Audio(), new Audio()];
+    var p = this.players[this.vez++ % 2];
+    p.src = seg.audioUrl; p.preload = 'auto'; p.muted = this.mudo; p.brUrl = seg.audioUrl;
+    seg.audioEl = p;
+    return p;
+  };
+  Tela.prototype.prepararAudioSeguinte = function () {   // a próxima frase já carrega enquanto a atual toca
+    var prox = this.segs[this.i + 1];
+    if (prox && prox.tipo === 'frase' && prox.audioUrl && !(prox.audioEl && prox.audioEl.brUrl === prox.audioUrl) && !this.semVoz && this.players && this.players[(this.vez) % 2] !== this.audioAtual) this.carregarAudioSeg(prox);
+  };
+  Tela.prototype.novoAudio = function (url) { var a = new Audio(); a.preload = 'auto'; a.src = url; a.muted = this.mudo; return a; };
+  Tela.prototype.tocarAudio = function (a) { a.muted = this.mudo; var r = a.play(); if (r && r.catch) r.catch(function () { /* sem permissão para tocar: segue só com a legenda */ }); };
+  Tela.prototype.pararAudio = function () {
+    if (this.audioAtual) { try { this.audioAtual.pause(); } catch (e) {} }
+    this.audioAtual = null;
+  };
+  Tela.prototype.loop = function () {
+    var self = this;
+    var passo = function (agora) {
+      if (self.morto) return;
+      var dt = self.ultimo != null ? Math.min(agora - self.ultimo, 100) : 0;
+      self.ultimo = agora;
+      self.medirFps(agora);
+      var seg = self.segs[self.i];
+      if (seg && self.tocando && (self.estado === 'tocando' || self.estado === 'abertura')) {
+        var a = self.audioAtual;
+        if (a && !a.paused && !a.ended && a.readyState >= 2) self.tSeg = a.currentTime * 1000 - (seg.compartilhado ? seg.audioIni : 0);
+        else self.tSeg += dt;
+        var fimSeg = seg.compartilhado ? seg.dur : Math.max(seg.dur, a && isFinite(a.duration) && !a.ended && !a.paused ? a.duration * 1000 : 0);
+        if (self.tSeg >= fimSeg) self.avancar();
+      }
+      self.desenhar(agora);
+      self.raf = requestAnimationFrame(passo);
+    };
+    this.raf = requestAnimationFrame(passo);
+  };
+  Tela.prototype.desenhar = function (agora) {
+    var seg = this.segs[this.i], est = this.estado;
+    var emCena = seg && (est === 'tocando' || est === 'abertura' || est === 'aguardando' || est === 'fim');
+    if (emCena) {
+      var chave = (seg.tipo === 'abertura' ? 'ab:' + seg.cena : 'c:' + seg.cena + ':' + JSON.stringify(seg.spec || null).length) + ':' + (this.modo2d ? '2d' : '3d') + ':' + (this.celular ? 'c' : 'd') + ':' + (this.palco3d && this.palco3d.ok ? 1 : 0);
+      if (chave !== this.cenaChave) { this.cenaChave = chave; this.montarCena(seg); }
+    }
+    var tCena = emCena ? Math.max(0, this.tempoGlobal(this.i) + this.tSeg - (this.tCenaIni || 0)) : 0;
+    if (est === 'fim') tCena = 1e6;
+    if (emCena && this.atualizarCena) this.atualizarCena(tCena);
+    if (this.palco3d && this.palco3d.ok && !this.modo2d) {
+      var modo = emCena && this.prismas ? 'prismas' : (est === 'abertura' ? 'abertura' : 'fundo');
+      var p = clamp01(tCena / 1800);
+      this.palco3d.desenhar(modo, p, agora || 0);
+      if (modo === 'prismas' && this.prismas && this.prismas.posicionar) this.prismas.posicionar(this.palco3d.projetar(), this.rotEl, p, this.palco3d.w, this.palco3d.h);
+    }
+    if (emCena) this.legenda(seg); else if (this.legChave !== 'vazia' && est !== 'buscando') { this.legEl.innerHTML = ''; this.legChave = 'vazia'; }
+  };
+  // quadro útil da cena (frações da altura do palco), para os prismas não invadirem título, legenda e controles
+  Tela.prototype.quadroCena = function () {
+    var H = this.palco.clientHeight || 1, pr = this.palco.getBoundingClientRect(), cr = this.cenaEl.getBoundingClientRect();
+    var tit = this.cenaEl.querySelector('.brTitulo, .brLegLinha'), titB = tit ? tit.getBoundingClientRect().bottom : cr.top;
+    var leg = this.cenaEl.querySelector('.brLegLinha'); if (leg) titB = Math.max(titB, leg.getBoundingClientRect().bottom);
+    return { topoFrac: (titB - pr.top + 6) / H, baseFrac: (cr.bottom - pr.top) / H };
+  };
+  Tela.prototype.montarCena = function (seg) {
+    this.limparPrismas(); this.rotEl.innerHTML = ''; this.atualizarCena = null;
+    var el = this.cenaEl;
+    if (seg.tipo === 'abertura') {
+      el.className = 'brCena brCenaAbertura'; this.palco.setAttribute('data-peca', 'abertura');
+      var r = cenaAbertura(el, seg.cena, seg.texto, seg.idx); this.atualizarCena = r.atualizar; return;
+    }
+    var s = this.sessao || {}, spec = seg.spec || ((s.apresentacao && s.apresentacao.cenas) || [])[seg.cena];
+    if (!spec || !PECAS[spec.peca]) { el.className = 'brCena'; el.innerHTML = '<div class="brAviso"><p>' + esc(trocaMarcadores(seg.texto, s.nomes)) + '</p></div>'; return; }
+    el.className = 'brCena brPeca_' + spec.peca; this.palco.setAttribute('data-peca', spec.peca);
+    el.innerHTML = '';
+    var x = { conj: s.conj || {}, nomes: s.nomes, celular: this.celular, tres: !this.modo2d, palco3d: this.palco3d, q: null };
+    // o quadro depende do título já montado: monta, mede e (se 3D) monta os prismas
+    var self = this;
+    x.q = { topoFrac: 0.2, baseFrac: 0.75 };
+    var r2 = PECAS[spec.peca](el, spec, x);
+    if (r2.prismas && this.palco3d && this.palco3d.ok) {
+      x.q = this.quadroCena();
+      r2 = PECAS[spec.peca](el, spec, x);   // de novo, com o quadro medido
+      this.palco3d.definir(r2.prismas.itens, r2.prismas.forma, r2.prismas.quadro);
+      this.rotEl.innerHTML = r2.rotulosHtml || '';
+      this.prismas = r2;
+    }
+    this.atualizarCena = r2.atualizar || null;
+    ajustarNomes(el); ajustarNomes(this.rotEl);
+    void self;
+  };
+  Tela.prototype.legenda = function (seg) {
+    var fala = seg.tipo === 'abertura' ? seg.falaDur : seg.dur;
+    if (this.tSeg > fala + 600 && seg.tipo === 'abertura') { if (this.legChave !== 'vazia') { this.legEl.innerHTML = ''; this.legChave = 'vazia'; } return; }
+    var nomes = this.sessao && this.sessao.nomes;
+    if (!seg.trechos) seg.trechos = trechosDe(seg.palavras.map(function (p) { return { texto: trocaMarcadores(p.texto, nomes), inicio_ms: p.inicio_ms, fim_ms: p.fim_ms }; }));
+    var tr = seg.trechos, t = this.estado === 'fim' ? 1e9 : this.tSeg, j = 0;
+    for (var k = 0; k < tr.length; k++) if (t >= tr[k].inicio) j = k;
+    var chave = this.i + ':' + j;
+    if (chave !== this.legChave) {
+      this.legChave = chave;
+      this.legEl.innerHTML = tr[j].palavras.map(function (w) { return '<span>' + esc(w.texto) + '</span>'; }).join(' ');
+      this.legSpans = this.legEl.querySelectorAll('span'); this.legPal = tr[j].palavras;
+    }
+    for (var w = 0; w < this.legPal.length; w++) {
+      var dita = t >= this.legPal[w].inicio_ms, atual = dita && t < this.legPal[w].fim_ms + 80;
+      this.legSpans[w].className = atual ? 'brPalAtual' : (dita ? 'brPalDita' : '');
+    }
+  };
+  Tela.prototype.talvezTerminar = function () {
+    if (this.estado === 'aguardando') this.terminar();
+    else if (this.estado === 'buscando' && this.sessao && this.sessao.fluxoFim && !this.sessao.frases.length && !this.sessao.terminou) this.mostrarErro('A resposta veio vazia. Tente pedir de outro jeito.');
+  };
+  Tela.prototype.terminar = function () {
+    var s = this.sessao;
+    this.tocando = false; this.setIcone(false); this.pararAudio();
+    if (s && s.tipo === 'abertura') { this.pronto(); return; }
+    this.setEstado('fim');
+    if (s && s.apresentacao && s.conj) this.raiz.querySelector('.brPosAcoes').hidden = false;
+    if (s) s.marcas.fim_tela = performance.now() - s.inicio;
+  };
+  Tela.prototype.setIcone = function (tocando) {
+    var b = this.raiz.querySelector('[data-a="pausa"]');
+    b.setAttribute('aria-label', tocando ? 'Pausar' : 'Continuar'); b.title = tocando ? 'Pausar' : 'Continuar';
+    b.innerHTML = tocando ? '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
+  };
+  Tela.prototype.pausar = function () { this.tocando = false; this.palco.classList.add('brPausado'); this.setIcone(false); if (this.audioAtual) this.audioAtual.pause(); };
+  Tela.prototype.continuar = function () {
+    if (this.estado === 'fim') { this.repetir(); return; }
+    this.tocando = true; this.palco.classList.remove('brPausado'); this.setIcone(true);
+    var seg = this.segs[this.i];
+    if (this.audioAtual && seg) { try { this.audioAtual.currentTime = ((seg.compartilhado ? seg.audioIni : 0) + this.tSeg) / 1000; } catch (e) {} this.tocarAudio(this.audioAtual); }
+  };
+  Tela.prototype.irPara = function (k) {
+    if (!this.segs.length) return;
+    k = Math.max(0, Math.min(k, this.segs.length - 1));
+    if (this.estado === 'fim') this.setEstado(this.sessao && this.sessao.tipo === 'abertura' ? 'abertura' : 'tocando');
+    this.raiz.querySelector('.brPosAcoes').hidden = true;
+    this.tocando = true; this.palco.classList.remove('brPausado'); this.setIcone(true);
+    this.pararAudio();
+    var antI = this.i; this.i = -1;
+    // a cena é remontada se mudou ou se voltou ao começo
+    if (antI !== k) this.cenaChave = null;
+    this.entrarSeg(k, true);
+    this.cenaChave = null; this.tCenaIni = this.tempoInicioCena(k);
+  };
+  Tela.prototype.tempoInicioCena = function (k) {   // começo da cena a que a frase k pertence
+    var j = k; while (j > 0 && this.segs[j - 1].cena === this.segs[k].cena) j--;
+    return this.tempoGlobal(j);
+  };
+  Tela.prototype.voltar = function () { var k = this.i < 0 ? 0 : (this.tSeg > 1500 ? this.i : this.i - 1); this.irPara(k); };
+  Tela.prototype.repetir = function () { provider.uso('repetiu'); this.irPara(0); };
+
+  Tela.prototype.acao = function (a, b, e) {
+    if (a === 'fechar') { if (this.op.aoFechar) this.op.aoFechar(); }
+    else if (a === 'pausa') { this.tocando ? this.pausar() : this.continuar(); }
+    else if (a === 'voltar') this.voltar();
+    else if (a === 'repetir') this.repetir();
+    else if (a === 'som') { this.mudo = !this.mudo; this.palco.classList.toggle('brMudo', this.mudo); if (this.audioAtual) this.audioAtual.muted = this.mudo; b.setAttribute('aria-pressed', this.mudo ? 'true' : 'false'); }
+    else if (a === 'modo') { this.modo2d ? this.usar3d() : this.usar2d('escolha', false); }
+    else if (a === 'ppt') this.baixarPpt(b);
+    else if (a === 'mic') this.voz.clicar(e);
+    else if (a === 'micCancelar') this.voz.parar(true);
+    else if (a === 'recarregar') this.carregarContexto();
+  };
+
+  // ---------------- "Resultado do mês até agora": a apresentação do Resultado do Mês, por cima, e volta
+  Tela.prototype.tocarResultadoMes = function () {
+    var self = this, N = window.NX_RM_NUCLEO;
+    if (!N || !N.Apresentacao) { this.mostrarErro('O resultado do mês não está disponível agora.'); return; }
+    this.pausar(); this.pararAudio();
+    var camada = document.createElement('div');
+    camada.className = 'rmOverlay brCamadaRm'; camada.setAttribute('role', 'dialog'); camada.setAttribute('aria-modal', 'true'); camada.setAttribute('aria-label', 'Resultado do mês até agora');
+    document.body.appendChild(camada);
+    var ap = null;
+    var sair = function () { if (ap) ap.destruir(); if (camada.parentNode) camada.parentNode.removeChild(camada); self.camadaRm = null; self.pronto(); };
+    this.camadaRm = { sair: sair };
+    camada.innerHTML = '<div class="rmPalco rmMsg"><img class="rmLogo" src="' + LOGO_URL + '" alt="Grupo Brabus Mitsubishi"><h1>Resultado do mês</h1><p>Carregando…</p></div>';
+    var tentar = function (n) {
+      N.provider.atual().then(function (d) {
+        if (!camada.parentNode) return;
+        if (d && d.gerando && n < 20) { setTimeout(function () { tentar(n + 1); }, 3000); return; }
+        if (!d || !d.edicao || !d.edicao.fatos) { sair(); self.mostrarErro('Ainda não há uma edição pronta do resultado do mês.'); return; }
+        ap = new N.Apresentacao(camada, d, { aoFechar: sair, aoTerminar: function () { setTimeout(sair, 900); }, autoplay: true, modo: self.modo2d ? '2d' : self.op.modo });
+        ap.montar();
+        window.NX_RESULTADO_MES_ATUAL = ap;
+      }).catch(function (e) { sair(); self.mostrarErro((e && e.message) || 'Não foi possível carregar o resultado do mês.'); });
+    };
+    tentar(0);
+  };
+
+  // ---------------- PowerPoint (PptxGenJS, carregado só no clique)
+  var pptxCarregando = null;
+  function carregarPptx() {
+    if (window.PptxGenJS) return Promise.resolve(window.PptxGenJS);
+    if (pptxCarregando) return pptxCarregando;
+    pptxCarregando = new Promise(function (ok, falha) {
+      var s = document.createElement('script'); s.src = PPTX_URL; s.async = true;
+      s.onload = function () { window.PptxGenJS ? ok(window.PptxGenJS) : falha(new Error('PptxGenJS ausente')); };
+      s.onerror = function () { pptxCarregando = null; falha(new Error('Não consegui baixar o gerador de PowerPoint.')); };
+      document.head.appendChild(s);
+    });
+    return pptxCarregando;
+  }
+  function logoDataUrl() {
+    return new Promise(function (ok) {
+      var img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try { var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); ok({ data: c.toDataURL('image/png'), w: img.naturalWidth, h: img.naturalHeight }); }
+        catch (e) { ok(null); }
+      };
+      img.onerror = function () { ok(null); };
+      img.src = LOGO_URL;
+    });
+  }
+  Tela.prototype.baixarPpt = function (botao) {
+    var self = this, s = this.sessao;
+    if (!s || !s.apresentacao || !s.conj) return;
+    var rot = botao.innerHTML; botao.disabled = true; botao.classList.add('brOcupado');
+    botao.lastChild.textContent = 'Gerando o PowerPoint…';
+    Promise.all([carregarPptx(), logoDataUrl()]).then(function (r) {
+      var res = montarPpt(r[0], r[1], s, self.ctx || {});
+      return res.pptx.writeFile({ fileName: res.nome, compression: true }).then(function () { return res; });
+    }).then(function (res) {
+      self.ultimoPpt = { slides: res.slides, nome: res.nome };
+      if (s.pedidoId != null) provider.exportou(s.pedidoId, res.slides);   // o servidor grava o uso "exportou_pptx" junto
+      botao.innerHTML = rot; botao.disabled = false; botao.classList.remove('brOcupado');
+    }).catch(function (e) {
+      console.error('[brabus-resultados] PowerPoint', e);
+      botao.innerHTML = rot; botao.disabled = false; botao.classList.remove('brOcupado');
+      self.voz.aviso('Não consegui gerar o PowerPoint agora. Tente de novo.');
+    });
+  };
+  // 1 cena = 1 slide 16:9; gráficos nativos editáveis; fala nas anotações; nomes só os que vieram em "nomes"
+  function montarPpt(PptxGenJS, logo, s, ctx) {
+    var ap = s.apresentacao, conj = s.conj, nomes = s.nomes;
+    var P = new PptxGenJS(); P.layout = 'LAYOUT_WIDE'; P.author = 'Portal F&I'; P.company = 'Grupo Brabus'; P.title = 'Brabus Resultados — ' + (ap.titulo || '');
+    // todo texto do arquivo em português do Brasil (idioma de revisão e de números)
+    var addSlideOrig = P.addSlide.bind(P);
+    P.addSlide = function (o) {
+      var sl = addSlideOrig(o), addT = sl.addText.bind(sl), addTb = sl.addTable.bind(sl);
+      sl.addText = function (tx, op) {
+        if (Array.isArray(tx)) tx.forEach(function (r) { if (r && typeof r === 'object') r.options = Object.assign({ lang: 'pt-BR' }, r.options || {}); });
+        return addT(tx, Object.assign({ lang: 'pt-BR' }, op || {}));
+      };
+      sl.addTable = function (rows, op) {
+        rows.forEach(function (lin) { lin.forEach(function (cel) { if (cel && typeof cel === 'object') cel.options = Object.assign({ lang: 'pt-BR' }, cel.options || {}); }); });
+        return addTb(rows, Object.assign({ lang: 'pt-BR' }, op || {}));
+      };
+      return sl;
+    };
+    var W = 13.333, PRETO = '000000', BRANCO = 'F4F4F4', VERM = 'E0182D', CINZA = '9A9A9A', ESCURO = '1A1A1A';
+    var TIT = 'Arial Narrow', TXT = 'Arial';
+    var fonte = ap.fonte || ('Portal F&I, importação de ' + (importacaoDe(s) || ctx.importacao || ''));
+    var logoW = 1.7, logoH = logo ? logoW * logo.h / logo.w : 0;
+    P.defineSlideMaster({ title: 'BR', background: { color: PRETO },
+      objects: [].concat(logo ? [{ image: { x: 0.5, y: 0.35, w: logoW, h: logoH, data: logo.data } }] : [],
+        [{ rect: { x: 0.5, y: 7.02, w: W - 1, h: 0.012, fill: { color: '333333' } } },
+         { text: { text: fonte, options: { x: 0.5, y: 7.07, w: 8, h: 0.3, fontFace: TXT, fontSize: 10, color: CINZA, lang: 'pt-BR' } } }]),
+      slideNumber: { x: W - 1.0, y: 7.07, w: 0.5, h: 0.3, fontFace: TXT, fontSize: 10, color: CINZA, align: 'right' } });
+    var slides = 0;
+    // capa
+    var capa = P.addSlide({ masterName: 'BR' }); slides++;
+    capa.addText('BRABUS RESULTADOS', { x: 0.5, y: 2.1, w: W - 1, h: 1.0, fontFace: TIT, fontSize: 54, bold: true, color: BRANCO, charSpacing: 2 });
+    capa.addShape(P.ShapeType.rect, { x: 0.55, y: 3.15, w: 2.6, h: 0.06, fill: { color: VERM }, line: { color: VERM } });
+    capa.addText('“' + (ap.pedido || s.texto || '') + '”', { x: 0.5, y: 3.45, w: W - 1, h: 0.9, fontFace: TXT, fontSize: 24, color: BRANCO });
+    capa.addText([ap.titulo, ap.periodo].filter(Boolean).join(' · '), { x: 0.5, y: 4.35, w: W - 1, h: 0.5, fontFace: TXT, fontSize: 16, color: CINZA });
+    capa.addText('Gerado em ' + hojeBR(), { x: 0.5, y: 4.85, w: W - 1, h: 0.4, fontFace: TXT, fontSize: 14, color: CINZA });
+    capa.addNotes('Pedido: ' + (ap.pedido || s.texto || '') + '\n' + fonte);
+    (ap.cenas || []).forEach(function (c) {
+      var sl = P.addSlide({ masterName: 'BR' }); slides++;
+      var d = c.dados || {};
+      var titulo = c.titulo || ap.titulo || '';
+      if (c.peca === 'podio') {
+        var its = resolver(conj, d.serie) || [], emp = its.filter(function (i) { return i.empatado; });
+        if (emp.length >= 2) titulo = 'Empate em ' + fmt(d.medida || 'financiadas', emp[0][d.medida || 'financiadas']) + ' ' + (MEDIDA_NOME[d.medida || 'financiadas'] || '');
+      }
+      sl.addText(String(titulo).toUpperCase(), { x: 0.5, y: 0.95, w: W - 1, h: 0.75, fontFace: TIT, fontSize: 34, bold: true, color: BRANCO });
+      sl.addText([ap.titulo, ap.periodo].filter(Boolean).join(' · '), { x: 0.5, y: 1.62, w: W - 1, h: 0.4, fontFace: TXT, fontSize: 14, color: CINZA });
+      sl.addShape(P.ShapeType.rect, { x: 0.55, y: 2.05, w: 1.2, h: 0.05, fill: { color: VERM }, line: { color: VERM } });
+      var area = { x: 0.6, y: 2.35, w: W - 1.2, h: 4.45 };
+      pptPeca(P, sl, c, conj, nomes, area, { PRETO: PRETO, BRANCO: BRANCO, VERM: VERM, CINZA: CINZA, ESCURO: ESCURO, TIT: TIT, TXT: TXT });
+      sl.addNotes(trocaMarcadores(c.fala || '', nomes));
+    });
+    var base = String(ap.titulo || 'apresentacao').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+    var d0 = new Date(), nome = 'brabus-resultados-' + base + '-' + d0.getFullYear() + ('0' + (d0.getMonth() + 1)).slice(-2) + ('0' + d0.getDate()).slice(-2) + '.pptx';
+    return { pptx: P, slides: slides, nome: nome };
+  }
+  // Formatos dos gráficos. O arquivo guarda o código de formato na notação fixa do Office (como o Excel): o ponto é a
+  // casa decimal e o PowerPoint em português mostra vírgula (44,8%). Para inteiros, o ponto de milhar vai escrito no
+  // próprio código ("1.211" em qualquer idioma do Office).
+  var FMT_INT = '[>=1000000]#"."###"."##0;[>=1000]#"."##0;0', FMT_PCT = '0.0"%"', FMT_PCT_EIXO = '0"%"';
+  function fmtCod(m) { return m === 'share' ? FMT_PCT : FMT_INT; }
+  function pptPeca(P, sl, c, conj, nomes, A, K) {
+    var d = c.dados || {};
+    var base = { x: A.x, y: A.y, w: A.w, h: A.h, catAxisLabelColor: K.BRANCO, valAxisLabelColor: K.CINZA, catAxisLabelFontFace: K.TXT, valAxisLabelFontFace: K.TXT,
+      catAxisLabelFontSize: 12, valAxisLabelFontSize: 11, valGridLine: { color: '2A2A2A', size: 0.5 }, catAxisLineShow: true, catAxisLineColor: '444444', lang: 'pt-BR',
+      showValue: true, dataLabelColor: K.BRANCO, dataLabelFontFace: K.TXT, dataLabelFontSize: 11, showLegend: false, legendColor: K.BRANCO, legendFontFace: K.TXT, legendFontSize: 12 };
+    if (c.peca === 'numero') {
+      var v = num(resolver(conj, d.valor)), perc = d.formato === 'percentual' || /share$/.test(caminho(d.valor) || '');
+      sl.addText(v == null ? '—' : (perc ? pc(v) : inteiro(v)), { x: A.x, y: A.y + 0.3, w: A.w, h: 2.2, fontFace: K.TIT, fontSize: 120, bold: true, color: K.BRANCO, align: 'center' });
+      sl.addText(String(trocaMarcadores(d.rotulo || '', nomes)).toUpperCase(), { x: A.x, y: A.y + 2.6, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: K.CINZA, align: 'center', charSpacing: 3 });
+      if (d.comparar_com) { var a2 = num(resolver(conj, d.comparar_com)); sl.addText('contra ' + (perc ? pc(a2) : inteiro(a2)) + ' ' + seta(v, a2), { x: A.x, y: A.y + 3.15, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: v < a2 ? 'FF4052' : K.BRANCO, align: 'center' }); }
+      return;
+    }
+    if (c.peca === 'anel') {
+      var sh = num(resolver(conj, d.share)), vd = num(resolver(conj, d.vendas)), fi = num(resolver(conj, d.financiadas));
+      var dados = vd != null && fi != null ? [fi, Math.max(0, vd - fi)] : [sh || 0, Math.max(0, 100 - (sh || 0))];
+      sl.addChart(P.charts.DOUGHNUT, [{ name: 'Share', labels: ['Financiadas', vd != null ? 'Não financiadas' : 'Restante'], values: dados }],
+        { x: A.x + 0.4, y: A.y, w: 4.6, h: 4.4, holeSize: 72, chartColors: [K.VERM, '333333'], showValue: false, showPercent: false, showLegend: false, dataBorder: { pt: 0, color: K.PRETO } });
+      sl.addText(pc(sh), { x: A.x + 0.4, y: A.y + 1.7, w: 4.6, h: 0.9, fontFace: K.TIT, fontSize: 48, bold: true, color: K.BRANCO, align: 'center' });
+      var linhas = [];
+      if (vd != null) linhas.push({ text: inteiro(vd) + ' vendas', options: { fontSize: 36, bold: true, color: K.BRANCO, breakLine: true } });
+      if (fi != null) linhas.push({ text: inteiro(fi) + ' financiadas', options: { fontSize: 36, bold: true, color: K.BRANCO, breakLine: true } });
+      linhas.push({ text: 'share de ' + pc(sh), options: { fontSize: 22, color: 'FF4052', breakLine: true } });
+      if (d.anterior) { var an = num(resolver(conj, d.anterior)); linhas.push({ text: 'antes ' + pc(an) + ' ' + seta(sh, an), options: { fontSize: 18, color: K.CINZA } }); }
+      sl.addText(linhas, { x: A.x + 5.6, y: A.y + 0.6, w: A.w - 5.8, h: 3.2, fontFace: K.TIT, valign: 'middle' });
+      return;
+    }
+    if (c.peca === 'linha_tempo') {
+      var sa = resolver(conj, d.serie) || [], sb = d.serie_b ? (resolver(conj, d.serie_b) || []) : null;
+      var med = Array.isArray(d.medidas) && d.medidas.indexOf('share') >= 0 ? 'share' : ((d.medidas || [])[0] || 'share');
+      var cats = sa.map(function (m) { return m.rotulo || m.chave; });
+      var linhaS = [{ name: sb ? rotuloDe(conj, d.serie) : (MEDIDA_NOME[med] || med), labels: cats, values: sa.map(function (m) { return num(m[med]) || 0; }) }];
+      if (sb) linhaS.push({ name: rotuloDe(conj, d.serie_b), labels: cats, values: sb.map(function (m) { return num(m[med]) || 0; }) });
+      var cod = fmtCod(med);
+      var opLinha = { chartColors: sb ? [K.VERM, K.BRANCO] : [K.VERM], lineSize: 3, lineDataSymbol: 'circle', lineDataSymbolSize: 8, dataLabelFormatCode: cod, dataLabelPosition: 't',
+        valAxisLabelFormatCode: med === 'share' ? FMT_PCT_EIXO : FMT_INT };
+      var comCol = !sb && Array.isArray(d.medidas) && d.medidas.indexOf('vendas') >= 0 && med !== 'vendas';
+      var h = A.h - 0.35;
+      if (comCol) {
+        // dois gráficos empilhados: o share (linha) em cima e as vendas (colunas) embaixo; os rótulos não se cruzam
+        var hS = h * 0.52, hV = h - hS - 0.1;
+        sl.addChart(P.charts.LINE, linhaS, Object.assign({}, base, opLinha, { h: hS, valAxisMinVal: 0, catAxisHidden: true, catAxisLineShow: false,
+          showValAxisTitle: true, valAxisTitle: 'Share', valAxisTitleColor: K.CINZA, valAxisTitleFontSize: 11 }));
+        sl.addChart(P.charts.BAR, [{ name: 'vendas', labels: cats, values: sa.map(function (m) { return m.vendas || 0; }) }],
+          Object.assign({}, base, { y: A.y + hS + 0.1, h: hV, barDir: 'col', chartColors: ['5A5A5A'], barGapWidthPct: 60, dataLabelFormatCode: FMT_INT, dataLabelPosition: 'outEnd',
+            valAxisLabelFormatCode: FMT_INT, valAxisMinVal: 0, showValAxisTitle: true, valAxisTitle: 'Vendas', valAxisTitleColor: K.CINZA, valAxisTitleFontSize: 11 }));
+      } else {
+        sl.addChart(P.charts.LINE, linhaS, Object.assign({}, base, opLinha, { h: h, showLegend: !!sb, legendPos: 'b', valAxisMinVal: 0 }));
+      }
+      return;
+    }
+    if (c.peca === 'barras') {
+      var m2 = d.medida || 'vendas', a1 = (resolver(conj, d.serie) || []).slice(0, 8), b1 = d.serie_b ? (resolver(conj, d.serie_b) || []).slice(0, 8) : null;
+      var labs = a1.map(function (it) { return nomeItem(it, nomes); });
+      var ser = [{ name: b1 ? rotuloDe(conj, d.serie) : (MEDIDA_NOME[m2] || m2), labels: labs, values: a1.map(function (it) { return num(it[m2]) || 0; }) }];
+      if (b1) ser.push({ name: rotuloDe(conj, d.serie_b), labels: labs, values: a1.map(function (it) { var o = b1.filter(function (q) { return String(q.chave) === String(it.chave); })[0]; return o ? (num(o[m2]) || 0) : 0; }) });
+      var cod2 = fmtCod(m2), dB = b1 ? {} : destaquesBarras(a1, m2, c.destaque, c);
+      // 1 série: cor por barra (vermelho = destaque, com todas as empatadas no maior valor; as outras, cinza-claro)
+      var cores = b1 ? [K.VERM, K.BRANCO] : a1.map(function (it) { return dB[String(it.chave)] ? K.VERM : 'BDBDBD'; }).concat(a1.length === 1 ? ['BDBDBD'] : []);
+      sl.addChart(P.charts.BAR, ser, Object.assign({}, base, { barDir: 'col', barGrouping: 'clustered', barGapWidthPct: 50, chartColors: cores,
+        dataLabelFormatCode: cod2, valAxisLabelFormatCode: m2 === 'share' ? FMT_PCT_EIXO : FMT_INT, valAxisMinVal: 0, showLegend: !!b1, legendPos: 'b' }));
+      return;
+    }
+    if (c.peca === 'comparativo') {
+      var A1 = resolver(conj, d.a) || {}, B1 = resolver(conj, d.b) || {}, meds = Array.isArray(d.medidas) && d.medidas.length ? d.medidas : ['vendas', 'share'];
+      var nA = rotuloDe(conj, d.a) || 'A', nB = rotuloDe(conj, d.b) || 'B', larg = A.w / meds.length;
+      meds.forEach(function (m, i) {
+        var cd = fmtCod(m);
+        sl.addChart(P.charts.BAR, [{ name: MEDIDA_NOME[m] || m, labels: [nA, nB], values: [num(A1[m]) || 0, num(B1[m]) || 0] }],
+          Object.assign({}, base, { x: A.x + i * larg, w: larg - 0.2, barDir: 'col', chartColors: (function () { var dc = listaDestaques(c) || (c.destaque ? (function () { var o = {}; o[c.destaque] = true; return o; })() : { a: true }); return [dc.a ? K.VERM : K.BRANCO, dc.b ? K.VERM : K.BRANCO]; })(), varyColors: true,
+            dataLabelFormatCode: cd, valAxisLabelFormatCode: cd, valAxisMinVal: 0, showTitle: true, title: String(MEDIDA_NOME[m] || m).toUpperCase(), titleColor: K.CINZA, titleFontFace: K.TXT, titleFontSize: 14, valAxisHidden: true, valGridLine: { style: 'none' } }));
+      });
+      return;
+    }
+    if (c.peca === 'podio' || c.peca === 'tabela') {
+      var its2 = (resolver(conj, d.serie) || []).slice(0, 6), dR = destaquesRanking(its2, c.peca === 'podio' ? null : c.destaque, c);
+      var cols = c.peca === 'podio' ? ['vendas', 'financiadas', 'share'] : ((Array.isArray(d.colunas) && d.colunas.length ? d.colunas : ['vendas', 'financiadas', 'share']).filter(function (k) { return COLUNA_NOME[k]; }));
+      if (c.peca === 'podio' && d.medida === 'sem_financiamento') cols = ['vendas', 'financiadas', 'sem_financiamento', 'share'];
+      var cab = { fill: { color: K.ESCURO }, color: K.CINZA, fontFace: K.TXT, fontSize: 13, bold: true };
+      var rows = [[{ text: c.peca === 'podio' ? 'Posição' : '', options: cab }].concat(cols.map(function (k) { return { text: COLUNA_NOME[k], options: Object.assign({ align: 'right' }, cab) }; }))];
+      its2.forEach(function (it, i) {
+        var dest = !!dR[String(it.chave)];
+        var op = { fontFace: K.TXT, fontSize: 16, color: dest ? 'FF4052' : K.BRANCO, bold: dest, fill: { color: K.PRETO }, lang: 'pt-BR' };
+        rows.push([{ text: (c.peca === 'podio' ? (it.posicao || i + 1) + 'º  ' : '') + nomeItem(it, nomes) + (it.empatado ? '  (empate)' : ''), options: op }]
+          .concat(cols.map(function (k) { return { text: fmt(k, it[k]), options: Object.assign({}, op, { align: 'right' }) }; })));
+      });
+      sl.addTable(rows, { x: A.x, y: A.y, w: A.w, colW: [A.w - cols.length * 1.7].concat(cols.map(function () { return 1.7; })), border: { type: 'solid', pt: 0.5, color: '333333' }, rowH: 0.55 });
+      if (c.peca === 'podio' && its2.filter(function (i) { return i.empatado; }).length >= 2) sl.addText('Desempate pelo maior share.', { x: A.x, y: A.y + 0.55 * (rows.length) + 0.15, w: A.w, h: 0.4, fontFace: K.TXT, fontSize: 14, color: K.CINZA });
+    }
+  }
+
+  // ------------------------------------------------------------------ microfone: o mesmo jeito da Brabus IA
+  // (toque para falar, toque de novo para enviar; Enter/Espaço envia, Esc cancela; mínimo 1 s, envio sozinho aos 60 s)
+  var MAX_GRAVACAO_MS = 60000, MIN_GRAVACAO_MS = 1000, CHAVE_DICA = 'nx.br.voz.dicaVista';
+  function Microfone(tela) {
+    this.tela = tela; this.estado = 'repouso'; this.indisponivel = null; this.porPermissao = false; this.iniciando = false;
+    this.rec = null; this.stream = null; this.partes = []; this.atalhoEm = 0;
+    var self = this;
+    this.btn = tela.raiz.querySelector('.brMic');
+    var motivo = !window.isSecureContext ? 'O pedido por voz precisa de conexão segura (https).'
+      : (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') ? 'Este navegador não dá acesso ao microfone. Use o campo de texto.'
+      : (typeof window.MediaRecorder === 'undefined') ? 'Este navegador não grava áudio. Use o campo de texto.' : null;
+    if (motivo) this.bloquear(motivo, false, false); else this.observarPermissao();
+    this.teclas = function (e) { self.atalhos(e); };
+    document.addEventListener('keydown', this.teclas, true);
+    this.setEstado('repouso');
+    this.dicaPrimeiraVez();
+  }
+  Microfone.prototype.mime = function () {
+    var MR = window.MediaRecorder, op = ['audio/webm;codecs=opus', 'audio/mp4'];
+    for (var i = 0; i < op.length; i++) { try { if (MR.isTypeSupported && MR.isTypeSupported(op[i])) return op[i]; } catch (e) {} }
+    return '';
+  };
+  Microfone.prototype.atualizarBotao = function () {
+    var b = this.btn, gravando = this.estado === 'ouvindo';
+    var rot = this.indisponivel ? 'Pedido por voz indisponível' : (gravando ? 'Enviar pedido por voz' : 'Pedir por voz');
+    b.classList.toggle('brMicGravando', gravando);
+    b.setAttribute('aria-disabled', this.indisponivel ? 'true' : 'false');
+    b.setAttribute('aria-pressed', gravando ? 'true' : 'false');
+    b.setAttribute('aria-label', this.indisponivel ? rot + ': ' + this.indisponivel : rot);
+    b.title = this.indisponivel || (gravando ? 'Enviar pedido (Enter) · Esc cancela' : 'Toque para falar, toque de novo para enviar');
+  };
+  Microfone.prototype.setEstado = function (e) {
+    this.estado = e;
+    var box = this.tela.raiz.querySelector('.brVoz'), st = this.tela.raiz.querySelector('.brVozStatus');
+    box.hidden = e !== 'ouvindo';
+    this.tela.raiz.classList.toggle('brGravando', e === 'ouvindo');
+    st.textContent = '';
+    if (e === 'ouvindo') {
+      st.appendChild(document.createTextNode('Gravando… toque em '));
+      var s = document.createElement('span'); s.className = 'brVozSeta'; s.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>'; st.appendChild(s);
+      st.appendChild(document.createTextNode(' para enviar'));
+    }
+    this.atualizarBotao();
+  };
+  Microfone.prototype.aviso = function (msg) {
+    var a = this.tela.raiz.querySelector('.brVozAviso'); a.textContent = msg; a.hidden = false;
+    clearTimeout(this.avisoT); this.avisoT = setTimeout(function () { a.hidden = true; a.textContent = ''; }, 6000);
+  };
+  Microfone.prototype.bloquear = function (msg, porPermissao, avisar) { this.indisponivel = msg; this.porPermissao = !!porPermissao; this.atualizarBotao(); if (avisar) this.aviso(msg); };
+  Microfone.prototype.observarPermissao = function () {
+    var self = this;
+    if (!navigator.permissions || typeof navigator.permissions.query !== 'function') return;
+    navigator.permissions.query({ name: 'microphone' }).then(function (st) {
+      var aplica = function () {
+        if (st.state === 'denied') self.bloquear('Permissão do microfone negada. Libere o microfone nas configurações do navegador.', true, false);
+        else if (self.porPermissao) { self.indisponivel = null; self.porPermissao = false; self.atualizarBotao(); }
+      };
+      aplica(); st.onchange = aplica;
+    }, noop);
+  };
+  Microfone.prototype.dicaPrimeiraVez = function () {
+    if (this.indisponivel) return;
+    var visto = true; try { visto = localStorage.getItem(CHAVE_DICA) === '1'; } catch (e) {}
+    if (visto) return;
+    var d = this.tela.raiz.querySelector('.brMicDica'); d.hidden = false;
+    try { localStorage.setItem(CHAVE_DICA, '1'); } catch (e) {}
+    this.dicaT = setTimeout(function () { d.hidden = true; }, 4000);
+  };
+  Microfone.prototype.atalhos = function (e) {
+    if (this.estado !== 'ouvindo' || !this.rec) return;
+    var k = e.key;
+    if (k === 'Enter' || k === ' ' || k === 'Spacebar' || k === 'Escape' || k === 'Esc') {
+      e.preventDefault(); e.stopPropagation(); this.atalhoEm = Date.now();
+      this.parar(k === 'Escape' || k === 'Esc');
+    }
+  };
+  Microfone.prototype.clicar = function (e) {
+    var d = this.tela.raiz.querySelector('.brMicDica'); d.hidden = true; clearTimeout(this.dicaT);
+    if (e && e.detail === 0 && Date.now() - this.atalhoEm < 500) return;
+    if (this.indisponivel) { this.aviso(this.indisponivel); return; }
+    if (this.iniciando || this.estado === 'pensando') return;
+    if (this.estado === 'ouvindo') { this.parar(false); return; }
+    this.iniciar();
+  };
+  Microfone.prototype.iniciar = function () {
+    var self = this, tela = this.tela;
+    this.iniciando = true;
+    tela.pausar(); tela.prepararPlayers();   // dentro do toque: libera a voz da resposta no iPhone
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+      self.iniciando = false;
+      if (tela.morto) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      var mime = self.mime(), rec;
+      try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { mime = ''; rec = new MediaRecorder(stream); }
+      self.stream = stream; self.rec = rec; self.partes = []; self.descartar = false; self.inicio = Date.now();
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) self.partes.push(e.data); };
+      rec.onstop = function () { self.finalizar(rec, mime); };
+      rec.start(250);
+      self.setEstado('ouvindo');
+      var tempo = tela.raiz.querySelector('.brVozTempo');
+      var relogio = function () { var s = Math.floor((Date.now() - self.inicio) / 1000); tempo.textContent = Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) + ' / 1:00'; };
+      relogio(); self.relogio = setInterval(relogio, 250);
+      self.timer = setTimeout(function () { self.parar(false); }, MAX_GRAVACAO_MS);
+    }, function (err) {
+      self.iniciando = false;
+      var n = err && err.name;
+      if (n === 'NotAllowedError' || n === 'SecurityError') self.bloquear('Permissão do microfone negada. Libere o microfone nas configurações do navegador para pedir por voz.', true, true);
+      else if (n === 'NotFoundError' || n === 'OverconstrainedError') self.bloquear('Nenhum microfone encontrado neste dispositivo.', false, true);
+      else self.aviso('Não consegui acessar o microfone agora. Tente de novo.');
+    });
+  };
+  Microfone.prototype.soltar = function () { if (this.stream) this.stream.getTracks().forEach(function (t) { t.stop(); }); this.stream = null; };
+  Microfone.prototype.parar = function (descartar) {
+    var rec = this.rec; if (!rec) return;
+    clearTimeout(this.timer); clearInterval(this.relogio);
+    this.descartar = !!descartar; this.duracao = Date.now() - this.inicio;
+    if (!this.descartar && this.duracao >= MIN_GRAVACAO_MS) this.setEstado('pensando');
+    try { if (rec.state !== 'inactive') rec.stop(); else this.finalizar(rec, ''); } catch (e) { this.finalizar(rec, ''); }
+    this.soltar();
+  };
+  Microfone.prototype.pararSeGravando = function (descartar) { if (this.rec) this.parar(descartar); };
+  Microfone.prototype.finalizar = function (rec, mime) {
+    var self = this;
+    if (this.rec !== rec) return;
+    this.rec = null;
+    var partes = this.partes; this.partes = [];
+    if (this.descartar) { this.setEstado('repouso'); return; }
+    if (this.duracao < MIN_GRAVACAO_MS) { this.setEstado('repouso'); this.aviso('Gravação muito curta. Fale por pelo menos 1 segundo.'); return; }
+    var tipo = rec.mimeType || mime || (partes[0] && partes[0].type) || 'audio/webm';
+    var blob = new Blob(partes, { type: tipo });
+    if (!blob.size) { this.setEstado('repouso'); this.aviso('Não captei nenhum áudio. Tente de novo.'); return; }
+    var leitor = new FileReader();
+    leitor.onload = function () {
+      self.setEstado('repouso');
+      provider.uso('microfone');
+      self.tela.pedir({ audio_base64: String(leitor.result), audio_mime: tipo }, '');
+    };
+    leitor.onerror = function () { self.setEstado('repouso'); self.aviso('Não consegui ler a gravação. Tente de novo.'); };
+    leitor.readAsDataURL(blob);
+  };
+  Microfone.prototype.destruir = function () { document.removeEventListener('keydown', this.teclas, true); if (this.rec) this.parar(true); else this.soltar(); clearTimeout(this.dicaT); };
+
+  Tela.prototype.destruir = function () {
+    this.morto = true;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.sessao && this.sessao.ctrl) { try { this.sessao.ctrl.abort(); } catch (e) {} }
+    this.pararAudio();
+    if (this.players) this.players.forEach(function (p) { try { p.pause(); p.src = ''; } catch (e) {} });
+    if (this.camadaRm) this.camadaRm.sair();
+    if (this.voz) this.voz.destruir();
+    if (this.palco3d) this.palco3d.destruir();
+    window.removeEventListener('resize', this.aoRedimensionar);
+    if (this.ro) this.ro.disconnect();
+  };
+
+  // ------------------------------------------------------------------ página (rota #/resultado-mes)
+  var aberta = null;
+  function fecharTudo(navegar) {
+    if (aberta) { aberta.tela && aberta.tela.destruir(); if (aberta.raiz.parentNode) aberta.raiz.parentNode.removeChild(aberta.raiz); }
+    aberta = null; document.body.classList.remove('brAberto');
+    window.removeEventListener('hashchange', aoTrocarRota);
+    if (navegar && window.NX_ROUTER) window.NX_ROUTER.navigate('landing');
+  }
+  function aoTrocarRota() { if (!/^#\/resultado-mes/.test(location.hash)) fecharTudo(false); }
+
+  window.NX_BRABUS_RESULTADOS_PAGE = {
+    // opcoes.modo: '3d' | '2d' (escolha explícita; sem ela, a tela decide pelo aparelho)
+    render: function (outlet, opcoes) {
+      fecharTudo(false);
+      if (outlet) outlet.innerHTML = '<div class="nxPlaceholder"><p>Brabus Resultados aberto em tela cheia.</p><a class="nxDeferredHome" href="#/landing">Voltar para o início</a></div>';
+      var raiz = document.createElement('div');
+      raiz.className = 'brOverlay'; raiz.setAttribute('role', 'dialog'); raiz.setAttribute('aria-modal', 'true'); raiz.setAttribute('aria-label', 'Brabus Resultados');
+      document.body.appendChild(raiz); document.body.classList.add('brAberto');
+      aberta = { raiz: raiz, tela: null };
+      window.addEventListener('hashchange', aoTrocarRota);
+      raiz.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !(aberta && aberta.tela && aberta.tela.voz && aberta.tela.voz.estado === 'ouvindo')) fecharTudo(true); });
+      var tela = new Tela(raiz, Object.assign({ aoFechar: function () { fecharTudo(true); } }, opcoes || {}));
+      aberta.tela = tela; tela.montar();
+      window.NX_BR_ATUAL = tela;   // inspeção (tempos, fps) — sem dados além do que a tela já mostra
+      return Promise.resolve();
+    },
+    fechar: function () { fecharTudo(false); }
+  };
+})();

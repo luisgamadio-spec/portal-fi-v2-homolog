@@ -328,6 +328,7 @@
     if (this.motivo2d) this.usar2d(this.motivo2d, true);
     else this.preparar3d();
     this.redimensionar();
+    if (this.op.autoplay) this.comecar();   // atalho do Brabus Resultados: toca direto, sem a tela "Assistir"
   };
   Apresentacao.prototype.preparar3d = function () {
     var self = this;
@@ -450,6 +451,7 @@
     provider.uso(this.ed.id, 'terminou');
     this.palco.setAttribute('data-estado', 'fim');
     this.legEl.innerHTML = '';
+    if (this.op.aoTerminar) { this.op.aoTerminar(); return; }   // dentro do Brabus Resultados: volta para o campo de pedido
     this.mostrarFim();
   };
 
@@ -815,6 +817,12 @@
       mensagem(raiz, 'Resultado do Mês', (e && e.message) || 'Não foi possível carregar agora.', function () { carregar(raiz, opcoes); });
     });
   }
+
+  // Núcleo usado pelo Brabus Resultados (brabus-resultados.js): o atalho "Resultado do mês até agora" toca esta
+  // mesma apresentação, por cima da tela do Brabus Resultados, e volta para ela no fim.
+  window.NX_RM_NUCLEO = {
+    Apresentacao: Apresentacao, provider: provider, chamar: chamar, LOGO_URL: LOGO_URL, THREE_URL: THREE_URL
+  };
 
   window.NX_RESULTADO_MES_PAGE = {
     // opcoes.modo: '3d' | '2d' (escolha explícita; sem ela, a tela decide pelo aparelho)
