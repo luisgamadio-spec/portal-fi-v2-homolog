@@ -16,7 +16,7 @@
 .avChip, .avSegBtn, .avCarr {
   min-height: 44px; padding: 8px 16px; border-radius: var(--radius-sm);
   border: 1px solid var(--color-hairline-strong); background: var(--color-surface-2);
-  color: var(--color-text-secondary); font-family: var(--font-ui); font-size: 0.8125rem; cursor: pointer;
+  color: var(--color-text-secondary); font-family: var(--fonte-texto); font-size: 0.8125rem; cursor: pointer;
 }
 .avChip.active, .avSegBtn.active, .avCarr.active {
   background: rgba(238, 75, 87, .14); border-color: var(--color-accent-primary); color: var(--color-text-primary);
@@ -33,11 +33,11 @@
 .avItem {
   width: 100%; text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px;
   border-radius: var(--radius-md); border: 1px solid var(--color-hairline-strong); background: var(--color-surface-1);
-  color: var(--color-text-primary); font-family: var(--font-ui); cursor: pointer;
+  color: var(--color-text-primary); font-family: var(--fonte-texto); cursor: pointer;
 }
 .avItem:hover { border-color: rgba(238, 75, 87, .4); }
 .avItemTopo { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
-.avItemTopo b, .avPlaca { font-family: var(--font-mono); font-size: 1rem; letter-spacing: .04em; }
+.avItemTopo b, .avPlaca { font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; font-size: 1rem; letter-spacing: .04em; }
 .avItemModelo { font-size: 0.875rem; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .avItemMeta { font-size: 0.75rem; color: var(--color-text-muted); }
 .avStatus { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--color-hairline-strong); color: var(--color-text-secondary); white-space: nowrap; }
@@ -52,11 +52,11 @@
 .avInput {
   width: 100%; box-sizing: border-box; min-height: 48px; padding: 10px 12px; border-radius: var(--radius-sm);
   border: 1px solid var(--color-hairline-strong); background: var(--color-surface-2); color: var(--color-text-primary);
-  font-family: var(--font-ui); font-size: 1rem; /* 16px: o iOS não dá zoom no campo */
+  font-family: var(--fonte-texto); font-size: 1rem; /* 16px: o iOS não dá zoom no campo */
 }
 .avInput:focus { outline: none; border-color: var(--color-accent-primary); box-shadow: var(--focus-ring); }
 .avInput[readonly] { opacity: .75; }
-.avInputGrande { font-family: var(--font-mono); font-size: 1.375rem; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
+.avInputGrande { font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; font-size: 1.375rem; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
 textarea.avInput { min-height: 64px; resize: vertical; }
 .avDupla { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .avSeg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
@@ -74,12 +74,12 @@ textarea.avInput { min-height: 64px; resize: vertical; }
 .avVersao {
   text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; min-height: 64px;
   border-radius: var(--radius-sm); border: 1px solid var(--color-hairline-strong); background: var(--color-surface-2);
-  color: var(--color-text-primary); font-family: var(--font-ui); cursor: pointer;
+  color: var(--color-text-primary); font-family: var(--fonte-texto); cursor: pointer;
 }
 .avVersao.active { background: rgba(238, 75, 87, .14); border-color: var(--color-accent-primary); }
 .avVersaoNome { font-weight: 600; font-size: 0.9375rem; }
 .avVersaoDet { font-size: 0.8438rem; color: var(--color-text-secondary); }
-.avVersaoMeta { font-size: 0.75rem; color: var(--color-text-muted); font-family: var(--font-mono); }
+.avVersaoMeta { font-size: 0.75rem; color: var(--color-text-muted); font-family: var(--fonte-rotulo); }
 
 .avBadgeSim { font-size: 0.625rem; font-weight: 700; letter-spacing: .08em; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(230, 180, 40, .6); color: #f0c64a; }
 .avRestricoes { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
@@ -95,12 +95,12 @@ textarea.avInput { min-height: 64px; resize: vertical; }
 .avPerigo { color: #ff8a93 !important; }
 .avSecao { font-size: var(--mod-section-title-size); font-weight: 600; margin: var(--space-5) 0 0; color: var(--color-text-primary); }
 .avRefs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 var(--space-3); }
-.avValor { margin: 4px 0 0; font-family: var(--font-mono); font-size: 1.5rem; color: var(--color-text-primary); }
+.avValor { margin: 4px 0 0; font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; font-size: 1.5rem; color: var(--color-text-primary); }
 .avBuscaTermo { display: flex; gap: var(--space-2); }
 .avBuscaTermo .btn { min-height: 48px; flex: 0 0 auto; }
 .avVendas { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
 .avVendas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-2); padding: 8px 0; border-top: 1px solid var(--color-hairline-strong); font-size: 0.7812rem; color: var(--color-text-secondary); }
-.avVendas li b { font-family: var(--font-mono); color: var(--color-text-primary); text-align: right; white-space: nowrap; }
+.avVendas li b { font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; color: var(--color-text-primary); text-align: right; white-space: nowrap; }
 .avVendaModelo { grid-column: 1 / -1; color: var(--color-text-muted); overflow-wrap: anywhere; }
 .avProximas { margin-top: var(--space-4); font-size: 0.75rem; color: var(--color-text-muted); border-left: 3px solid var(--color-hairline-strong); padding-left: 10px; }
 
@@ -149,7 +149,7 @@ textarea.avInput { min-height: 64px; resize: vertical; }
   background: var(--color-surface-1); font-size: 0.8438rem; color: var(--color-text-primary); }
 .avVisItemTopo { display: flex; justify-content: space-between; gap: var(--space-2); }
 .avVisItemTopo .avNota { display: block; }
-.avVisCusto { font-family: var(--font-mono); color: var(--color-text-secondary); white-space: nowrap; }
+.avVisCusto { font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; color: var(--color-text-secondary); white-space: nowrap; }
 .avVisFotos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-2); align-items: center; }
 .avVisFoto { position: relative; width: 64px; height: 64px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--color-hairline-strong); background: var(--color-surface-2); }
 .avVisFoto img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -181,4 +181,4 @@ body.avVisFolhaAberta .avPage { padding-bottom: 62vh; }
 .avTabRepCab, .avTabRepLinha { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; }
 .avTabRepCab { font-size: 0.6875rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: .06em; padding-bottom: 4px; }
 .avTabRepLinha { padding: 4px 0; border-top: 1px solid var(--color-hairline-strong); font-size: 0.8125rem; color: var(--color-text-secondary); }
-.avTabRepLinha .avInput { min-height: 40px; padding: 6px 8px; font-family: var(--font-mono); }
+.avTabRepLinha .avInput { min-height: 40px; padding: 6px 8px; font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; }

@@ -81,9 +81,19 @@
   --color-info: var(--p-blue-1);
   --color-info-soft: rgba(111,168,201,.12);
 
-  /* --- Typography --- */
-  --font-ui: 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
-  --font-mono: 'IBM Plex Mono', Consolas, "SF Mono", monospace;
+  /* --- Typography (Laboratório de fontes, 21/12/2026) ---
+     As QUATRO variáveis são as únicas fontes do Portal. Toda tela usa só elas:
+       --fonte-titulo  títulos (h1-h6, títulos de módulo e de seção)
+       --fonte-texto   texto corrido, botões, campos
+       --fonte-numero  valores, R$, %, colunas numéricas (sempre com font-variant-numeric: tabular-nums)
+       --fonte-rotulo  rótulos pequenos, eyebrows, selos, cabeçalhos de tabela, migalha
+     O Laboratório de fontes (Painel Master) troca estas quatro só no navegador do Master. */
+  --fonte-titulo: 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --fonte-texto: 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --fonte-numero: 'IBM Plex Mono', Consolas, "SF Mono", monospace;
+  --fonte-rotulo: 'IBM Plex Mono', Consolas, "SF Mono", monospace;
+  --fonte-titulo-largura: normal;   /* font-stretch dos títulos (o laboratório usa 125% na Archivo Expanded) */
+  /* --font-ui e --font-mono não existem mais (21/12/2026): use só as quatro variáveis acima. */
 
   /* --- Spacing (formalized scale — see Foundations > Spacing for the
      rationalization method) --- */

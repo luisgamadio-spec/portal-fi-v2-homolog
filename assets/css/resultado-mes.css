@@ -11,7 +11,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
   --rm-vermelho: #e0182d; --rm-vermelho-texto: #ff4052;   /* texto vermelho: 6:1 sobre o preto (o #e0182d da marca dá 4,3:1) */ --rm-branco: #f4f4f4; --rm-cinza: #8a8a8a; --rm-escuro: #0b0b0b;
   --rm-condensada: 'RM Archivo', 'Arial Narrow', 'Roboto Condensed', sans-serif;
   position: fixed; inset: 0; z-index: 9000; background: #000; color: var(--rm-branco);
-  font-family: var(--font-ui, 'IBM Plex Sans', system-ui, sans-serif);
+  font-family: var(--fonte-texto);
   overflow: hidden; -webkit-font-smoothing: antialiased;
 }
 .rmOverlay *, .rmOverlay *::before, .rmOverlay *::after { box-sizing: border-box; }
@@ -27,10 +27,10 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmRotulos { position: absolute; inset: 0; pointer-events: none; }
 
 /* tipografia de cena */
-.rmMiudo { margin: 0 0 10px; color: #a8a8a8 !important; font: 600 12px/1.2 var(--font-ui, sans-serif); letter-spacing: .22em; text-transform: uppercase; color: var(--rm-cinza); text-align: center; }
+.rmMiudo { margin: 0 0 10px; color: #a8a8a8 !important; font: 600 12px/1.2 var(--fonte-texto); letter-spacing: .22em; text-transform: uppercase; color: var(--rm-cinza); text-align: center; }
 .rmMes { margin: 0; font-family: var(--rm-condensada); font-weight: 800; font-stretch: 68%;
   font-size: clamp(56px, 17vw, 168px); line-height: .9; text-transform: uppercase; text-align: center; }
-.rmFaixa { margin: 14px 0 0; text-align: center; font: 600 clamp(15px, 4vw, 22px)/1.2 var(--font-ui, sans-serif); color: var(--rm-branco); letter-spacing: .04em; }
+.rmFaixa { margin: 14px 0 0; text-align: center; font: 600 clamp(15px, 4vw, 22px)/1.2 var(--fonte-texto); color: var(--rm-branco); letter-spacing: .04em; }
 .rmPeriodo { width: 100%; max-width: 920px; }
 .rmRegua { display: grid; grid-template-columns: repeat(31, 1fr); gap: 3px; margin: 22px auto 0; max-width: 720px; height: 34px; }
 .rmRegua i { display: block; background: #2a2a2a; border-radius: 1px; transition: background .25s; }
@@ -48,7 +48,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmStat { display: flex; flex-direction: column; align-items: center; }
 .rmStat b, .rmVendasVar b, .rmEnorme { font-family: var(--rm-condensada); font-weight: 800; font-stretch: 68%;
   font-size: clamp(58px, 19vw, 150px); line-height: .9; font-variant-numeric: tabular-nums; }
-.rmStat span, .rmVendasVar span, .rmSub { font: 600 12px/1.2 var(--font-ui, sans-serif); letter-spacing: .2em; text-transform: uppercase; color: var(--rm-cinza); margin-top: 6px; }
+.rmStat span, .rmVendasVar span, .rmSub { font: 600 12px/1.2 var(--fonte-texto); letter-spacing: .2em; text-transform: uppercase; color: var(--rm-cinza); margin-top: 6px; }
 .rmShareGrande { opacity: 0; transform-origin: center top; }
 
 /* mostrador de share */
@@ -59,7 +59,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmDialVermelho .rmDialArco, .rmDir_caiu .rmDialArco { stroke: var(--rm-vermelho); }
 .rmDialValor { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .rmDialValor b { font-family: var(--rm-condensada); font-weight: 800; font-stretch: 68%; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
-.rmDialValor small { font: 600 10px/1 var(--font-ui, sans-serif); letter-spacing: .24em; text-transform: uppercase; color: var(--rm-cinza); margin-top: 6px; }
+.rmDialValor small { font: 600 10px/1 var(--fonte-texto); letter-spacing: .24em; text-transform: uppercase; color: var(--rm-cinza); margin-top: 6px; }
 .rmDialGigante { width: min(62vw, 46vh, 380px); }
 .rmDialGigante .rmDialValor b { font-size: clamp(54px, 15vw, 118px); }
 .rmDialGigante .rmDialFundo, .rmDialGigante .rmDialArco { stroke-width: 5; }
@@ -76,7 +76,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmVendasVar.rmRecuado b { font-size: clamp(44px, 13vw, 96px); }
 .rmVendasVar b { transition: font-size .6s; }
 .rmShareComp { display: flex; flex-direction: column; align-items: center; opacity: 0; }
-.rmDe { margin: 10px 0 0; display: flex; gap: 12px; align-items: center; font: 600 14px/1 var(--font-ui, sans-serif); letter-spacing: .12em; text-transform: uppercase; color: var(--rm-cinza); }
+.rmDe { margin: 10px 0 0; display: flex; gap: 12px; align-items: center; font: 600 14px/1 var(--fonte-texto); letter-spacing: .12em; text-transform: uppercase; color: var(--rm-cinza); }
 .rmDe i { font-style: normal; font-size: 18px; color: var(--rm-branco); }
 .rmDir_caiu .rmDe i { color: var(--rm-vermelho-texto); }
 
@@ -90,7 +90,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmDep .rmDialValor small { color: #b4b4b4; }
 /* .rmApagado: sem apagar — o lado sem destaque continua plenamente legível (21/12) */
 .rmBarras { width: 100%; max-width: 260px; margin-top: 10px; }
-.rmBarras p { margin: 0; display: flex; justify-content: space-between; align-items: baseline; font: 600 11px/1.3 var(--font-ui, sans-serif); letter-spacing: .16em; text-transform: uppercase; color: var(--rm-cinza); }
+.rmBarras p { margin: 0; display: flex; justify-content: space-between; align-items: baseline; font: 600 11px/1.3 var(--fonte-texto); letter-spacing: .16em; text-transform: uppercase; color: var(--rm-cinza); }
 .rmBarras p b { font-family: var(--rm-condensada); font-stretch: 68%; font-size: 26px; color: var(--rm-branco); letter-spacing: 0; }
 .rmBarra { height: 6px; background: #1d1d1d; margin: 6px 0; overflow: hidden; }
 .rmBarra i { display: block; height: 100%; background: var(--rm-branco); transform-origin: left center; transform: scaleX(0); }
@@ -106,7 +106,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 
 .rmLojasTitulo { position: absolute; top: 0; left: 0; right: 0; }
 .rmRot { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; white-space: nowrap; will-change: transform; text-shadow: 0 1px 8px #000, 0 0 2px #000; }
-.rmRot span { font: 600 11px/1.1 var(--font-ui, sans-serif); letter-spacing: .06em; text-transform: uppercase; color: #cfcfcf; }
+.rmRot span { font: 600 11px/1.1 var(--fonte-texto); letter-spacing: .06em; text-transform: uppercase; color: #cfcfcf; }
 .rmRot b { font-family: var(--rm-condensada); font-weight: 800; font-stretch: 68%; font-size: 22px; line-height: 1.1; }
 .rmRot.rmVence span, .rmRot.rmVence b { color: var(--rm-vermelho-texto); }
 .rmRotMais { position: absolute; left: 0; top: 0; padding: 3px 10px; background: var(--rm-vermelho); color: #fff; font-family: var(--rm-condensada); font-weight: 800; font-stretch: 68%; font-size: 28px; line-height: 1.1; opacity: 0; will-change: transform; }
@@ -116,7 +116,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 
 .rmLojas2d { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 9px; }
 .rmLoja2d { display: grid; grid-template-columns: 104px 1fr 64px; align-items: center; gap: 10px; }
-.rmLoja2d span { font: 600 12px/1.1 var(--font-ui, sans-serif); letter-spacing: .06em; text-transform: uppercase; color: #cfcfcf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rmLoja2d span { font: 600 12px/1.1 var(--fonte-texto); letter-spacing: .06em; text-transform: uppercase; color: #cfcfcf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rmLoja2d .rmBarra { height: 16px; margin: 0; }
 .rmLoja2d b { font-family: var(--rm-condensada); font-weight: 800; font-stretch: 68%; font-size: 24px; text-align: right; white-space: nowrap; }
 .rmLoja2d b em { font-style: normal; font-size: 15px; color: var(--rm-vermelho-texto); }
@@ -127,7 +127,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 
 /* legenda: sempre na tela, no máximo 2 linhas no celular (a frase longa vai em trechos) */
 .rmLegenda { position: absolute; left: 0; right: 0; bottom: 78px; min-height: 64px; display: flex; align-items: flex-end; justify-content: center; padding: 0 18px; pointer-events: none; }
-.rmLegenda p { margin: 0; max-width: 900px; text-align: center; font: 500 clamp(16px, 4.3vw, 24px)/1.32 var(--font-ui, sans-serif); color: rgba(244, 244, 244, .45);
+.rmLegenda p { margin: 0; max-width: 900px; text-align: center; font: 500 clamp(16px, 4.3vw, 24px)/1.32 var(--fonte-texto); color: rgba(244, 244, 244, .45);
   text-shadow: 0 1px 10px #000; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rmLegenda .rmPalDita { color: rgba(244, 244, 244, .9); }
 .rmLegenda .rmPalAtual { color: #fff; font-weight: 700; }
@@ -140,7 +140,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmBtn:hover { border-color: #777; }
 .rmBtn:focus-visible, .rmFechar:focus-visible, .rmAssistir:focus-visible, .rmChip:focus-visible, .rmLink:focus-visible, .rmContorno:focus-visible { outline: 2px solid var(--rm-vermelho); outline-offset: 3px; }
 .rmBtnPrincipal { border-color: var(--rm-vermelho-texto); }
-.rmBtnTexto { font: 700 13px/1 var(--font-ui, sans-serif) !important; letter-spacing: .06em; }
+.rmBtnTexto { font: 700 13px/1 var(--fonte-texto) !important; letter-spacing: .06em; }
 .rmBtn:disabled, .rmSemSom { opacity: .35; cursor: not-allowed; }
 .rmSemSom [data-som] { display: none; }
 .rmMudo [data-som] { display: none; }
@@ -154,9 +154,9 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmMsg h1, .rmInicio h1 { margin: 6px 0 0; font-family: var(--rm-condensada); font-weight: 800; font-stretch: 68%; font-size: clamp(44px, 14vw, 104px); line-height: .92; text-transform: uppercase; }
 .rmMsg p { margin: 0; max-width: 420px; color: #cfcfcf; font-size: 15px; line-height: 1.45; }
 .rmLogo { width: min(56vw, 260px); height: auto; }
-.rmCorte { margin: 0; font: 600 12px/1.3 var(--font-ui, sans-serif); letter-spacing: .2em; text-transform: uppercase; color: var(--rm-cinza); }
+.rmCorte { margin: 0; font: 600 12px/1.3 var(--fonte-texto); letter-spacing: .2em; text-transform: uppercase; color: var(--rm-cinza); }
 .rmAssistir { margin-top: 12px; display: inline-flex; align-items: center; gap: 10px; padding: 16px 34px; border-radius: 999px; border: 0; background: var(--rm-vermelho); color: #fff;
-  font: 700 17px/1 var(--font-ui, sans-serif) !important; letter-spacing: .04em; cursor: pointer; }
+  font: 700 17px/1 var(--fonte-texto) !important; letter-spacing: .04em; cursor: pointer; }
 .rmAssistir svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
 .rmAssistir.rmPeq { margin-top: 0; padding: 12px 22px; font-size: 15px !important; }
 .rmAssistir.rmPeq svg { fill: none; stroke: currentColor; }
@@ -177,19 +177,19 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmChip { padding: 10px 14px; min-height: 42px; border-radius: 999px; border: 1px solid #3c3c3c; background: #111; cursor: pointer; font-size: 14px !important; font-weight: 500; max-width: 100%; }
 .rmChip:hover { border-color: var(--rm-vermelho-texto); }
 .rmLivre { display: flex; gap: 8px; margin: 16px 0 6px; }
-.rmLivre input { flex: 1; min-width: 0; height: 46px; border-radius: 999px; border: 1px solid #3c3c3c; background: #0d0d0d; color: #fff; padding: 0 18px; font: 400 15px var(--font-ui, sans-serif); }
+.rmLivre input { flex: 1; min-width: 0; height: 46px; border-radius: 999px; border: 1px solid #3c3c3c; background: #0d0d0d; color: #fff; padding: 0 18px; font: 400 15px var(--fonte-texto); }
 .rmLivre input:focus { outline: 2px solid var(--rm-vermelho); outline-offset: 1px; }
 .rmLivre.rmEsgotado input, .rmLivre.rmEsgotado button { opacity: .4; pointer-events: none; }
 .rmRestam { margin: 0; text-align: center; color: var(--rm-cinza); font-size: 13px; }
 .rmResposta { margin-top: 22px; border-top: 1px solid #222; padding-top: 18px; }
-.rmPergFeita { margin: 0 0 12px; text-align: center; font: 600 12px/1.3 var(--font-ui, sans-serif); letter-spacing: .16em; text-transform: uppercase; color: var(--rm-cinza); }
+.rmPergFeita { margin: 0 0 12px; text-align: center; font: 600 12px/1.3 var(--fonte-texto); letter-spacing: .16em; text-transform: uppercase; color: var(--rm-cinza); }
 .rmCarregando, .rmAviso { margin: 0; text-align: center; color: #cfcfcf; font-size: 15px; }
 .rmRespCena { display: flex; justify-content: center; margin-bottom: 14px; }
 .rmRespModelo h3 { margin: 0 0 10px; text-align: center; font-family: var(--rm-condensada); font-weight: 800; font-stretch: 68%; font-size: clamp(30px, 9vw, 52px); text-transform: uppercase; line-height: 1; }
 .rmRespDials { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: center; }
 .rmRespTot, .rmRespDep { display: flex; flex-direction: column; align-items: center; }
 .rmRespTot p, .rmRespDep p { margin: 6px 0 0; color: #cfcfcf; font-size: 13px; }
-.rmRespDep h4 { margin: 0 0 4px; font: 700 12px/1 var(--font-ui, sans-serif); letter-spacing: .18em; text-transform: uppercase; color: var(--rm-cinza); }
+.rmRespDep h4 { margin: 0 0 4px; font: 700 12px/1 var(--fonte-texto); letter-spacing: .18em; text-transform: uppercase; color: var(--rm-cinza); }
 .rmPodio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; align-items: end; }
 .rmDegrau { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 14px 8px; border-top: 3px solid #444; background: #0e0e0e; opacity: 0; min-width: 0; }
 .rmDegrau.rmPos1 { border-top-color: var(--rm-vermelho-texto); padding-top: 26px; }
@@ -198,7 +198,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmDegrau b { margin-top: 6px; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
 .rmDegrau em { font-style: normal; margin-top: 4px; font-size: 13px; color: #fff; }
 .rmDegrau small { margin-top: 4px; font-size: 11px; color: var(--rm-cinza); }
-.rmRespLeg p { margin: 0; text-align: center; font: 500 17px/1.4 var(--font-ui, sans-serif); color: #fff; min-height: 48px; }
+.rmRespLeg p { margin: 0; text-align: center; font: 500 17px/1.4 var(--fonte-texto); color: #fff; min-height: 48px; }
 
 /* computador: a apresentação fica centralizada, sem esticar */
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
@@ -222,7 +222,7 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .fResultadoMesCta { margin-top: 24px; padding-right: 40px; }
 .fResultadoMesBtn { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 18px; border-radius: var(--radius-sm, 6px);
   border: 1px solid var(--color-accent-primary, #e0182d); color: var(--color-text-primary, #f4f4f4); background: transparent; text-decoration: none;
-  font-family: var(--font-ui, sans-serif); font-size: 0.8438rem; font-weight: 600; letter-spacing: .02em; }
+  font-family: var(--fonte-texto); font-size: 0.8438rem; font-weight: 600; letter-spacing: .02em; }
 .fResultadoMesBtn svg { color: var(--color-accent-primary, #e0182d); flex-shrink: 0; }
 .fResultadoMesBtn:hover { background: rgba(224, 24, 45, .12); }
 .fResultadoMesBtn:focus-visible { outline: var(--focus-ring, 2px solid #e0182d); outline-offset: 2px; }

@@ -23,7 +23,7 @@ body.asstAberto .baiLauncherRoot { display: none; }   /* o botão flutuante da B
   box-shadow: 0 24px 60px rgba(0, 0, 0, .5); display: flex; flex-direction: column; max-height: calc(100vh - 48px); }
 .asstHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid var(--color-hairline); }
 .asstHead h2 { margin: 2px 0 0; font-size: 1.05rem; font-weight: 600; color: var(--color-text-primary); }
-.asstEyebrow, .asstHint { font-family: var(--font-mono); font-size: .66rem; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-muted); }
+.asstEyebrow, .asstHint { font-family: var(--fonte-rotulo); font-size: .66rem; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-muted); }
 .asstClose { background: none; border: 1px solid var(--color-hairline-strong); color: var(--color-text-secondary); border-radius: var(--radius-sm);
   width: 32px; height: 32px; font-size: 1.2rem; line-height: 1; cursor: pointer; }
 .asstClose:focus-visible, .asstChip:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
@@ -34,7 +34,7 @@ body.asstAberto .baiLauncherRoot { display: none; }   /* o botão flutuante da B
   .asstBody { padding: 14px max(16px, env(safe-area-inset-left, 0px)) max(24px, env(safe-area-inset-bottom, 0px)); }
 }
 .asstContexto { margin: 0; font-size: .8rem; color: var(--color-text-secondary); }
-.asstContexto b { color: var(--color-text-primary); font-family: var(--font-mono); font-weight: 500; }
+.asstContexto b { color: var(--color-text-primary); font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; font-weight: 500; }
 .asstQ { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--color-text-primary); max-width: 46ch; text-wrap: balance; }
 .asstSub { margin: 0; font-size: .8rem; color: var(--color-text-muted); max-width: 70ch; }
 .asstSub b { color: var(--color-text-primary); }
@@ -47,13 +47,13 @@ body.asstAberto .baiLauncherRoot { display: none; }   /* o botão flutuante da B
   background: var(--color-surface-2); border: 1px solid var(--color-hairline-strong); border-radius: var(--radius-sm); }
 .asstChip[aria-pressed="true"] { border-color: var(--color-accent-primary); background: rgba(238, 75, 87, .12); box-shadow: inset 0 0 0 1px var(--color-accent-primary); }
 @media (max-width: 767px) { .asstChip { width: 100%; } }
-.asstInput, .asstSelect { font: inherit; font-family: var(--font-mono); font-size: .9rem; color: var(--color-text-primary); background: var(--color-canvas);
+.asstInput, .asstSelect { font: inherit; font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--color-text-primary); background: var(--color-canvas);
   border: 1px solid var(--color-hairline-strong); border-radius: var(--radius-sm); padding: 9px 10px; max-width: 320px; }
-.asstSelect { font-family: var(--font-ui); }
+.asstSelect { font-family: var(--fonte-texto); }
 .asstNav { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
 
 .asstPerfil { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.asstPill { font-family: var(--font-mono); font-size: .7rem; letter-spacing: .05em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px;
+.asstPill { font-family: var(--fonte-rotulo); font-size: .7rem; letter-spacing: .05em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px;
   border: 1px solid var(--color-info); color: var(--color-info); background: var(--color-info-soft); }
 .asstDito { font-size: .8rem; color: var(--color-text-secondary); min-width: 0; }
 .asstCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
@@ -64,13 +64,13 @@ body.asstAberto .baiLauncherRoot { display: none; }   /* o botão flutuante da B
 .asstCardDestaque { border-color: var(--color-success); box-shadow: inset 0 0 0 1px var(--color-success); }
 .asstCardTop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .asstCardTop b { font-size: .92rem; color: var(--color-text-primary); }
-.asstTag { font-family: var(--font-mono); font-size: .64rem; letter-spacing: .05em; text-transform: uppercase; color: var(--color-success); }
+.asstTag { font-family: var(--fonte-rotulo); font-size: .64rem; letter-spacing: .05em; text-transform: uppercase; color: var(--color-success); }
 .asstPlano { font-size: .76rem; color: var(--color-text-muted); min-height: 2.3em; }
-.asstParcela { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 1.5rem; font-weight: 600; color: var(--color-text-primary); }
+.asstParcela { font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; font-size: 1.5rem; font-weight: 600; color: var(--color-text-primary); }
 .asstParcela small { font-size: .78rem; font-weight: 400; color: var(--color-text-secondary); }
 .asstKv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; margin: 0; font-size: .8rem; }
 .asstKv dt { color: var(--color-text-muted); }
-.asstKv dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
+.asstKv dd { margin: 0; text-align: right; font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
 .asstKv .forte { color: var(--color-text-primary); font-weight: 600; }
 .asstKv .sep { border-top: 1px solid var(--color-hairline); margin: 2px 0; height: 0; }
 .asstNota { font-size: .76rem; border-radius: var(--radius-sm); padding: 7px 9px; color: var(--color-text-secondary); background: var(--color-surface-1); border: 1px solid var(--color-hairline); }
@@ -82,7 +82,7 @@ body.asstAberto .baiLauncherRoot { display: none; }   /* o botão flutuante da B
 .asstAvista { border-color: var(--color-success); }
 .asstAvista b, .asstConta b { color: var(--color-text-primary); }
 .asstAvista .btn { justify-self: start; }
-.asstMono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.asstMono { font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .asstExplica { margin: 0; border-left: 2px solid var(--color-accent-primary); padding: 3px 0 3px 12px; font-size: .86rem; color: var(--color-text-secondary); max-width: 90ch; }
 .asstFino { display: grid; gap: 3px; font-size: .72rem; color: var(--color-text-muted); }
 .asstEscolhaDupla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 560px; }

@@ -758,7 +758,9 @@
     { id: 'fechamentoCompetencia', label: 'Fechamento de Competência', active: true },
     { id: 'historicoCompetencias', label: 'Histórico de Competências', active: true },
     { id: 'pendenciasCadastrais', label: 'Pendências Cadastrais', active: true },
-    { id: 'auditoria', label: 'Auditoria', active: true }
+    { id: 'auditoria', label: 'Auditoria', active: true },
+    // Laboratório de fontes (21/12/2026): troca as fontes só no navegador do Master (assets/js/fontes-lab.js); nada vai ao banco.
+    { id: 'laboratorioFontes', label: 'Laboratório de fontes', active: true }
   ];
   function sectionNavHtml() {
     return '<nav class="maSectionNav" aria-label="Áreas administrativas">' + SECTIONS.map(function (s) {
@@ -5871,6 +5873,13 @@
       renderGbModalRoot();
       panel.innerHTML = renderGestaoBasesSection();
       wireInteraction();
+      return;
+    }
+
+    if (currentSection === 'laboratorioFontes') {
+      // Seção autocontida (assets/js/fontes-lab.js): só lê e grava o localStorage deste navegador.
+      if (!window.NX_FONTES_LAB) { panel.innerHTML = errorStateHtml('BACKEND_ERROR', 'Laboratório de fontes não carregado.'); return; }
+      window.NX_FONTES_LAB.entrar(panel);
       return;
     }
 

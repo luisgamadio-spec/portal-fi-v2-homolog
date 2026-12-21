@@ -1,0 +1,25 @@
+Laboratório de fontes do Portal F&I V2 (21/12/2026).
+
+Arquivos .woff2 do Google Fonts (subconjunto "latin": U+0000-00FF e sinais comuns, que cobre todos os acentos do português),
+servidos pelo próprio Portal (nada de site de fora). Só os pesos usados pelo Portal (300 a 700; onde a fonte não tem 300, começa no 400).
+Todas sob a SIL Open Font License 1.1: o texto de cada uma está em LICENCAS/. Só são baixadas quando o Master testa a combinação.
+
+archivo-var.woff2                    peso 300 700  largura 100% 125%   90104 bytes
+big-shoulders-display-var.woff2      peso 300 700  largura -           35436 bytes
+bricolage-grotesque-var.woff2        peso 300 700  largura 100%        41248 bytes
+chakra-petch-300.woff2               peso 300      largura -           10008 bytes
+chakra-petch-400.woff2               peso 400      largura -            9756 bytes
+chakra-petch-500.woff2               peso 500      largura -            9956 bytes
+chakra-petch-600.woff2               peso 600      largura -            9968 bytes
+chakra-petch-700.woff2               peso 700      largura -            9900 bytes
+instrument-sans-var.woff2            peso 400 700  largura 100%        30092 bytes
+inter-tight-var.woff2                peso 300 700  largura -           44872 bytes
+manrope-var.woff2                    peso 300 700  largura -           24532 bytes
+saira-condensed-300.woff2            peso 300      largura -           18120 bytes
+saira-condensed-400.woff2            peso 400      largura -           18160 bytes
+saira-condensed-500.woff2            peso 500      largura -           18044 bytes
+saira-condensed-600.woff2            peso 600      largura -           17980 bytes
+saira-condensed-700.woff2            peso 700      largura -           17808 bytes
+saira-var.woff2                      peso 300 700  largura 100%        32888 bytes
+schibsted-grotesk-var.woff2          peso 400 700  largura -           46752 bytes
+sora-var.woff2                       peso 300 700  largura -           33652 bytes
