@@ -36,6 +36,7 @@
     'simulador-seminovos': '<path d="M2.5 13.2l.9-2.9A1.5 1.5 0 0 1 4.8 9.2h5.5"/><path d="M2.2 13.2h9.3v1.5a.7.7 0 0 1-.7.7h-.7a1 1 0 0 1-1-1v-.2H4.9v.2a1 1 0 0 1-1 1h-.7a.7.7 0 0 1-.7-.7v-1.5z"/><circle cx="4.4" cy="13.4" r=".9"/><circle cx="9.4" cy="13.4" r=".9"/><path d="M14.2 6.3a2.8 2.8 0 1 1-2.5 4.2"/><path d="M14.2 4.4v1.9h-1.9"/>',
     'analise-faturamentos': '<path d="M5 2.8h7l3 3v11.4H5z"/><circle cx="10" cy="11.5" r="3"/><path d="M10 10v1.6l1 .8"/>',
     prospeccao: '<circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/><path d="M9 6.5v2.7l1.8 1.1"/>',
+    'resultado-mes': '<rect x="3" y="4" width="14" height="10" rx="1.5"/><path d="M8.5 7.2v3.6l3-1.8z"/><path d="M7 17h6"/>',
     'shell-admin': '<path d="M10 3.2l5.5 1.8v4.4c0 3.6-2.3 5.9-5.5 6.4-3.2-.5-5.5-2.8-5.5-6.4V5l5.5-1.8z"/><path d="M7.4 10l1.8 1.8L13 7.8"/>'
   };
   function navIconHtml(id) {
@@ -53,7 +54,7 @@
      see docs). brabus-intelligence is not part of the approved groups
      for this Wave and is intentionally omitted from the sidebar. */
   var NAV_GROUPS = [
-    { label: 'Visão Geral', moduleIds: ['dashbi', 'gestao', 'analise-faturamentos', 'prospeccao'] },
+    { label: 'Visão Geral', moduleIds: ['resultado-mes', 'dashbi', 'gestao', 'analise-faturamentos', 'prospeccao'] },
     { label: 'Remuneração', moduleIds: ['score', 'coparticipado', 'salarios-comissoes'] },
     { label: 'Simuladores', moduleIds: ['simulador-novos', 'simulador-seminovos'] },
     { label: 'Seminovos', moduleIds: ['avaliacoes'] },
@@ -301,6 +302,7 @@
       '<div class="fNavCol">' +
         '<div class="fNavEyebrow">Categorias</div>' +
         '<nav class="fNav" id="landingNav" role="tablist" aria-label="Categorias do Portal">' + navItems + '</nav>' +
+        (podeVerResultadoMes() ? resultadoMesCtaHtml() : '') +
         (podeVerSimulador() ? analystCtaHtml('portal_home') : '') +
       '</div>' +
       '<section class="fCanvas"><div class="ambientLayer" id="landingAmbientLayer" aria-hidden="true"></div><div class="motionProtectFull"></div><div class="fCanvasInner">' +
@@ -327,6 +329,22 @@
       var m = window.NX_REGISTRY && window.NX_REGISTRY.byId(id);
       return !!m && !isAuthDenied(m);
     });
+  }
+
+  // Resultado do Mês (21/12/2026): botão próprio na página inicial, só para quem tem o módulo
+  // liberado na matriz Acessos aos Módulos (o mesmo isAuthDenied() dos cartões).
+  function podeVerResultadoMes() {
+    var m = window.NX_REGISTRY && window.NX_REGISTRY.byId('resultado-mes');
+    return !!m && !isAuthDenied(m);
+  }
+
+  function resultadoMesCtaHtml() {
+    return '<div class="fResultadoMesCta">' +
+      '<a class="fResultadoMesBtn" id="landingResultadoMesBtn" href="#/resultado-mes">' +
+        '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3.2v9.6L13 8z" fill="currentColor"/></svg>' +
+        'Resultado do Mês' +
+      '</a>' +
+    '</div>';
   }
 
   function analystCtaHtml(origin) {

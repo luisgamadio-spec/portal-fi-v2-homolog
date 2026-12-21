@@ -128,7 +128,8 @@
     'shell-admin': 'NX_SHELL_ADMIN_PAGE',
     avaliacoes: 'NX_AVALIACOES_PAGE',
     'analise-faturamentos': 'NX_ANALISE_FATURAMENTOS_PAGE',
-    prospeccao: 'NX_PROSPECCAO_PAGE'
+    prospeccao: 'NX_PROSPECCAO_PAGE',
+    'resultado-mes': 'NX_RESULTADO_MES_PAGE'
   };
 
   var hasRenderedOnce = false;

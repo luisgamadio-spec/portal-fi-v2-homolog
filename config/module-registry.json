@@ -386,6 +386,27 @@
       "landingTitle": "Prospecção",
       "landingDesc": "Clientes com financiamento terminando: quem procurar agora e quando.",
       "notes": "CPF/CNPJ só no detalhe, mascarado; revelar, exportar, atribuir, dividir e não contatar ficam registrados no banco. Vendedor não vê cliente marcado não contatar."
+    },
+    {
+      "id": "resultado-mes",
+      "permissionId": "resultadoMes",
+      "authMode": "PERMISSION_MATRIX",
+      "name": "Resultado do Mês",
+      "route": "/resultado-mes",
+      "title": "Resultado do Mês",
+      "density": "LOW (apresentação em tela cheia, uma ideia por cena, legendas; perguntas depois)",
+      "authRequirement": "session + módulo resultadoMes liberado na matriz Acessos aos Módulos; a função resultado-mes confere o módulo de novo a cada chamada e nega FINANCEIRO",
+      "designPattern": "módulo novo (21/12/2026) em tela cheia, three.js do próprio Portal com versão 2D; resultado-mes.css",
+      "entryPoint": "assets/js/resultado-mes.js (NX_RESULTADO_MES_PAGE) + assets/css/resultado-mes.css",
+      "businessSource": "Servidor: função resultado-mes sobre as funções da Análise Geral do Grupo; edição guardada por importação (rm_edicoes); só quantidades",
+      "functionalSource": null,
+      "approvedReference": null,
+      "migrationWave": null,
+      "risk": "LOW",
+      "migrationStatus": "TECH_READY_HUMAN_UAT_PENDING",
+      "landingTitle": "Resultado do Mês",
+      "landingDesc": "O grupo no mês, até a última importação: vendas, financiadas e share.",
+      "notes": "Visão do grupo, igual para todos os perfis liberados. Sem retorno, rentabilidade ou nome de cliente. Ranking de vendedores só nas perguntas e só para quem pode."
     }
   ]
 }
