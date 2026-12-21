@@ -23,3 +23,29 @@ saira-condensed-700.woff2            peso 700      largura -           17808 byt
 saira-var.woff2                      peso 300 700  largura 100%        32888 bytes
 schibsted-grotesk-var.woff2          peso 400 700  largura -           46752 bytes
 sora-var.woff2                       peso 300 700  largura -           33652 bytes
+
+2ª rodada (21/12/2026, pedido do Luis): só fontes OFL do Google Fonts (nada do Fontshare), mesmo subconjunto latin.
+saira-extra-condensed-300.woff2      peso 300       17984 bytes
+saira-extra-condensed-400.woff2      peso 400       17720 bytes
+saira-extra-condensed-500.woff2      peso 500       17784 bytes
+saira-extra-condensed-600.woff2      peso 600       17768 bytes
+saira-extra-condensed-700.woff2      peso 700       17712 bytes
+saira-semi-condensed-300.woff2       peso 300       18248 bytes
+saira-semi-condensed-400.woff2       peso 400       18332 bytes
+saira-semi-condensed-500.woff2       peso 500       18260 bytes
+saira-semi-condensed-600.woff2       peso 600       18220 bytes
+saira-semi-condensed-700.woff2       peso 700       18084 bytes
+barlow-300.woff2                     peso 300       22076 bytes
+barlow-400.woff2                     peso 400       22196 bytes
+barlow-500.woff2                     peso 500       22008 bytes
+barlow-600.woff2                     peso 600       22772 bytes
+barlow-700.woff2                     peso 700       22788 bytes
+titillium-web-300.woff2              peso 300       12408 bytes
+titillium-web-400.woff2              peso 400       12344 bytes
+titillium-web-600.woff2              peso 600       12116 bytes
+titillium-web-700.woff2              peso 700       11732 bytes
+michroma-400.woff2                   peso 400       17908 bytes
+space-grotesk-var.woff2              peso 300 700   22288 bytes
+geist-var.woff2                      peso 300 700   29400 bytes
+geist-mono-var.woff2                 peso 300 700   23128 bytes
+unbounded-var.woff2                  peso 300 700   50904 bytes

@@ -64,6 +64,79 @@
    mesma largura nas 6 combinações (font-variant-numeric: tabular-nums já está em toda regra de número). */
 :root:not([data-fonte-lab]) .flAmostra[data-combo="padrao"], .flAmostra[data-combo="padrao"] {
   --fonte-titulo: 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-texto: 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-numero: 'IBM Plex Mono', Consolas, "SF Mono", monospace; --fonte-rotulo: 'IBM Plex Mono', Consolas, "SF Mono", monospace; --fonte-titulo-largura: normal; }
+/* 2ª rodada (21/12/2026): fontes OFL das combinações A–E */
+@font-face { font-family: 'Lab Saira Extra Condensed'; font-style: normal; font-weight: 300; font-display: swap;
+  src: url('vendor/fontes-lab/saira-extra-condensed-300.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Saira Extra Condensed'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('vendor/fontes-lab/saira-extra-condensed-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Saira Extra Condensed'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('vendor/fontes-lab/saira-extra-condensed-500.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Saira Extra Condensed'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url('vendor/fontes-lab/saira-extra-condensed-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Saira Extra Condensed'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('vendor/fontes-lab/saira-extra-condensed-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Saira Semi Condensed'; font-style: normal; font-weight: 300; font-display: swap;
+  src: url('vendor/fontes-lab/saira-semi-condensed-300.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Saira Semi Condensed'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('vendor/fontes-lab/saira-semi-condensed-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Saira Semi Condensed'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('vendor/fontes-lab/saira-semi-condensed-500.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Saira Semi Condensed'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url('vendor/fontes-lab/saira-semi-condensed-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Saira Semi Condensed'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('vendor/fontes-lab/saira-semi-condensed-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Barlow'; font-style: normal; font-weight: 300; font-display: swap;
+  src: url('vendor/fontes-lab/barlow-300.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Barlow'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('vendor/fontes-lab/barlow-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Barlow'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('vendor/fontes-lab/barlow-500.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Barlow'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url('vendor/fontes-lab/barlow-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Barlow'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('vendor/fontes-lab/barlow-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Titillium Web'; font-style: normal; font-weight: 300; font-display: swap;
+  src: url('vendor/fontes-lab/titillium-web-300.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Titillium Web'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('vendor/fontes-lab/titillium-web-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Titillium Web'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url('vendor/fontes-lab/titillium-web-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Titillium Web'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('vendor/fontes-lab/titillium-web-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Michroma'; font-style: normal; font-weight: 300 700; font-display: swap;
+  src: url('vendor/fontes-lab/michroma-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Space Grotesk'; font-style: normal; font-weight: 300 700; font-display: swap;
+  src: url('vendor/fontes-lab/space-grotesk-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Geist'; font-style: normal; font-weight: 300 700; font-display: swap;
+  src: url('vendor/fontes-lab/geist-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Geist Mono'; font-style: normal; font-weight: 300 700; font-display: swap;
+  src: url('vendor/fontes-lab/geist-mono-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lab Unbounded'; font-style: normal; font-weight: 300 700; font-display: swap;
+  src: url('vendor/fontes-lab/unbounded-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 :root[data-fonte-lab="esportivo"], .flAmostra[data-combo="esportivo"] {
   --fonte-titulo: 'Lab Saira Condensed', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-texto: 'Lab Saira', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --fonte-numero: 'Lab Saira', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-rotulo: 'Lab Saira Condensed', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-titulo-largura: normal; }
@@ -82,6 +155,24 @@
 :root[data-fonte-lab="cartaz"], .flAmostra[data-combo="cartaz"] {
   --fonte-titulo: 'Lab Big Shoulders Display', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-texto: 'Lab Schibsted Grotesk', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --fonte-numero: 'Lab Schibsted Grotesk', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-rotulo: 'Lab Schibsted Grotesk', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-titulo-largura: normal; }
+
+/* 2ª rodada (21/12/2026): A–E (Esportivo = referência). Números: Barlow e Saira com tnum; Titillium Web tem algarismos
+   de mesma largura de fábrica (sem tnum); Geist Mono é monoespaçada. */
+:root[data-fonte-lab="saira-barlow"], .flAmostra[data-combo="saira-barlow"] {
+  --fonte-titulo: 'Lab Saira Extra Condensed', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-texto: 'Lab Barlow', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --fonte-numero: 'Lab Barlow', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-rotulo: 'Lab Saira Semi Condensed', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-titulo-largura: normal; }
+:root[data-fonte-lab="titillium"], .flAmostra[data-combo="titillium"] {
+  --fonte-titulo: 'Lab Titillium Web', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-texto: 'Lab Titillium Web', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --fonte-numero: 'Lab Titillium Web', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-rotulo: 'Lab Titillium Web', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-titulo-largura: normal; }
+:root[data-fonte-lab="michroma-saira"], .flAmostra[data-combo="michroma-saira"] {
+  --fonte-titulo: 'Lab Michroma', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-texto: 'Lab Saira', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --fonte-numero: 'Lab Saira', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-rotulo: 'Lab Michroma', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-titulo-largura: normal; }
+:root[data-fonte-lab="space-geist"], .flAmostra[data-combo="space-geist"] {
+  --fonte-titulo: 'Lab Space Grotesk', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-texto: 'Lab Geist', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --fonte-numero: 'Lab Geist Mono', 'IBM Plex Mono', Consolas, "SF Mono", monospace; --fonte-rotulo: 'Lab Geist Mono', 'IBM Plex Mono', Consolas, "SF Mono", monospace; --fonte-titulo-largura: normal; }
+:root[data-fonte-lab="unbounded-geist"], .flAmostra[data-combo="unbounded-geist"] {
+  --fonte-titulo: 'Lab Unbounded', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif; --fonte-texto: 'Lab Geist', 'IBM Plex Sans', "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --fonte-numero: 'Lab Geist Mono', 'IBM Plex Mono', Consolas, "SF Mono", monospace; --fonte-rotulo: 'Lab Geist Mono', 'IBM Plex Mono', Consolas, "SF Mono", monospace; --fonte-titulo-largura: normal; }
 
 /* Faixa do topo enquanto um teste está ativo (no fluxo da página, acima de tudo: não cobre nenhum botão) */
 .flFaixa { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; min-height: 30px; padding: 3px 12px; box-sizing: border-box;

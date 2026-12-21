@@ -11,6 +11,12 @@
   var COMBOS = [
     { id: 'padrao', nome: 'Padrão atual', titulo: 'IBM Plex Sans', texto: 'IBM Plex Sans', numero: 'IBM Plex Mono', rotulo: 'IBM Plex Mono' },
     { id: 'esportivo', nome: 'Esportivo', titulo: 'Saira Condensed', texto: 'Saira', numero: 'Saira', rotulo: 'Saira Condensed' },
+    // 2ª rodada (21/12/2026): só OFL; a Esportivo fica como referência
+    { id: 'saira-barlow', nome: 'A · Saira Extra + Barlow', titulo: 'Saira Extra Condensed', texto: 'Barlow', numero: 'Barlow', rotulo: 'Saira Semi Condensed' },
+    { id: 'titillium', nome: 'B · Titillium Web', titulo: 'Titillium Web', texto: 'Titillium Web', numero: 'Titillium Web', rotulo: 'Titillium Web' },
+    { id: 'michroma-saira', nome: 'C · Michroma + Saira', titulo: 'Michroma', texto: 'Saira', numero: 'Saira', rotulo: 'Michroma' },
+    { id: 'space-geist', nome: 'D · Space Grotesk + Geist', titulo: 'Space Grotesk', texto: 'Geist', numero: 'Geist Mono', rotulo: 'Geist Mono' },
+    { id: 'unbounded-geist', nome: 'E · Unbounded + Geist', titulo: 'Unbounded', texto: 'Geist', numero: 'Geist Mono', rotulo: 'Geist Mono' },
     { id: 'moderno', nome: 'Moderno', titulo: 'Bricolage Grotesque', texto: 'Instrument Sans', numero: 'Instrument Sans', rotulo: 'Instrument Sans' },
     { id: 'premium', nome: 'Premium', titulo: 'Archivo Expanded', texto: 'Archivo', numero: 'Archivo', rotulo: 'Archivo' },
     { id: 'tecnico', nome: 'Técnico', titulo: 'Chakra Petch', texto: 'Manrope', numero: 'Manrope', rotulo: 'Chakra Petch' },
