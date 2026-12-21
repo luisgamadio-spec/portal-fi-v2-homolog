@@ -832,7 +832,7 @@
             (f.enviada && V.pode ? '<button type="button" class="avVisFotoX" data-acao="visRemoverFoto" data-id="' + esc(f.id) + '" aria-label="Remover foto">×</button>' : '') + '</span>';
         }).join('') + '</div>' : '') +
         (pedeFoto ? '<p class="avNota avAviso">Falta foto (obrigatória em média e grave).</p>' : '') +
-        (V.pode ? '<div class="avAcoes"><label class="btn btn-secondary avVisBtnFoto">📷 Foto<input type="file" accept="image/*" capture="environment" data-foto="' + esc(a.id) + '" hidden></label>' +
+        (V.pode ? '<div class="avAcoes"><label class="btn btn-secondary avVisBtnFoto">' + NX_ICONE('camera') + ' Foto<input type="file" accept="image/*" capture="environment" data-foto="' + esc(a.id) + '" hidden></label>' +
           '<button type="button" class="btn btn-tertiary avPerigo" data-acao="visRemover" data-id="' + esc(a.id) + '">Remover</button></div>' : '') +
         '</li>';
     }).join('') + '</ul>';
@@ -863,7 +863,7 @@
       '<label class="avLabel" for="avVisObs">Observação (opcional)</label><input id="avVisObs" class="avInput" maxlength="300" autocomplete="off">' +
       '<p class="avNota">Desconto pela tabela de reparos: <b>a definir</b> até a vistoria salvar.</p>' +
       '<div class="avVisFotos">' + f.fotos.map(function (ft) { return '<span class="avVisFoto pendente"><img src="' + esc(ft.url) + '" alt="Foto"></span>'; }).join('') +
-      '<label class="btn btn-secondary avVisBtnFoto">📷 Tirar foto<input type="file" accept="image/*" capture="environment" data-foto="folha" hidden></label></div>' +
+      '<label class="btn btn-secondary avVisBtnFoto">' + NX_ICONE('camera') + ' Tirar foto<input type="file" accept="image/*" capture="environment" data-foto="folha" hidden></label></div>' +
       '<p class="avNota">Foto obrigatória em média e grave.</p>' +
       '<div class="avVisAcoesFolha"><button type="button" class="btn btn-secondary" data-acao="visFolhaCancelar">Cancelar</button>' +
       '<button type="button" class="btn btn-primary" data-acao="visFolhaSalvar"' + (f.tipo ? '' : ' disabled') + '>Marcar avaria</button></div></div>';
@@ -891,7 +891,7 @@
         return '<button type="button" class="avChip' + (V.vista === v ? ' active' : '') + '" data-acao="visVista" data-v="' + v + '">' + v + '</button>';
       }).join('') + '</div>' +
       '<div class="avVisExtra"><button type="button" class="btn btn-secondary" data-acao="visEstepe">Pneu estepe</button>' +
-      '<button type="button" class="btn btn-secondary" data-acao="visIrChecklist">Ir para o checklist ↓</button></div>' +
+      '<button type="button" class="btn btn-secondary" data-acao="visIrChecklist">Ir para o checklist ' + NX_ICONE('seta-baixo') + '</button></div>' +
       '<div id="avVisLista">' + listaAvariasHtml() + '</div><div id="avVisCheck">' + checklistHtml() + '</div>' +
       '<div id="avVisResumo">' + resumoVistoriaHtml() + '</div><div id="avVisFolha">' + folhaHtml() + '</div>';
   }
