@@ -104,7 +104,9 @@
     if (!lista.length) return out + '<p class="note">Nenhuma resposta aprovada ainda.</p>';
     return out + '<div class="irvAprovadas">' + lista.map(function (r) {
       var perfis = r.perfis && r.perfis.length ? r.perfis.join(', ') : 'Todos os perfis';
+      // 22/12/2026 (Luis): desativada = selo "Desativada" + botão "Reativar"; ativa nunca aparece apagada
       return '<div class="udsCompareCard irvAprovada' + (r.ativo ? '' : ' irvInativa') + '">' +
+        '<span class="irvSelo ' + (r.ativo ? 'irvSeloAtiva' : 'irvSeloDesativada') + '">' + (r.ativo ? 'Ativa — a IA consulta' : 'Desativada — a IA não consulta') + '</span>' +
         '<div class="udsCompareTitle">' + esc(r.pergunta || '') + '</div>' +
         '<p class="irvResposta">' + esc(r.resposta || '') + '</p>' +
         '<p class="maSubtle">' + esc(perfis) + (r.frases_chave && r.frases_chave.length ? ' · Frases-chave: ' + esc(r.frases_chave.join(' | ')) : '') +
@@ -116,15 +118,16 @@
 
   function leiturasHtml() {
     var esc = sh.esc, lista = st.leituras || [];
-    var out = '<p class="note">Cada vez que a fila é aberta ou uma conversa é lida, fica um registro aqui. Este registro não pode ser alterado nem apagado.</p>';
+    var out = '<p class="note">Cada vez que a fila é aberta ou uma conversa é lida, fica um registro aqui. Este registro não pode ser alterado nem apagado. ' +
+      '"Perguntas lidas" conta pares de pergunta e resposta: ao abrir uma conversa, todas as perguntas daquela conversa; ao abrir a fila, os itens listados (só o começo de cada pergunta).</p>';
     if (!lista.length) return out + '<p class="note">Nenhuma leitura no período.</p>';
-    var head = '<div class="udsRow udsRowHead"><div class="udsCol">Quando</div><div class="udsMain">Quem leu</div><div class="udsCol">O que</div><div class="udsCol udsColNum">Conversas</div><div class="udsCol">Perfil do dono</div></div>';
+    var head = '<div class="udsRow udsRowHead"><div class="udsCol">Quando</div><div class="udsMain">Quem leu</div><div class="udsCol">O que</div><div class="udsCol">De quem (perfil)</div><div class="udsCol irvNum">Perguntas lidas</div></div>';
     return out + '<div class="udsList">' + head + lista.map(function (l) {
       return '<div class="udsRow"><div class="udsCol" data-label="Quando">' + esc(dt(l.lido_em)) + '</div>' +
         '<div class="udsMain"><div class="udsName">' + esc(l.leitor || '—') + '</div></div>' +
-        '<div class="udsCol" data-label="O que">' + (l.tipo === 'conversa' ? 'Abriu uma conversa' : 'Abriu a fila') + '</div>' +
-        '<div class="udsCol udsColNum" data-label="Conversas">' + (Number(l.conversas) || 0) + '</div>' +
-        '<div class="udsCol" data-label="Perfil do dono">' + esc(l.dono_perfil || (l.tipo === 'lista' ? 'vários' : '—')) + '</div></div>';
+        '<div class="udsCol" data-label="O que">' + (l.tipo === 'conversa' ? 'Abriu 1 conversa' : 'Abriu a fila') + '</div>' +
+        '<div class="udsCol" data-label="De quem">' + (l.tipo === 'conversa' ? esc(l.dono_perfil || '—') : 'Várias pessoas') + '</div>' +
+        '<div class="udsCol irvNum" data-label="Perguntas lidas">' + (Number(l.conversas) || 0) + '</div></div>';
     }).join('') + '</div>';
   }
 

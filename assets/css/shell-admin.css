@@ -887,5 +887,10 @@ col.absColStatus { width: 86px; }    /* badge content ~62px + cell padding, view
 .irvMsg{border-left:3px solid var(--mod-accent);padding-left:8px}
 .irvAprovadas{display:flex;flex-direction:column;gap:10px}
 .irvAprovada .irvResposta{white-space:pre-wrap;font-size:0.8125rem;line-height:1.5;margin:6px 0}
-.irvInativa{opacity:.6}
+.irvInativa{border-style:dashed}
+.irvInativa .udsCompareTitle,.irvInativa .irvResposta{color:var(--color-text-secondary)}
+.irvSelo{display:inline-block;margin-bottom:6px;padding:2px 8px;border-radius:999px;font-size:0.6875rem;font-weight:600;border:1px solid var(--mod-border-strong)}
+.irvSeloAtiva{border-color:var(--mod-success);color:var(--mod-success)}
+.irvSeloDesativada{color:var(--color-text-secondary)}
+.irvNum{padding-left:24px;font-variant-numeric:tabular-nums}
 .irvRow .irvTag{margin-bottom:4px}
