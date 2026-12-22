@@ -369,6 +369,138 @@
     this.r.dispose(); this.ok = false;
   };
 
+  // ------------------------------------------------------------------ 3D de pontos (br-pontos.js): "o carro é feito dos resultados"
+  // 22/12/2026 (pedido do Luis): milhares de pontos formam uma picape ou um SUV (desenhos originais) e os MESMOS pontos viram
+  // as barras e o anel de cada resposta. Mesma interface do Palco3D: a geometria das barras continua calculada aqui
+  // (ortográfica de frente, altura na tela proporcional ao número) e o motor só preenche os retângulos; números, rótulos
+  // e legenda seguem em HTML por cima. Se o motor não carregar, a tela volta ao Palco3D; abaixo de 40 qps, ao 2D.
+  var PONTOS_URL = BASE_JS + 'br-pontos/br-pontos.js?v=ccd14b0862';
+  var FAMILIA_SUV = /eclipse|outlander|pajero|asx|vitara/i;
+  var TANQUE = !/[?&]br3d=anel\b/.test(location.search);   // ?br3d=anel volta ao anel de pontos
+  if (!TANQUE) document.documentElement.classList.add('brSemTanque');
+  function PalcoPontos(canvas) { this.canvas = canvas; this.raizTela = canvas.parentNode && canvas.parentNode.parentNode; this.ok = false; this.pontos = true; this.itens = []; this.p = 0; this.carroTipo = 'picape'; this.shareCarro = null; this.estadoAtual = null; this.abriu = false; }
+  PalcoPontos.prototype.iniciar = function () {
+    var self = this;
+    return import(PONTOS_URL).then(function (M) {
+      var box = document.createElement('div'); box.className = 'brPontos'; box.setAttribute('aria-hidden', 'true');
+      box.style.cssText = 'position:absolute;inset:0;z-index:0';   // o CSS do motor (.brp) põe position:relative; aqui o palco ocupa a área toda
+      self.canvas.parentNode.insertBefore(box, self.canvas); self.canvas.style.display = 'none'; self.box = box;
+      var palco = M.criarPalco(box, { fundo: true, rotulos: false, duracao: 900, easing: 'out', meta: QUEDA_FPS, reduzido: reduzMovimento() });
+      var q = palco.qualidade && palco.qualidade();
+      if (!q || q.modo === '2d' || q.gpu === 'sem WebGL') { palco.destruir(); box.remove(); self.canvas.style.display = ''; throw new Error('pontos sem WebGL'); }
+      self.palco = palco; self.ok = true;
+      palco.on('qualidade', function (x) { if (x && x.modo === '2d') self.pediu2d = true; });
+      return self;
+    });
+  };
+  PalcoPontos.prototype.tamanho = function (w, h) { this.w = w; this.h = h; if (!this.ok) return; this.palco.tamanho(w, h); this.layout(); this.formarBarras(); this.adiarEnquadrar(); };
+  // o carro cabe na área livre: à direita do texto (computador) ou acima dele (celular); nada de ponto atrás das letras
+  PalcoPontos.prototype.enquadrar = function () {
+    var raiz = this.raizTela; if (!this.ok || !raiz || typeof this.palco.enquadrar !== 'function') return;
+    if (['pronto', 'buscando', 'atualizando', 'abertura', 'erro', 'limite', 'carregando'].indexOf(this.estadoAtual) < 0) return;
+    var pr = this.box.getBoundingClientRect(), W = pr.width, H = pr.height; if (!W || !H) return;
+    var cena = raiz.querySelector('.brCena'), bloco = cena && cena.firstElementChild, fx = raiz.querySelector('.brFaixa');
+    var topo = fx && fx.textContent.trim() ? fx.getBoundingClientRect().bottom - pr.top + 8 : 70;
+    var b = bloco ? bloco.getBoundingClientRect() : null;
+    if (!b || !b.width) { this.palco.enquadrar(); return; }
+    if (raiz.classList.contains('brCelular')) this.palco.enquadrar({ x: 0, y: topo, w: W, h: Math.max(120, b.top - pr.top - 10 - topo) });
+    else { var x0 = Math.max(W * 0.38, b.right - pr.left + 24); this.palco.enquadrar({ x: x0, y: topo, w: Math.max(240, W - x0 - 24), h: Math.max(200, H - topo - 16) }); }
+  };
+  PalcoPontos.prototype.adiarEnquadrar = function () { var self = this; requestAnimationFrame(function () { requestAnimationFrame(function () { self.enquadrar(); }); }); };
+  PalcoPontos.prototype.definir = function (itens, forma, quadro) {
+    this.itens = itens.map(function (x) { return { item: x }; }); this.forma = forma; this.quadro = quadro;
+    var max = Math.max.apply(null, itens.map(function (x) { return x.valor || 0; }).concat([0])) || 1;
+    this.itens.forEach(function (m) { m.frac = Math.max(0, m.item.valor || 0) / max; });
+    this.layout(); this.formarBarras();
+  };
+  PalcoPontos.prototype.limpar = function () { this.itens = []; };
+  // a mesma conta do Palco3D.layout, em px: X(x) e Y(y) levam do mundo (câmera ortográfica) para a tela
+  PalcoPontos.prototype.layout = function () {
+    if (!this.itens.length || !this.w) return;
+    var w = this.w, h = this.h, asp = w / h, q = this.quadro, hw, hh, cx, cy;
+    var poss = this.itens.map(function (m) { return m.item.pos; }), pMin = Math.min.apply(null, poss), pMax = Math.max.apply(null, poss);
+    var esp = q.espessura || 0.9;
+    if (this.forma === 'colunas') {
+      hw = Math.max(((pMax - pMin) + esp * 1.39) / (2 * (q.x1 - q.x0)), q.minLarg || 0); hh = hw / asp;
+      cx = (pMin + pMax) / 2; cy = 2 * hh * q.base - hh; this.alt = 2 * hh * (q.base - q.topo);
+    } else {
+      hh = ((pMax - pMin) + esp) / (2 * (q.y1 - q.y0)); hw = hh * asp;
+      cx = hw * (1 - 2 * q.x0); this.alt = 2 * hw * (q.x1 - q.x0); cy = 2 * hh * q.y0 - hh - pMin + esp / 2;
+    }
+    this.esp = esp;
+    this.X = function (x) { return ((x - cx) / hw + 1) / 2 * w; };
+    this.Y = function (y) { return (1 - (y - cy) / hh) / 2 * h; };
+  };
+  // retângulo na tela de cada barra com o tamanho t (no mundo)
+  PalcoPontos.prototype.ret = function (m, t) {
+    var e = this.esp, X = this.X, Y = this.Y, p = m.item.pos;
+    if (this.forma === 'colunas') { var a = X(p - e * 0.695), b = X(p + e * 0.695), top = Y(t), base = Y(0); return { x: a, y: top, w: b - a, h: base - top }; }
+    var y1 = Y(-p + e * 0.38), y2 = Y(-p - e * 0.38), x0 = X(0), x1 = X(t); return { x: x0, y: y1, w: x1 - x0, h: y2 - y1 };
+  };
+  PalcoPontos.prototype.formarBarras = function () {
+    if (!this.ok || !this.itens.length || !this.X) return;
+    var self = this;
+    this.palco.buscando(false);
+    this.palco.formar('barras', { itens: this.itens.map(function (m, i) {
+      var r = self.ret(m, self.alt * m.frac), it = m.item;
+      return { id: String(it.chave != null ? it.chave : i), x: r.x, y: r.y, w: Math.max(2, r.w), h: Math.max(2, r.h), cor: it.cor === 'vermelho' ? 'vermelho' : (it.cor === 'cinza' ? 'cinza' : 'branco'), destaque: it.cor === 'vermelho' };
+    }) });
+    this.formou = 'barras';
+  };
+  // o crescimento dos rótulos acompanha o mesmo ritmo do Palco3D (os pontos migram em ~0,9–1,5 s)
+  PalcoPontos.prototype.desenhar = function (modo, p) { this.p = p; if (this.pediu2d && this.aoPedir2d) { var f = this.aoPedir2d; this.aoPedir2d = null; f(); } };
+  PalcoPontos.prototype.projetar = function () {
+    if (!this.X) return [];
+    var self = this, n = this.itens.length, col = this.forma === 'colunas';
+    return this.itens.map(function (m, i) {
+      var ini = 0.02 + i * (0.36 / Math.max(1, n)), k = saida((self.p - ini) / 0.5), t = Math.max(0.001, self.alt * m.frac * k), p = m.item.pos;
+      return col ? { item: m.item, bx: self.X(p), by: self.Y(0), tx: self.X(p), ty: self.Y(t) } : { item: m.item, bx: self.X(0), by: self.Y(-p), tx: self.X(t), ty: self.Y(-p) };
+    });
+  };
+  // ---- o que a tela pede ao palco de pontos
+  PalcoPontos.prototype.tipoPorFamilia = function (fam) { this.carroTipo = fam && FAMILIA_SUV.test(String(fam)) ? 'suv' : 'picape'; };
+  PalcoPontos.prototype.mostrarCarro = function () {
+    if (!this.ok) return;
+    if (this.shareCarro != null) this.palco.share(this.shareCarro, { animar: false });
+    this.palco.carro(this.carroTipo); this.formou = 'carro';
+  };
+  PalcoPontos.prototype.estado = function (e) {
+    if (!this.ok || e === this.estadoAtual) return;
+    this.estadoAtual = e; this.vez = (this.vez || 0) + 1; this.adiarEnquadrar();
+    if (e === 'abertura' && !this.abriu) { this.abriu = true; this.formou = 'carro'; this.palco.abrir({ carro: this.carroTipo }); return; }
+    if (e === 'buscando' || e === 'atualizando') { this.mostrarCarro(); this.palco.buscando(true); return; }
+    if (e === 'pronto' || e === 'erro' || e === 'limite') { this.palco.buscando(false); if (!this.abriu) { this.abriu = true; this.palco.abrir({ carro: this.carroTipo, instantaneo: reduzMovimento() }); } else this.mostrarCarro(); }
+  };
+  // cena de uma resposta: barras/pódio já formados em definir(); anel atrás do mostrador; texto puro = nuvem discreta
+  PalcoPontos.prototype.cena = function (spec, x, temPrismas, raiz) {
+    if (!this.ok) return;
+    var vez = this.vez = (this.vez || 0) + 1, self = this;
+    this.palco.buscando(false);
+    if (temPrismas) return;
+    if (spec && spec.peca === 'anel') {
+      var d = spec.dados || {}, sh = num(resolver(x.conj, d.share)), dial = raiz.querySelector('.brDial'), pr = this.box.getBoundingClientRect();
+      var ant = d.anterior ? num(resolver(x.conj, d.anterior)) : null, tanque = dial && dial.querySelector('svg');
+      if (sh != null) this.shareCarro = sh;
+      if (tanque && sh != null && TANQUE) {   // o carro-tanque: o share enche o carro de vermelho, de baixo para cima
+        var q = tanque.getBoundingClientRect();
+        this.palco.enquadrar({ x: q.left - pr.left, y: q.top - pr.top, w: q.width, h: q.height });
+        this.palco.share(0, { animar: false });
+        this.palco.carro(this.carroTipo).then(function () { if (self.vez === vez && self.ok) self.palco.share(sh, { anterior: ant, animar: true }); });
+        this.formou = 'carro'; return;
+      }
+      if (dial && sh != null) {
+        var r = dial.getBoundingClientRect();
+        this.palco.formar('anel', { cx: r.left - pr.left + r.width / 2, cy: r.top - pr.top + r.height / 2, r: r.width * 54 / 128, pct: sh }); this.formou = 'anel'; return;
+      }
+    }
+    if (this.formou !== 'nuvem') { this.palco.formar('nuvem'); this.formou = 'nuvem'; }
+  };
+  PalcoPontos.prototype.destruir = function () {
+    if (!this.ok) return;
+    this.ok = false; try { this.palco.destruir(); } catch (e) {}
+    if (this.box) this.box.remove(); this.canvas.style.display = '';
+  };
+
   // ------------------------------------------------------------------ mostrador de share (SVG)
   var RAIO = 54, CIRC = 2 * Math.PI * RAIO;
   function dialHtml(cls) {
@@ -820,14 +952,28 @@
   };
   Tela.prototype.preparar3d = function () {
     var self = this;
-    this.palco3d = new Palco3D(this.canvas);
+    // 22/12/2026: o palco padrão é o de pontos; ?br3d=prismas (ou opção palco:'prismas') volta aos prismas de antes
+    var prismas = this.op.palco === 'prismas' || /[?&]br3d=prismas/.test(location.search + location.hash);
+    this.palco3d = prismas ? new Palco3D(this.canvas) : new PalcoPontos(this.canvas);
     this.medindo = this.op.modo === '3d' ? null : { ini: null, quadros: 0 };
-    this.palco3d.iniciar().then(function () { self.ultW = null; self.redimensionar(); self.cenaChave = null; }).catch(function (e) {
+    var iniciado = function () {
+      self.ultW = null; self.redimensionar(); self.cenaChave = null;
+      self.raiz.classList.toggle('brComPontos', !!(self.palco3d && self.palco3d.pontos && self.palco3d.ok));
+      if (self.palco3d && self.palco3d.pontos) { self.palco3d.aoPedir2d = function () { self.usar2d('lento', false); }; self.palco3d.estado(self.estado); }
+    };
+    this.palco3d.iniciar().then(iniciado).catch(function (e) {
+      if (self.palco3d && self.palco3d.pontos && !self.modo2d) {   // sem o motor de pontos: os prismas de antes
+        console.warn('[brabus-resultados] pontos indisponíveis; volta aos prismas', e);
+        self.palco3d = new Palco3D(self.canvas);
+        return self.palco3d.iniciar().then(iniciado);
+      }
+      throw e;
+    }).catch(function (e) {
       console.error('[brabus-resultados] 3D indisponível', e); self.usar2d('sem_webgl', true);
     });
   };
   Tela.prototype.usar2d = function (motivo, silencioso) {
-    this.modo2d = true; this.palco.classList.add('br2d');
+    this.modo2d = true; this.palco.classList.add('br2d'); this.raiz.classList.remove('brComPontos');
     var b = this.raiz.querySelector('[data-a="modo"]'); if (b) b.textContent = '3D';
     if (this.palco3d) { this.palco3d.destruir(); this.palco3d = null; }
     this.cenaChave = null;
@@ -945,7 +1091,8 @@
   function importacaoDe(s) { return (s && (s.importacao || (s.conj && s.conj.importacao))) || ''; }
   Tela.prototype.setEstado = function (e) {
     if (e !== 'limite') this.raiz.querySelectorAll('.brChip.brRepetido').forEach(function (b) { b.classList.remove('brRepetido'); });
-    this.estado = e; this.palco.setAttribute('data-estado', e); this.raiz.setAttribute('data-estado', e); };
+    this.estado = e; this.palco.setAttribute('data-estado', e); this.raiz.setAttribute('data-estado', e);
+    if (this.palco3d && this.palco3d.pontos && this.palco3d.ok && !this.modo2d) this.palco3d.estado(e); };
   Tela.prototype.cenaFixa = function (html) {
     this.limparPrismas(); this.ajustarFaixa();
     this.cenaEl.className = 'brCena'; this.cenaEl.innerHTML = html; this.rotEl.innerHTML = ''; this.atualizarCena = null; this.cenaChave = 'fixa';
@@ -1013,6 +1160,10 @@
       if (ev.texto) { s.texto = ev.texto; var p = this.cenaEl.querySelector('.brPedidoTexto'); if (p) p.textContent = '“' + ev.texto + '”'; }
     } else if (t === 'pedido') {
       s.pedido = ev.pedido || null;
+      if (this.palco3d && this.palco3d.pontos && this.palco3d.ok) {   // Eclipse Cross, Outlander, Pajero: a picape vira SUV
+        this.palco3d.tipoPorFamilia(s.pedido && s.pedido.filtros && s.pedido.filtros.familia);
+        if (this.estado === 'buscando') this.palco3d.mostrarCarro();
+      }
       var r = this.cenaEl.querySelector('.brResumo'); if (r && ev.resumo) r.textContent = ev.resumo;
       s.resumo = ev.resumo || '';
     } else if (t === 'atualizando') {
@@ -1197,7 +1348,9 @@
     var el = this.cenaEl;
     if (seg.tipo === 'abertura') {
       el.className = 'brCena brCenaAbertura'; this.palco.setAttribute('data-peca', 'abertura');
-      var r = cenaAbertura(el, seg.cena, seg.texto, seg.idx); this.atualizarCena = r.atualizar; return;
+      var r = cenaAbertura(el, seg.cena, seg.texto, seg.idx); this.atualizarCena = r.atualizar;
+      if (this.palco3d && this.palco3d.pontos && this.palco3d.ok) this.palco3d.adiarEnquadrar();   // cada cena da abertura: o carro ao lado do texto
+      return;
     }
     var s = this.sessao || {};
     if (seg.abertura) {   // abertura falada do pedido: a cena "Buscando os números…" continua; só a legenda acompanha a voz
@@ -1223,6 +1376,7 @@
     }
     this.atualizarCena = r2.atualizar || null;
     ajustarNomes(el); ajustarNomes(this.rotEl);
+    if (this.palco3d && this.palco3d.pontos && this.palco3d.ok && !this.modo2d) this.palco3d.cena(spec, x, !!r2.prismas, this.cenaEl);
     void self;
   };
   Tela.prototype.legenda = function (seg) {
