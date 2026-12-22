@@ -615,6 +615,24 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
   .brComPontos[data-estado="abertura"] .brRecortes { max-width: min(34vw, 480px); }
   .brComPontos .brPronto h2, .brComPontos .brPronto p, .brComPontos .brAviso h2 { width: fit-content; max-width: 100%; }
   .brComPontos .brCena > .brPronto { max-width: min(35vw, 470px); }
-  .brOverlay[data-estado="fim"] .brAnelCorpo .brPar { gap: 6px; }
-  html:not(.brSemTanque) .brComPontos .brCompTanque .brLado h3 { margin-top: 10px; }   /* rótulos das lojas com folga da faixa do topo */   /* fim: o painel é mais alto; o título não sobe até a faixa */
+  .brOverlay[data-estado="fim"] .brAnelCorpo .brPar { gap: 6px; }   /* fim: o painel é mais alto; o título não sobe até a faixa */
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brLado h3 { margin-top: 10px; }   /* rótulos das lojas com folga da faixa do topo */
+}
+
+/* forma_v5 (22/12/2026) — Novos e Seminovos no computador: carro, share e vendas de cada lado no mesmo eixo (o par share + vendas
+   fica centrado embaixo do carro, em vez de o share ir para a margem esquerda). */
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brLado { grid-template-columns: 1fr auto auto 1fr; grid-template-areas: "h h h h" "s s s s" ". v l ."; column-gap: 28px; }
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brDialValor { justify-self: center; }
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brCompLinhas { width: clamp(200px, 17vw, 260px); }
+}
+/* forma_v5 — cartões do painel: ícone no alto também no celular (como no computador) e todos com a mesma altura */
+.brOverlay .brExemplos.brPnGrade { grid-auto-rows: 1fr; }
+@media (max-width: 599px) {
+  .brOverlay .brPnCartao { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 10px 14px; }
+  .brOverlay .brPnCartao .brPnIco { width: 16px; height: 16px; margin: 0 0 6px; align-self: flex-start; }
+}
+@media (max-width: 380px) {   /* celular estreito: cartão mais justo (o ícone continua no alto) */
+  .brOverlay .brPnCartao { padding: 8px 12px; }
+  .brOverlay .brPnCartao .brPnIco { margin-bottom: 4px; }
 }

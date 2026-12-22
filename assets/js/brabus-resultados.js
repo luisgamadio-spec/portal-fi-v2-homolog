@@ -375,7 +375,7 @@
   // as barras e o anel de cada resposta. Mesma interface do Palco3D: a geometria das barras continua calculada aqui
   // (ortográfica de frente, altura na tela proporcional ao número) e o motor só preenche os retângulos; números, rótulos
   // e legenda seguem em HTML por cima. Se o motor não carregar, a tela volta ao Palco3D; abaixo de 40 qps, ao 2D.
-  var PONTOS_URL = BASE_JS + 'br-pontos/br-pontos.js?v=6fb67c2177';
+  var PONTOS_URL = BASE_JS + 'br-pontos/br-pontos.js?v=9f79febd4e';
   var FAMILIA_SUV = /eclipse|outlander|pajero|asx|vitara/i;
   var TANQUE = !/[?&]br3d=anel\b/.test(location.search);   // ?br3d=anel volta ao anel de pontos
   if (!TANQUE) document.documentElement.classList.add('brSemTanque');
@@ -404,7 +404,7 @@
     var topo = fx && fx.textContent.trim() ? fx.getBoundingClientRect().bottom - pr.top + 8 : 70;
     var b = bloco ? bloco.getBoundingClientRect() : null;
     if (!b || !b.width) { this.palco.enquadrar(); return; }
-    if (raiz.classList.contains('brCelular')) this.palco.enquadrar({ x: 0, y: topo, w: W, h: Math.max(120, b.top - pr.top - 10 - topo) });
+    if (raiz.classList.contains('brCelular')) this.palco.enquadrar({ x: 0, y: topo, w: W, h: Math.max(64, b.top - pr.top - 10 - topo) });   // tela baixa com A+: o carro diminui, não invade o texto
     else { var x0 = Math.min(W * 0.48, Math.max(W * 0.38, direitaDoTexto(bloco, b.right) - pr.left + 24)); this.palco.enquadrar({ x: x0, y: topo, w: Math.max(240, W - x0 - 24), h: Math.max(200, H - topo - 16) }); }
   };
   // 22/12: onde termina, à direita, o que está escrito ou desenhado no bloco (textos, logo, ícones) — o carro começa depois
@@ -582,7 +582,7 @@
   PECAS.anel = function (el, c, x) {
     var d = c.dados || {}, sh = num(resolver(x.conj, d.share)), vd = num(resolver(x.conj, d.vendas)), fi = num(resolver(x.conj, d.financiadas));
     var ant = d.anterior ? num(resolver(x.conj, d.anterior)) : null;
-    el.innerHTML = '<div class="brAnel">' + tituloHtml(c) + '<div class="brAnelCorpo">' +
+    el.innerHTML = '<div class="brAnel">' + tituloHtml({ titulo: tituloAnel(c, x) }) + '<div class="brAnelCorpo">' +
       '<div class="brPar">' + (vd != null ? '<div class="brStat"><b data-v>0</b><span>vendas</span></div>' : '') +
       (fi != null ? '<div class="brStat"><b data-f>0</b><span>financiadas</span></div>' : '') + '</div>' +
       '<div class="brAnelDial">' + dialHtml('brDialGigante brDialVermelho') +
@@ -883,6 +883,24 @@
 
   // nome com hífen (ex.: "HPE-S") não se parte no hífen
   function escT(s) { return esc(s).replace(/(\S*\w-\w\S*)/g, '<span class="brSemQuebra">$1</span>'); }
+  // forma_v5: o título do share diz o departamento ("Eclipse Cross · Novos e Seminovos", "· Novos", "· Seminovos") em vez de "no período"
+  function deptoAnel(c, x) {
+    var f = x.filtros || {}, nomeD = function (k) { return k === 'NOVOS' ? 'Novos' : k === 'SEMINOVOS' ? 'Seminovos' : null; };
+    if (f.departamento && nomeD(f.departamento)) return nomeD(f.departamento);
+    var cam = caminho((c.dados || {}).share) || '', m = /por_departamento\.(NOVOS|SEMINOVOS)/.exec(cam);
+    if (m) return nomeD(m[1]);
+    var base = cam.replace(/(^|\.)total\.share$/, ''), L = base ? resolver(x.conj, base) : x.conj;
+    var deps = ((L && L.por_departamento) || []).filter(function (it) { return (it.vendas || 0) > 0 && nomeD(it.chave); }).map(function (it) { return it.chave; });
+    if (deps.length === 1) return nomeD(deps[0]);
+    return deps.length >= 2 ? 'Novos\u00a0e\u00a0Seminovos' : null;   // sem quebra no meio: a linha quebra depois do "·"
+  }
+  function tituloAnel(c, x) {
+    var t = String(c.titulo || '').replace(/\s+no per[ií]odo$/i, '');
+    if (!t) return '';
+    if (/\b(Novos|Seminovos)\b/.test(t)) return t.replace(/\s+em\s+(Novos|Seminovos)\b/, ' · $1');
+    var dep = deptoAnel(c, x);
+    return dep ? t + ' · ' + dep : t;
+  }
   function tituloHtml(c) { return c && c.titulo ? '<div class="brTitulo"><h2>' + escT(c.titulo) + '</h2></div>' : ''; }
   // conferência interna: a soma dos meses tem de bater com o total do período (só aviso no console, nada na tela)
   function difereSoma(conj, ref) {
@@ -1575,7 +1593,7 @@
     if (!spec || !PECAS[spec.peca]) { el.className = 'brCena'; el.innerHTML = '<div class="brAviso"><p>' + esc(trocaMarcadores(seg.texto, s.nomes)) + '</p></div>'; return; }
     el.className = 'brCena brPeca_' + spec.peca; this.palco.setAttribute('data-peca', spec.peca);
     el.innerHTML = '';
-    var x = { conj: s.conj || {}, nomes: s.nomes, celular: this.celular, tres: !this.modo2d, palco3d: this.palco3d, q: null };
+    var x = { conj: s.conj || {}, nomes: s.nomes, celular: this.celular, tres: !this.modo2d, palco3d: this.palco3d, q: null, filtros: (s.pedido && s.pedido.filtros) || {} };
     // o quadro depende do título já montado: monta, mede e (se 3D) monta os prismas
     var self = this;
     x.q = { topoFrac: 0.2, baseFrac: 0.75 };

@@ -536,6 +536,24 @@ export function criarPalco(container, opcoes = {}) {
   // tela, pontos opacos um pouco maiores para fechar os vãos como o olho fecha) e devolve o K que deixa pct% DESSES pixels
   // em vermelho. Custa um desenho e uma leitura (~ms); só quando o share muda.
   let rtMed = null, cenaMed = null, bufMed = null;
+  // Compila os shaders da cena para o destino atual e espera ficarem prontos sem travar a tela (KHR_parallel_shader_compile).
+  // Não usa renderer.compileAsync do three r160: o laço dele (setTimeout de 10 ms) lê properties.get(material).currentProgram
+  // sem conferir se o material ainda existe; se o palco é destruído (dispose) no meio, o programa some e dá
+  // "Cannot read properties of undefined (reading 'isReady')". Aqui o laço termina quando o palco é destruído e trata o
+  // material descartado como resolvido.
+  function compilarParalelo(cena) {
+    const mats = renderer.compile(cena, cam), paralelo = renderer.extensions.has('KHR_parallel_shader_compile');
+    if (!(mats instanceof Set) || !mats.size) return Promise.resolve(true);
+    return new Promise(res => {
+      const ver = () => {
+        if (destruido) return res(false);
+        for (const m of mats) { const prog = renderer.properties.get(m).currentProgram; if (!prog || prog.isReady()) mats.delete(m); }
+        if (!mats.size) return res(true);
+        setTimeout(ver, 10);
+      };
+      if (paralelo) ver(); else setTimeout(ver, 10);
+    });
+  }
   function alvoMedida() {
     const w = Math.max(64, Math.round(W)), h = Math.max(64, Math.round(H));
     if (!rtMed || rtMed.width !== w || rtMed.height !== h) { if (rtMed) rtMed.dispose(); rtMed = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true }); bufMed = new Uint8Array(w * h * 4); }
@@ -544,9 +562,9 @@ export function criarPalco(container, opcoes = {}) {
   // compila o programa da medida já para a textura fora da tela (o programa muda com o destino), em paralelo, sem travar a tela
   let medAquecida = false;
   function aquecerMedida() {
-    if (medAquecida || !renderer || modo2d) return; medAquecida = true;
+    if (medAquecida || !renderer || modo2d || destruido) return; medAquecida = true;
     try { alvoMedida(); const c = cenaMedida(), rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(rtMed);
-      if (renderer.compileAsync) renderer.compileAsync(c, cam).catch(() => {}); else renderer.compile(c, cam);
+      compilarParalelo(c);
       renderer.setRenderTarget(rt0); } catch (e) { /* nada */ }
   }
   function cenaMedida() {   // o programa da medida é compilado antes (aquecer), senão a 1ª medida trava ~200 ms no celular
@@ -894,17 +912,44 @@ export function criarPalco(container, opcoes = {}) {
   // Cada carro usa o começo da lista de pontos (a ordem é progressiva: é uma boa amostra). Mesma escala e mesma altura
   // para todos (a luz e a sombra batem). O vermelho dos dois anda junto: o ponto de ordem r do carro c recebe
   // r × Kmax / K_c, e o limite comum vai de 0 a Kmax; no fim, cada carro tem exatamente K_c pontos vermelhos.
+  // comprimento aparente do eixo do carro (frente-traseira) ÷ o da largura, na tela (mede o ângulo em que o carro aparece)
+  function razaoEixos(yaw, pitch, s, cx, cy) {
+    const M = matrizCarro(yaw, pitch, s, cx, cy), pr = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(M), f = DIST / Math.max(1, DIST - v.z); return [v.x * f, v.y * f]; };
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    return d(pr(2.6, 0, 0), pr(-2.6, 0, 0)) / d(pr(0, 0, 0.9), pr(0, 0, -0.9));
+  }
   function formaTanques(d) {
     const nome = d.carro || est.carro, pl = pool(nome), regs = d.regs, nC = Math.max(1, regs.length);
     if (!pl) throw new Error('br-pontos: carro ' + nome + ' ainda não carregado');
     const per = Math.floor(N / nC), rk = rankVermelho(pl, per), ks = pl.chaves[per];
-    const s = Math.min(...regs.map(q => encaixar(nome, q, 0.03, 0.03, 0, YAW34, 0).s));   // carros-tanque ficam parados: sem folga de giro
-    const centros = regs.map(q => encaixar(nome, q, 0.03, 0.03, s, YAW34, 0));
-    const yaw = YAW34, pitch = vista.pitchBase, Ks = regs.map(q => kArea(pl, per, yaw, pitch, q.share, s)), Kmax = Math.max(1, ...Ks);
+    // forma_v5: a câmera fica no meio; um carro à esquerda é visto mais pela frente e um à direita mais pelo lado. Cada carro
+    // gira o ângulo da linha de visada até ele (atan(cx/DIST)) para os dois aparecerem no MESMO ângulo e com o mesmo tamanho.
+    const yawDe = cx => YAW34 - Math.atan2(cx, DIST);
+    let yaws = regs.map(() => YAW34), s = 0, centros = null;
+    for (let k = 0; k < 3; k++) {
+      s = Math.min(...regs.map((q, c) => encaixar(nome, q, 0.03, 0.03, 0, yaws[c], 0).s));   // carros-tanque ficam parados: sem folga de giro
+      centros = regs.map((q, c) => encaixar(nome, q, 0.03, 0.03, s, yaws[c], 0));
+      yaws = centros.map(c => yawDe(c.cx));
+    }
+    // a perspectiva fora do centro também estica o carro: acerta o giro de cada um até o ângulo MEDIDO na tela (razão entre o
+    // comprimento e a largura aparentes) ser o mesmo do carro visto bem de frente para a câmera
+    const pitch = vista.pitchBase;
+    regs.forEach((q, c) => {
+      const cy = centros[c].cy, alvo = razaoEixos(YAW34, pitch, s, 0, cy);
+      let y = yaws[c];
+      for (let k = 0; k < 4; k++) {
+        const f = razaoEixos(y, pitch, s, centros[c].cx, cy) - alvo, d = (razaoEixos(y + 0.01, pitch, s, centros[c].cx, cy) - razaoEixos(y - 0.01, pitch, s, centros[c].cx, cy)) / 0.02;
+        if (!(Math.abs(d) > 1e-6) || Math.abs(f) < 1e-4) break;
+        y = clamp(y - f / d, yaws[c] - 0.35, yaws[c] + 0.35);
+      }
+      yaws[c] = y; centros[c] = encaixar(nome, q, 0.03, 0.03, s, y, 0);
+    });
+    const Ks = regs.map((q, c) => kArea(pl, per, yaws[c], pitch, q.share, s)), Kmax = Math.max(1, ...Ks);
+    const yaw = YAW34;
     const v = new Vagas(), tmp = new THREE.Vector3(), nv = new THREE.Vector3(), g = new Float32Array(N).fill(1e9);
     let c0 = null;
     regs.forEach((q, c) => {
-      const cx = centros[c].cx, cy = centros[c].cy, Mx = matrizCarro(yaw, pitch, s, cx, cy);
+      const cx = centros[c].cx, cy = centros[c].cy, Mx = matrizCarro(yaws[c], pitch, s, cx, cy);
       if (!c0) c0 = [cx, cy];
       for (let i = 0; i < per; i++) {
         const j = i < pl.M ? i : i % pl.M;
@@ -917,7 +962,8 @@ export function criarPalco(container, opcoes = {}) {
     v.fechar();
     for (let i = 0; i < N; i++) v.prm[4 * i + 2] = g[i];
     const luz = { rot: rotCarro(yaw, pitch), car: new THREE.Vector4(c0[0], c0[1], 0, s) };
-    return { tipo: 'tanques', carro: nome, vagas: v, K: 0, Kvis: 0, Kfinal: Kmax, Ks, nb: pl.nCorpo[per], mat: null, rotulos: [], alvos: [], luz: () => luz, escala: s, fatorPonto: Math.SQRT2 };
+    return { tipo: 'tanques', carro: nome, vagas: v, K: 0, Kvis: 0, Kfinal: Kmax, Ks, nb: pl.nCorpo[per], mat: null, rotulos: [], alvos: [], luz: () => luz, escala: s, fatorPonto: Math.SQRT2,
+      carros: centros.map((c, i) => ({ cx: c.cx, cy: c.cy, yaw: yaws[i] })) };
   }
 
   // ---------- transições ----------
@@ -1293,14 +1339,14 @@ export function criarPalco(container, opcoes = {}) {
   alocar(); medir();
   if (!renderer || op.modo === '2d') entrar2D(renderer ? '' : 'Sem WebGL neste navegador: versão 2D com os mesmos números.');
   iniciarLaco();
-  if (renderer && !modo2d && renderer.compileAsync) renderer.compileAsync(scene, cam).catch(() => {});   // shaders em paralelo (KHR_parallel_shader_compile)
+  if (renderer && !modo2d) compilarParalelo(scene);   // shaders em paralelo (KHR_parallel_shader_compile)
   const preparar = nome => carregar(nome, N).then(() => {   // forma_v4: o 2º carro fica pronto em pedaços, nos intervalos (sem tranco na 1ª troca)
     const ocioso = (window.requestIdleCallback || setTimeout), passos = [
       () => vagasCarro(nome),
       () => aquecerMedida(),
       () => rankVermelho(pool(nome), N),
       () => tabelaArea(pool(nome), N, vista.yawBase, vista.pitchBase, escalaCarro())];
-    const prox = i => { if (i >= passos.length || modo2d) return; ocioso(() => { try { passos[i](); } catch (e) { /* nada */ } prox(i + 1); }, { timeout: 600 }); };
+    const prox = i => { if (i >= passos.length || modo2d || destruido) return; ocioso(() => { try { passos[i](); } catch (e) { /* nada */ } prox(i + 1); }, { timeout: 600 }); };
     prox(0); }, () => {});
   preparar(op.carroInicial || 'picape');
   document.fonts?.ready?.then(() => medir());
@@ -1439,7 +1485,13 @@ export function criarPalco(container, opcoes = {}) {
     diag() {
       const c = caixaTela(est.carro, enq.s, vista.yawBase, vista.pitchBase, enq.cx, enq.cy), w2p = (x, y) => [x * ppw + W / 2, -y * ppw + H / 2];
       const a = c ? w2p(c.x0, c.y1) : null, b = c ? w2p(c.x1, c.y0) : null;
-      return { W, H, ppw, regiao, enq: Object.assign({}, enq), yaw: vista.yaw, yawBase: vista.yawBase, caixaPx: a && { x0: a[0], y0: a[1], x1: b[0], y1: b[1] }, forma: cur.layout?.tipo };
+      const L = cur.layout, tanques = L?.tipo === 'tanques' && L.carros ? L.carros.map(c => {
+        const k = caixaTela(L.carro, L.escala, c.yaw, vista.pitchBase, c.cx, c.cy, 0);
+        // ângulo medido na tela: comprimento aparente do eixo do carro (frente-traseira) ÷ o da largura (lado a lado)
+        return { larguraPx: (k.x1 - k.x0) * ppw, alturaPx: (k.y1 - k.y0) * ppw, razaoEixos: razaoEixos(c.yaw, vista.pitchBase, L.escala, c.cx, c.cy),
+          anguloGraus: (c.yaw + Math.atan2(c.cx, DIST)) * 180 / Math.PI, centroPx: ((k.x0 + k.x1) / 2) * ppw + W / 2 };
+      }) : null;
+      return { W, H, ppw, regiao, enq: Object.assign({}, enq), yaw: vista.yaw, yawBase: vista.yawBase, caixaPx: a && { x0: a[0], y0: a[1], x1: b[0], y1: b[1] }, forma: cur.layout?.tipo, tanques };
     },
     girar(dYaw, dPitch = 0) { vista.yaw += dYaw; vista.pitch = clamp(vista.pitch + dPitch, -0.05, 0.5); vista.vy = dYaw; },
     tocar(x, y) { const r = container.getBoundingClientRect(); toque.ativo = true; definirToque(r.left + x, r.top + y); },
