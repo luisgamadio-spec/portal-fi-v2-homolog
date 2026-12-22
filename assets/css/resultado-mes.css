@@ -96,6 +96,8 @@ body.rmAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA
 .rmBarra i { display: block; height: 100%; background: var(--rm-branco); transform-origin: left center; transform: scaleX(0); }
 
 .rmDeAte { letter-spacing: .08em !important; text-transform: none !important; }
+/* a seta virou ícone (icones.js): a linha "nov 72 -> dez 66" corre como texto, sem separar em itens do flex */
+.rmBarras p.rmDeAte { display: block; }
 .rmShareDeAte { margin-top: 2px !important; color: #e8e8e8 !important; justify-content: flex-start !important; gap: 2px; }
 .rmFoco.rmDir_caiu .rmShareDeAte i { color: var(--rm-vermelho-texto); }
 .rmShareDeAte i { font-style: normal; margin: 0 4px; }

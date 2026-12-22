@@ -537,7 +537,7 @@
       var dv = g.var_vendas || 0;
       el.innerHTML = '<div class="rmComp"><div class="rmVendasVar"><b>' + (dv > 0 ? '+' : (dv < 0 ? '−' : '')) + inteiro(Math.abs(dv)) + '</b><span>' + (Math.abs(dv) === 1 ? 'venda' : 'vendas') +
         ' vs ' + esc(mesAnt) + '</span></div><div class="rmShareComp rmDir_' + dirG + '">' + mostradorHtml('rmDialGrande') +
-        '<p class="rmDe"><span>' + esc(mesAnt.slice(0, 3)) + ' ' + pc(gb.share) + '</span><i>' + (dirG === 'caiu' ? '▼' : (dirG === 'subiu' ? '▲' : '=')) + '</i><span>' + esc(mesAtual.slice(0, 3)) + ' ' + pc(ga.share) + '</span></p></div></div>';
+        '<p class="rmDe"><span>' + esc(mesAnt.slice(0, 3)) + ' ' + pc(gb.share) + '</span><i>' + (dirG === 'caiu' ? window.NX_ICONE('desce') : (dirG === 'subiu' ? window.NX_ICONE('sobe') : '=')) + '</i><span>' + esc(mesAtual.slice(0, 3)) + ' ' + pc(ga.share) + '</span></p></div></div>';
       var dl = el.querySelector('.rmDial'), sc = el.querySelector('.rmShareComp'), vv = el.querySelector('.rmVendasVar');
       // o share entra quando a voz diz "mas" (vendas e share em direções opostas); sem "mas", logo no início
       var tMas = /(^|\s)mas(\s|$)/i.test(leg.texto) ? tempoDaPalavra(leg, /^mas$/i, 0.45) : leg.inicio_ms + (leg.fim_ms - leg.inicio_ms) * 0.3;
@@ -571,8 +571,8 @@
         var dd = f.departamentos[k], dirD = (dd.atual.share || 0) > (dd.anterior.share || 0) ? 'subiu' : ((dd.atual.share || 0) < (dd.anterior.share || 0) ? 'caiu' : 'se_manteve');
         return '<div class="rmDep' + (k === foco ? ' rmFoco rmDir_' + dirD : ' rmApagado') + '" data-k="' + k + '"><h3>' + esc(DEP_NOME[k] || k) + '</h3>' + mostradorHtml('rmDialMedio') +
           '<div class="rmBarras"><p><span>vendas</span><b data-vd>' + inteiro(dd.anterior.vendas) + '</b></p><div class="rmBarra"><i data-b></i></div>' +
-          '<p class="rmDeAte">' + esc(mesAnt.slice(0, 3)) + ' ' + inteiro(dd.anterior.vendas) + ' → ' + esc(mesAtual.slice(0, 3)) + ' ' + inteiro(dd.atual.vendas) + '</p>' +
-          (k === foco ? '<p class="rmDeAte rmShareDeAte">share ' + pc(dd.anterior.share) + '<i>' + (dirD === 'caiu' ? '▼' : (dirD === 'subiu' ? '▲' : '=')) + '</i>' + pc(dd.atual.share) + '</p>' : '') + '</div></div>';
+          '<p class="rmDeAte">' + esc(mesAnt.slice(0, 3)) + ' ' + inteiro(dd.anterior.vendas) + ' ' + window.NX_ICONE('seta-direita') + ' ' + esc(mesAtual.slice(0, 3)) + ' ' + inteiro(dd.atual.vendas) + '</p>' +
+          (k === foco ? '<p class="rmDeAte rmShareDeAte">share ' + pc(dd.anterior.share) + '<i>' + (dirD === 'caiu' ? window.NX_ICONE('desce') : (dirD === 'subiu' ? window.NX_ICONE('sobe') : '=')) + '</i>' + pc(dd.atual.share) + '</p>' : '') + '</div></div>';
       }).join('') + '</div>';
       var maxV = Math.max.apply(null, deps.map(function (k) { return Math.max(f.departamentos[k].atual.vendas || 0, f.departamentos[k].anterior.vendas || 0); }).concat([1]));
       var blocos = deps.map(function (k) { var b = el.querySelector('[data-k="' + k + '"]'); return { k: k, d: f.departamentos[k], dial: b.querySelector('.rmDial'), vd: b.querySelector('[data-vd]'), barra: b.querySelector('[data-b]') }; });

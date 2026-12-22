@@ -1,8 +1,8 @@
 /* PORTAL-NEXT V2 — Brabus Resultados (21/12/2026). Substitui a tela do Resultado do Mês (rota e módulo continuam
    #/resultado-mes e resultadoMes). Contrato com a função do servidor "resultado-mes":
    brabus-banco-estrutura/supabase/brabus_resultados/CONTRATO.md.
-   - A pessoa pede qualquer recorte (escrevendo ou falando); a função responde em fluxo (NDJSON): buscando → pedido →
-     dados → apresentação → frases (com o áudio de cada uma) → fim. A tela não faz conta de negócio: só desenha o que
+   - A pessoa pede qualquer recorte (escrevendo ou falando); a função responde em fluxo (NDJSON): buscando, pedido,
+     dados, apresentação, frases (com o áudio de cada uma) e fim. A tela não faz conta de negócio: só desenha o que
      recebe. As cenas apontam para os dados por referência; o número vem dos conjuntos, nunca do texto da IA.
    - 7 peças: numero, anel, linha_tempo, barras, comparativo, podio, tabela. Todas em 3D (fundo three.js; barras e pódio
      com prismas de frente, proporcionais) e em 2D (mesmos números e o mesmo tempo).
@@ -118,7 +118,7 @@
     }
     return atual;
   }
-  // o nome de quem o dado é: o rótulo mais perto no caminho (ex.: comparacao.a.total → comparacao.a.rotulo)
+  // o nome de quem o dado é: o rótulo mais perto no caminho (ex.: comparacao.a.total -> comparacao.a.rotulo)
   function rotuloDe(conj, ref) {
     var c = caminho(ref); if (!c) return '';
     var partes = c.split('.'), nome = '';
@@ -382,7 +382,9 @@
     el.querySelector('.brDialArco').setAttribute('stroke-dashoffset', (CIRC * (1 - clamp01((v || 0) / 100))).toFixed(1));
     el.querySelector('[data-v]').textContent = pc(v);
   }
-  function seta(a, b) { return a == null || b == null ? '' : (a > b ? '▲' : (a < b ? '▼' : '=')); }
+  // ícone na tela (icones.js do Portal); no PowerPoint vai em palavra, porque o slide não leva SVG
+  function seta(a, b) { return a == null || b == null ? '' : (a > b ? window.NX_ICONE('sobe') : (a < b ? window.NX_ICONE('desce') : '=')); }
+  function setaTexto(a, b) { return a == null || b == null ? '' : (a > b ? '(sobe)' : (a < b ? '(cai)' : '(igual)')); }
 
   // ------------------------------------------------------------------ peças
   // Cada peça monta o DOM em el e devolve { atualizar(t), prismas?: {itens, forma, quadro, rotulos(pts)} }.
@@ -424,6 +426,25 @@
     } };
   };
 
+  // rótulos de ponto que cruzam outro rótulo (coluna, mês ou outro ponto): primeiro trocam de lado (acima ↔ abaixo do ponto);
+  // se ainda cruzarem, some o menos importante (o destaque e o último mês ficam sempre)
+  function desembaralharRotulos(area, n, H) {
+    function caixa(el) { try { var b = el.getBBox(); return b && b.width ? { x: b.x, y: b.y, w: b.width, h: b.height } : null; } catch (e) { return null; } }
+    function cruza(a, o) { return a.x < o.x + o.w - 1 && o.x < a.x + a.w - 1 && a.y < o.y + o.h - 1 && o.y < a.y + a.h - 1; }
+    function peso(t) { var k = t.getAttribute('data-pn').split(':'); return t.classList.contains('brPontoNumDest') ? 0 : (+k[1] === n - 1 ? 1 : 2); }
+    var fixos = [].slice.call(area.querySelectorAll('.brColNum, .brMesRot')).map(caixa).filter(Boolean), postos = [];
+    var ts = [].slice.call(area.querySelectorAll('.brPontoNum')).sort(function (a, b) { return peso(a) - peso(b); });
+    ts.forEach(function (t) {
+      var py = +t.getAttribute('data-py'), y0 = +t.getAttribute('y'), lados = [y0, y0 < py ? py + 20 : py - 10];
+      for (var j = 0; j < lados.length; j++) {
+        t.setAttribute('y', lados[j].toFixed(1)); var b = caixa(t);
+        if (b && b.y >= 0 && b.y + b.h <= H && !fixos.concat(postos).some(function (o) { return cruza(b, o); })) { postos.push(b); return; }
+      }
+      t.setAttribute('y', y0.toFixed(1));
+      if (peso(t) < 2) { var b0 = caixa(t); if (b0) postos.push(b0); } else t.style.display = 'none';
+    });
+  }
+
   // linha do tempo (SVG desenhado no tamanho real da área: nada esticado)
   PECAS.linha_tempo = function (el, c, x) {
     var d = c.dados || {}, sa = resolver(x.conj, d.serie) || [], sb = d.serie_b ? (resolver(x.conj, d.serie_b) || []) : null;
@@ -444,9 +465,11 @@
     var vals = sa.map(function (it) { return num(it[linhaMed]); }).concat(sb ? sb.map(function (it) { return num(it[linhaMed]); }) : []).filter(function (v) { return v != null; });
     var maxV = Math.max.apply(null, vals.concat([1]));
     var topo = linhaMed === 'share' ? Math.max(60, Math.ceil((maxV + 5) / 10) * 10) : maxV * 1.15;
-    var yLinha = function (v) { return padT + (H - padT - padB) * (1 - v / topo); };
+    // com colunas de vendas: a linha do share fica na faixa de cima e as colunas na de baixo (como no PowerPoint), sem cruzar rótulos
+    var plotH = H - padT - padB, rotH = cel ? 18 : 20, faixaLinha = colunas ? plotH * 0.56 : plotH;
+    var yLinha = function (v) { return padT + faixaLinha * (1 - v / topo); };
     var maxCol = colunas ? Math.max.apply(null, sa.map(function (it) { return it.vendas || 0; }).concat([1])) : 1;
-    var altCol = (H - padT - padB) * 0.42;
+    var altCol = colunas ? Math.max(20, plotH - faixaLinha - 8 - rotH - 6) : 0;
     // quais pontos ganham o número: todos no computador; no celular, destaque + maior + menor + último (e os 2 lados com 2 séries)
     function marcados(serie) {
       var idx = serie.map(function (_, i) { return i; });
@@ -478,14 +501,17 @@
         svg += '<circle class="brPonto ' + S.cls + (dest ? ' brPontoDest' : '') + '" data-pt="' + si + ':' + i + '" cx="' + xs(i).toFixed(1) + '" cy="' + yLinha(v).toFixed(1) + '" r="' + (dest ? 6 : 4) + '"/>';
         if (mk.indexOf(i) >= 0) {
           var outro = sb ? num((si === 0 ? sb : sa)[i] && (si === 0 ? sb : sa)[i][linhaMed]) : null;
-          var abaixo = outro != null && v < outro;
-          svg += '<text class="brPontoNum ' + S.cls + (dest ? ' brPontoNumDest' : '') + '" data-pn="' + si + ':' + i + '" x="' + xs(i).toFixed(1) + '" y="' + (abaixo ? yLinha(v) + 20 : yLinha(v) - 10).toFixed(1) + '">' + fmt(linhaMed, v) + '</text>';
+          var vizA = i > 0 ? num(S.s[i - 1][linhaMed]) : null, vizB = i < n - 1 ? num(S.s[i + 1][linhaMed]) : null;
+          var vale = !sb && vizA != null && vizB != null && v < vizA && v < vizB;   // ponto num vale: rótulo embaixo, fora das linhas que descem até ele
+          var abaixo = vale || (outro != null && (v < outro || (v === outro && si === 1)));
+          svg += '<text class="brPontoNum ' + S.cls + (dest ? ' brPontoNumDest' : '') + '" data-pn="' + si + ':' + i + '" data-py="' + yLinha(v).toFixed(1) + '" x="' + xs(i).toFixed(1) + '" y="' + (abaixo ? yLinha(v) + 20 : yLinha(v) - 10).toFixed(1) + '">' + fmt(linhaMed, v) + '</text>';
         }
       });
     });
     sa.forEach(function (it, i) { svg += '<text class="brMesRot' + (String(it.chave) === String(c.destaque) ? ' brMesDest' : '') + '" x="' + xs(i).toFixed(1) + '" y="' + (H - 9) + '">' + esc(it.rotulo || it.chave) + '</text>'; });
     svg += '</svg>';
     area.innerHTML = svg;
+    desembaralharRotulos(area, n, H);
     var polis = area.querySelectorAll('.brPoli'), pontos = area.querySelectorAll('.brPonto'), pnums = area.querySelectorAll('.brPontoNum');
     var cols = area.querySelectorAll('.brCol'), cnums = area.querySelectorAll('.brColNum');
     var comp = []; polis.forEach(function (pl) { var L = 0; try { L = pl.getTotalLength(); } catch (e) { L = W * 2; } comp.push(L); pl.style.strokeDasharray = L + ' ' + L; pl.style.strokeDashoffset = L; });
@@ -652,11 +678,14 @@
       }).join(''),
       posicionar: function (pts, raiz, p, w, h) {
         var rs = raiz.querySelectorAll('.brRotPod');
+        // largura do cartão = distância real entre as colunas (no celular estreito as colunas ficam mais perto que w/3)
+        var xs = pts.map(function (q) { return q.tx; }).sort(function (a, b) { return a - b; }), passo = Infinity;
+        for (var j = 1; j < xs.length; j++) passo = Math.min(passo, xs[j] - xs[j - 1]);
         pts.forEach(function (q, k) {
           var r = rs[k]; if (!r) return;
           var at = (2 - pr[k].idx) * 0.09;
           r.style.opacity = String(saida((p - at) / 0.25));
-          var larg = Math.min(w / 3 - 8, 260);
+          var larg = Math.min(w / 3 - 8, passo - 8, 260);
           r.style.width = larg + 'px';
           r.style.transform = 'translate(' + q.tx.toFixed(1) + 'px,' + (q.ty - 10).toFixed(1) + 'px) translate(-50%,-100%)';
         });
@@ -679,7 +708,9 @@
     return { atualizar: function (t) { trs.forEach(function (r, i) { var k = saida((t - i * 140) / 450); r.style.opacity = String(k); r.style.transform = 'translateY(' + ((1 - k) * 10).toFixed(1) + 'px)'; }); } };
   };
 
-  function tituloHtml(c) { return c && c.titulo ? '<div class="brTitulo"><h2>' + esc(c.titulo) + '</h2></div>' : ''; }
+  // nome com hífen (ex.: "HPE-S") não se parte no hífen
+  function escT(s) { return esc(s).replace(/(\S*\w-\w\S*)/g, '<span class="brSemQuebra">$1</span>'); }
+  function tituloHtml(c) { return c && c.titulo ? '<div class="brTitulo"><h2>' + escT(c.titulo) + '</h2></div>' : ''; }
   // conferência interna: a soma dos meses tem de bater com o total do período (só aviso no console, nada na tela)
   function difereSoma(conj, ref) {
     var cam = caminho(ref); if (!cam || !/(^|\.)por_mes$/.test(cam)) return false;
@@ -899,15 +930,24 @@
   };
   Tela.prototype.faixa = function (txt, importacao) {
     // linha 1: título · período; linha 2 (no celular) ou continuação (no computador): de qual importação são os números
-    this.faixaEl.innerHTML = '<span class="brFaixaTxt">' + esc(txt || '') + '</span>' +
+    this.faixaEl.innerHTML = '<span class="brFaixaTxt">' + escT(txt || '') + '</span>' +
       (importacao ? '<span class="brFaixaImp">números da importação de ' + esc(importacao) + '</span>' : '');
     this.raiz.classList.toggle('brComImp', !!importacao);
+    this.ajustarFaixa();
+  };
+  // a cena começa logo abaixo da faixa, pela altura real dela (título · período longo pode ocupar 3 linhas no celular)
+  Tela.prototype.ajustarFaixa = function () {
+    var f = this.faixaEl; if (!f) return;
+    var fim = f.textContent.trim() && f.offsetHeight ? Math.ceil(f.offsetTop + f.offsetHeight + 10) : 0;
+    this.raiz.style.setProperty('--br-cena-topo', fim + 'px');
   };
   // de qual importação são os números desta resposta: o campo que o servidor manda em cada evento; senão o dos conjuntos
   function importacaoDe(s) { return (s && (s.importacao || (s.conj && s.conj.importacao))) || ''; }
-  Tela.prototype.setEstado = function (e) { this.estado = e; this.palco.setAttribute('data-estado', e); this.raiz.setAttribute('data-estado', e); };
+  Tela.prototype.setEstado = function (e) {
+    if (e !== 'limite') this.raiz.querySelectorAll('.brChip.brRepetido').forEach(function (b) { b.classList.remove('brRepetido'); });
+    this.estado = e; this.palco.setAttribute('data-estado', e); this.raiz.setAttribute('data-estado', e); };
   Tela.prototype.cenaFixa = function (html) {
-    this.limparPrismas();
+    this.limparPrismas(); this.ajustarFaixa();
     this.cenaEl.className = 'brCena'; this.cenaEl.innerHTML = html; this.rotEl.innerHTML = ''; this.atualizarCena = null; this.cenaChave = 'fixa';
     this.palco.removeAttribute('data-peca');
   };
@@ -918,6 +958,7 @@
     var self = this;
     if (this.restam != null && this.restam <= 0 && !dados.audio_base64 && !dados.forcar) { /* o servidor confere o limite; a tela só avisa */ }
     if (this.sessao && this.sessao.ctrl) { try { this.sessao.ctrl.abort(); } catch (e) {} }
+    if (this.sessao && this.sessao.blobs) { var velhos = this.sessao.blobs; this.sessao.blobs = null; setTimeout(function () { velhos.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); }, 1000); }
     this.pararAudio(); this.voz.pararSeGravando(true);
     this.prepararPlayers();   // dentro do toque: libera a voz no iPhone
     var s = { tipo: 'pedido', texto: textoMostrado || '', ctrl: typeof AbortController === 'function' ? new AbortController() : null, apresentacao: null, conj: null, nomes: null,
@@ -935,12 +976,32 @@
       self.mostrarErro((e && e.message) || 'Não foi possível responder agora.');
     });
   };
+  function htmlBuscando(s) {
+    return '<div class="brBuscando"><p class="brMiudo">Buscando os números…</p><i class="brVarredura"><b></b></i>' +
+      '<p class="brPedidoTexto">' + (s.texto ? '“' + esc(s.texto) + '”' : '<span class="brOuvindo">Pedido por voz</span>') + '</p><p class="brResumo">' + esc(s.resumo || '') + '</p></div>';
+  }
+  // áudio dentro do próprio evento da frase (base64 ou data URL) vira um endereço local; sem ele, vale o audio_url como antes
+  function audioDoEvento(ev, s) {
+    var a = ev.audio && typeof ev.audio === 'object' ? ev.audio : null;
+    var b64 = ev.audio_base64 || (a && (a.base64 || a.dados)), mime = ev.audio_mime || (a && a.mime) || 'audio/mpeg';
+    if (b64 && typeof b64 === 'string') {
+      try {
+        var m = /^data:([^;,]+)?(;base64)?,/.exec(b64); if (m) { if (m[1]) mime = m[1]; b64 = b64.slice(m[0].length); }
+        var bin = atob(b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        var url = URL.createObjectURL(new Blob([u8], { type: mime })); (s.blobs = s.blobs || []).push(url); return url;
+      } catch (e) { /* base64 inválido: cai no audio_url */ }
+    }
+    return ev.audio_url || (a && a.url) || null;
+  }
+  // abertura falada do pedido (tema e período, sintetizada junto com a busca): chega antes dos números, sem cena própria
+  // preâmbulo (contrato: evento "preambulo"): frase curta sem números, tocada na cena de busca antes da frase 0
+  function ehAberturaPedido(ev) { return ev.tipo === 'preambulo' || ev.abertura === true || ev.cena === 'abertura'; }
+  function primeiroSegReal(segs) { for (var k = 0; k < segs.length; k++) if (!segs[k].abertura) return k; return 0; }
   Tela.prototype.mostrarBuscando = function (s) {
     this.setEstado('buscando');
     this.legEl.innerHTML = '';
     this.faixa(this.ctx && this.ctx.importacao ? 'Números até a importação de ' + this.ctx.importacao : '');
-    this.cenaFixa('<div class="brBuscando"><p class="brMiudo">Buscando os números…</p><i class="brVarredura"><b></b></i>' +
-      '<p class="brPedidoTexto">' + (s.texto ? '“' + esc(s.texto) + '”' : '<span class="brOuvindo">Pedido por voz</span>') + '</p><p class="brResumo"></p></div>');
+    this.cenaFixa(htmlBuscando(s));
     s.marcas.buscando = performance.now() - s.inicio;
   };
   Tela.prototype.evento = function (s, ev) {
@@ -968,10 +1029,12 @@
     } else if (t === 'apresentacao') {
       s.apresentacao = ev.apresentacao || null; s.origem = ev.origem;
       if (s.apresentacao) this.faixa([s.apresentacao.titulo, s.apresentacao.periodo].filter(Boolean).join(' · '), importacaoDe(s));
-    } else if (t === 'frase') {
+    } else if (t === 'frase' || t === 'preambulo') {
+      if (t === 'preambulo' && s.frases.some(function (f) { return !f.abertura; })) return;   // chegou depois da frase 0: não toca
       var pal = Array.isArray(ev.palavras) && ev.palavras.length ? ev.palavras : palavrasEstimadas(ev.texto, ev.duracao_ms || 3000);
-      var seg = { tipo: 'frase', cena: ev.cena, indice: ev.indice, texto: ev.texto, palavras: pal,
-        dur: Math.max(600, ev.duracao_ms || (pal.length ? pal[pal.length - 1].fim_ms + 250 : 3000)), audioUrl: ev.audio_url || null };
+      var ab = ehAberturaPedido(ev);
+      var seg = { tipo: 'frase', cena: ab ? 'abertura_pedido' : ev.cena, abertura: ab, indice: ev.indice, texto: ev.texto, palavras: pal,
+        dur: Math.max(600, ev.duracao_ms || (pal.length ? pal[pal.length - 1].fim_ms + 250 : 3000)), audioUrl: audioDoEvento(ev, s) };
       s.frases.push(seg);
       if (this.estado === 'buscando') { this.iniciarSegs(s.frases, 'tocando'); }
       else if (this.estado === 'aguardando') { this.segs = s.frases; this.avancar(); }
@@ -995,6 +1058,8 @@
     this.cenaEl.querySelectorAll('[data-sug]').forEach(function (b) {
       b.addEventListener('click', function () { var x = sug[+b.getAttribute('data-sug')]; self.pedir({ texto: x.texto || x.rotulo }, x.texto || x.rotulo); });
     });
+    var rotSug = sug.map(function (x) { return String(x.rotulo || '').trim().toLowerCase(); });
+    this.raiz.querySelectorAll('.brExemplos .brChip').forEach(function (b) { b.classList.toggle('brRepetido', rotSug.indexOf(b.textContent.trim().toLowerCase()) >= 0); });
     if (ev.perguntas_restantes != null) this.atualizarRestam(ev.perguntas_restantes);
     else if (ev.motivo === 'limite_diario') this.atualizarRestam(0);
   };
@@ -1029,6 +1094,7 @@
   Tela.prototype.entrarSeg = function (k, tocar) {
     var seg = this.segs[k], ant = this.segs[this.i];
     this.i = k; this.tSeg = 0;
+    var ss = this.sessao; if (ss && ss.marcas && ss.tipo === 'pedido' && ss.marcas.primeira_frase == null) ss.marcas.primeira_frase = performance.now() - ss.inicio;
     if (this.estado === 'aguardando') this.setEstado('tocando');
     // a especificação da cena é lida no começo da frase (a apresentação pode ter chegado completa depois da 1ª)
     if (seg.tipo === 'frase' && this.sessao && this.sessao.apresentacao) seg.spec = (this.sessao.apresentacao.cenas || [])[seg.cena] || seg.spec || null;
@@ -1070,7 +1136,13 @@
     if (prox && prox.tipo === 'frase' && prox.audioUrl && !(prox.audioEl && prox.audioEl.brUrl === prox.audioUrl) && !this.semVoz && this.players && this.players[(this.vez) % 2] !== this.audioAtual) this.carregarAudioSeg(prox);
   };
   Tela.prototype.novoAudio = function (url) { var a = new Audio(); a.preload = 'auto'; a.src = url; a.muted = this.mudo; return a; };
-  Tela.prototype.tocarAudio = function (a) { a.muted = this.mudo; var r = a.play(); if (r && r.catch) r.catch(function () { /* sem permissão para tocar: segue só com a legenda */ }); };
+  Tela.prototype.tocarAudio = function (a) {
+    var s = this.sessao;   // medição: do toque até a 1ª voz tocando
+    if (s && s.marcas && s.tipo === 'pedido' && s.marcas.primeira_voz == null) {
+      var f = function () { a.removeEventListener('playing', f); if (s.marcas.primeira_voz == null) s.marcas.primeira_voz = performance.now() - s.inicio; };
+      a.addEventListener('playing', f);
+    }
+    a.muted = this.mudo; var r = a.play(); if (r && r.catch) r.catch(function () { /* sem permissão para tocar: segue só com a legenda */ }); };
   Tela.prototype.pararAudio = function () {
     if (this.audioAtual) { try { this.audioAtual.pause(); } catch (e) {} }
     this.audioAtual = null;
@@ -1121,13 +1193,19 @@
     return { topoFrac: (titB - pr.top + 6) / H, baseFrac: (cr.bottom - pr.top) / H };
   };
   Tela.prototype.montarCena = function (seg) {
-    this.limparPrismas(); this.rotEl.innerHTML = ''; this.atualizarCena = null;
+    this.limparPrismas(); this.rotEl.innerHTML = ''; this.atualizarCena = null; this.ajustarFaixa();
     var el = this.cenaEl;
     if (seg.tipo === 'abertura') {
       el.className = 'brCena brCenaAbertura'; this.palco.setAttribute('data-peca', 'abertura');
       var r = cenaAbertura(el, seg.cena, seg.texto, seg.idx); this.atualizarCena = r.atualizar; return;
     }
-    var s = this.sessao || {}, spec = seg.spec || ((s.apresentacao && s.apresentacao.cenas) || [])[seg.cena];
+    var s = this.sessao || {};
+    if (seg.abertura) {   // abertura falada do pedido: a cena "Buscando os números…" continua; só a legenda acompanha a voz
+      this.palco.removeAttribute('data-peca');
+      if (!el.querySelector('.brBuscando')) { el.className = 'brCena'; el.innerHTML = htmlBuscando(s); }
+      return;
+    }
+    var spec = seg.spec || ((s.apresentacao && s.apresentacao.cenas) || [])[seg.cena];
     if (!spec || !PECAS[spec.peca]) { el.className = 'brCena'; el.innerHTML = '<div class="brAviso"><p>' + esc(trocaMarcadores(seg.texto, s.nomes)) + '</p></div>'; return; }
     el.className = 'brCena brPeca_' + spec.peca; this.palco.setAttribute('data-peca', spec.peca);
     el.innerHTML = '';
@@ -1206,8 +1284,8 @@
     var j = k; while (j > 0 && this.segs[j - 1].cena === this.segs[k].cena) j--;
     return this.tempoGlobal(j);
   };
-  Tela.prototype.voltar = function () { var k = this.i < 0 ? 0 : (this.tSeg > 1500 ? this.i : this.i - 1); this.irPara(k); };
-  Tela.prototype.repetir = function () { provider.uso('repetiu'); this.irPara(0); };
+  Tela.prototype.voltar = function () { var k0 = primeiroSegReal(this.segs), k = this.i < 0 ? k0 : (this.tSeg > 1500 ? this.i : this.i - 1); this.irPara(Math.max(k0, k)); };
+  Tela.prototype.repetir = function () { provider.uso('repetiu'); this.irPara(primeiroSegReal(this.segs)); };
 
   Tela.prototype.acao = function (a, b, e) {
     if (a === 'fechar') { if (this.op.aoFechar) this.op.aoFechar(); }
@@ -1358,7 +1436,7 @@
       var v = num(resolver(conj, d.valor)), perc = d.formato === 'percentual' || /share$/.test(caminho(d.valor) || '');
       sl.addText(v == null ? '—' : (perc ? pc(v) : inteiro(v)), { x: A.x, y: A.y + 0.3, w: A.w, h: 2.2, fontFace: K.TIT, fontSize: 120, bold: true, color: K.BRANCO, align: 'center' });
       sl.addText(String(trocaMarcadores(d.rotulo || '', nomes)).toUpperCase(), { x: A.x, y: A.y + 2.6, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: K.CINZA, align: 'center', charSpacing: 3 });
-      if (d.comparar_com) { var a2 = num(resolver(conj, d.comparar_com)); sl.addText('contra ' + (perc ? pc(a2) : inteiro(a2)) + ' ' + seta(v, a2), { x: A.x, y: A.y + 3.15, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: v < a2 ? 'FF4052' : K.BRANCO, align: 'center' }); }
+      if (d.comparar_com) { var a2 = num(resolver(conj, d.comparar_com)); sl.addText('contra ' + (perc ? pc(a2) : inteiro(a2)) + ' ' + setaTexto(v, a2), { x: A.x, y: A.y + 3.15, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: v < a2 ? 'FF4052' : K.BRANCO, align: 'center' }); }
       return;
     }
     if (c.peca === 'anel') {
@@ -1371,7 +1449,7 @@
       if (vd != null) linhas.push({ text: inteiro(vd) + ' vendas', options: { fontSize: 36, bold: true, color: K.BRANCO, breakLine: true } });
       if (fi != null) linhas.push({ text: inteiro(fi) + ' financiadas', options: { fontSize: 36, bold: true, color: K.BRANCO, breakLine: true } });
       linhas.push({ text: 'share de ' + pc(sh), options: { fontSize: 22, color: 'FF4052', breakLine: true } });
-      if (d.anterior) { var an = num(resolver(conj, d.anterior)); linhas.push({ text: 'antes ' + pc(an) + ' ' + seta(sh, an), options: { fontSize: 18, color: K.CINZA } }); }
+      if (d.anterior) { var an = num(resolver(conj, d.anterior)); linhas.push({ text: 'antes ' + pc(an) + ' ' + setaTexto(sh, an), options: { fontSize: 18, color: K.CINZA } }); }
       sl.addText(linhas, { x: A.x + 5.6, y: A.y + 0.6, w: A.w - 5.8, h: 3.2, fontFace: K.TIT, valign: 'middle' });
       return;
     }
