@@ -33,7 +33,8 @@
     var r = Math.round(v * 10) / 10;
     return (r === Math.round(r) ? String(Math.round(r)) : r.toFixed(1).replace('.', ',')) + '%';
   }
-  function inteiro(v) { return v == null || isNaN(v) ? '—' : Math.round(v).toLocaleString('pt-BR'); }
+  var NF_INT = (function () { try { return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }); } catch (e) { return null; } })();   // 1 formatador (toLocaleString por quadro pesava no celular)
+  function inteiro(v) { return v == null || isNaN(v) ? '—' : (NF_INT ? NF_INT.format(Math.round(v)) : Math.round(v).toLocaleString('pt-BR')); }
   function fmt(medida, v) { return medida === 'share' ? pc(v) : inteiro(v); }
   function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
   function saida(x) { x = clamp01(x); return 1 - Math.pow(1 - x, 3); }
@@ -374,7 +375,7 @@
   // as barras e o anel de cada resposta. Mesma interface do Palco3D: a geometria das barras continua calculada aqui
   // (ortográfica de frente, altura na tela proporcional ao número) e o motor só preenche os retângulos; números, rótulos
   // e legenda seguem em HTML por cima. Se o motor não carregar, a tela volta ao Palco3D; abaixo de 40 qps, ao 2D.
-  var PONTOS_URL = BASE_JS + 'br-pontos/br-pontos.js?v=ccd14b0862';
+  var PONTOS_URL = BASE_JS + 'br-pontos/br-pontos.js?v=6fb67c2177';
   var FAMILIA_SUV = /eclipse|outlander|pajero|asx|vitara/i;
   var TANQUE = !/[?&]br3d=anel\b/.test(location.search);   // ?br3d=anel volta ao anel de pontos
   if (!TANQUE) document.documentElement.classList.add('brSemTanque');
@@ -404,8 +405,15 @@
     var b = bloco ? bloco.getBoundingClientRect() : null;
     if (!b || !b.width) { this.palco.enquadrar(); return; }
     if (raiz.classList.contains('brCelular')) this.palco.enquadrar({ x: 0, y: topo, w: W, h: Math.max(120, b.top - pr.top - 10 - topo) });
-    else { var x0 = Math.max(W * 0.38, b.right - pr.left + 24); this.palco.enquadrar({ x: x0, y: topo, w: Math.max(240, W - x0 - 24), h: Math.max(200, H - topo - 16) }); }
+    else { var x0 = Math.min(W * 0.48, Math.max(W * 0.38, direitaDoTexto(bloco, b.right) - pr.left + 24)); this.palco.enquadrar({ x: x0, y: topo, w: Math.max(240, W - x0 - 24), h: Math.max(200, H - topo - 16) }); }
   };
+  // 22/12: onde termina, à direita, o que está escrito ou desenhado no bloco (textos, logo, ícones) — o carro começa depois
+  function direitaDoTexto(bloco, padrao) {
+    var dir = -1e9, rg = document.createRange(), tw = document.createTreeWalker(bloco, NodeFilter.SHOW_TEXT), n;
+    while ((n = tw.nextNode())) { if (!n.textContent.trim()) continue; rg.selectNodeContents(n); [].forEach.call(rg.getClientRects(), function (r) { if (r.width > 0) dir = Math.max(dir, r.right); }); }
+    [].forEach.call(bloco.querySelectorAll('img, svg'), function (e) { var r = e.getBoundingClientRect(); if (r.width > 0) dir = Math.max(dir, r.right); });
+    return dir > -1e9 ? dir : padrao;
+  }
   PalcoPontos.prototype.adiarEnquadrar = function () { var self = this; requestAnimationFrame(function () { requestAnimationFrame(function () { self.enquadrar(); }); }); };
   PalcoPontos.prototype.definir = function (itens, forma, quadro) {
     this.itens = itens.map(function (x) { return { item: x }; }); this.forma = forma; this.quadro = quadro;
@@ -458,7 +466,10 @@
     });
   };
   // ---- o que a tela pede ao palco de pontos
-  PalcoPontos.prototype.tipoPorFamilia = function (fam) { this.carroTipo = fam && FAMILIA_SUV.test(String(fam)) ? 'suv' : 'picape'; };
+  PalcoPontos.prototype.tipoPorFamilia = function (fam) {
+    this.carroTipo = fam && FAMILIA_SUV.test(String(fam)) ? 'suv' : 'picape';
+    if (this.ok && this.carroTipo === 'suv' && this.palco.precarregar) this.palco.precarregar('suv');   // o SUV só é baixado quando a resposta pede
+  };
   PalcoPontos.prototype.mostrarCarro = function () {
     if (!this.ok) return;
     if (this.shareCarro != null) this.palco.share(this.shareCarro, { animar: false });
@@ -482,8 +493,11 @@
       var ant = d.anterior ? num(resolver(x.conj, d.anterior)) : null, tanque = dial && dial.querySelector('svg');
       if (sh != null) this.shareCarro = sh;
       if (tanque && sh != null && TANQUE) {   // o carro-tanque: o share enche o carro de vermelho, de baixo para cima
-        var q = tanque.getBoundingClientRect();
-        this.palco.enquadrar({ x: q.left - pr.left, y: q.top - pr.top, w: q.width, h: q.height });
+        var q = tanque.getBoundingClientRect(), folga = q.height * 0.08;   // o carro pode passar um pouco do quadro, por cima e por baixo (só espaço preto ali)
+        var x0 = Math.max(6, q.left - pr.left - q.width * 0.06), x1 = Math.min(pr.width - 6, q.right - pr.left + q.width * 0.06);   // e dos lados, até 6 px da borda
+        var y0 = q.top - pr.top - folga, y1 = q.bottom - pr.top + folga, tit = raiz.querySelector('.brCena .brTitulo h2');
+        if (tit && tit.getBoundingClientRect().height) y0 = Math.max(y0, tit.getBoundingClientRect().bottom - pr.top + 10);   // 22/12: título nunca encosta no carro
+        this.palco.enquadrar({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
         this.palco.share(0, { animar: false });
         this.palco.carro(this.carroTipo).then(function () { if (self.vez === vez && self.ok) self.palco.share(sh, { anterior: ant, animar: true }); });
         this.formou = 'carro'; return;
@@ -491,6 +505,33 @@
       if (dial && sh != null) {
         var r = dial.getBoundingClientRect();
         this.palco.formar('anel', { cx: r.left - pr.left + r.width / 2, cy: r.top - pr.top + r.height / 2, r: r.width * 54 / 128, pct: sh }); this.formou = 'anel'; return;
+      }
+    }
+    // "Novos e Seminovos" (comparativo com share): dois carros-tanque lado a lado, cada um cheio pelo próprio share
+    if (spec && spec.peca === 'comparativo' && TANQUE && typeof this.palco.tanques === 'function') {
+      var dc = spec.dados || {}, LA = resolver(x.conj, dc.a) || {}, LB = resolver(x.conj, dc.b) || {}, shs = [num(LA.share), num(LB.share)];
+      var dls = raiz.querySelectorAll('.brCompLados .brDial'), pb = this.box.getBoundingClientRect();
+      if (dls.length === 2 && shs[0] != null && shs[1] != null) {
+        var regs = [].map.call(dls, function (dl, i) { var q = (dl.querySelector('svg') || dl).getBoundingClientRect(); return { x: q.left - pb.left, y: q.top - pb.top, w: q.width, h: q.height, share: shs[i] }; });
+        if (regs[0].w > 20 && regs[1].w > 20) { this.palco.tanques(regs, { carro: this.carroTipo }); this.formou = 'tanques'; return; }
+      }
+    }
+    // "Share mês a mês": as colunas viram pontos (vermelho = share, embaixo de cada mês; cinza = vendas); a linha e os números seguem nítidos
+    if (spec && spec.peca === 'linha_tempo') {
+      var area = raiz.querySelector('.brGraf'), sv = area && area.querySelector('svg.brSvg');
+      if (sv && sv.getAttribute('data-y0')) {
+        var pl = this.box.getBoundingClientRect(), sr = sv.getBoundingClientRect(), ox = sr.left - pl.left, oy = sr.top - pl.top, y0 = +sv.getAttribute('data-y0'), its = [];
+        var larg = +sv.getAttribute('data-larg') || 10;
+        [].forEach.call(sv.querySelectorAll('.brPonto'), function (c, i) {
+          var cx = +c.getAttribute('cx'), cy = +c.getAttribute('cy'), serie = c.classList.contains('brSerieB') ? 1 : 0, duas = sv.getAttribute('data-duas') === '1';
+          var w = duas ? larg * 0.8 : larg, xx = duas ? cx + (serie ? 1 : -1) * w * 0.62 - w / 2 : cx - w / 2;
+          if (y0 - cy > 1) its.push({ id: 's' + i, x: ox + xx, y: oy + cy, w: w, h: y0 - cy, cor: serie ? 'branco' : 'vermelho', destaque: c.classList.contains('brPontoDest'), tocavel: false });
+        });
+        [].forEach.call(sv.querySelectorAll('.brCol'), function (r, i) {
+          var h = +r.getAttribute('height');
+          if (h > 1) its.push({ id: 'c' + i, x: ox + (+r.getAttribute('x')), y: oy + (+r.getAttribute('y')), w: +r.getAttribute('width'), h: h, cor: r.classList.contains('brColDest') ? 'branco' : 'cinza' });
+        });
+        if (its.length) { area.classList.add('brColPontos'); this.palco.formar('barras', { itens: its, tocavel: false }); this.formou = 'linha'; return; }
       }
     }
     if (this.formou !== 'nuvem') { this.palco.formar('nuvem'); this.formou = 'nuvem'; }
@@ -612,7 +653,7 @@
       var iDest = serie.map(function (it) { return String(it.chave); }).indexOf(String(c.destaque));
       return idx.filter(function (i) { return i === iMax || i === iMin || i === iDest || i === n - 1; });
     }
-    var svg = '<svg class="brSvg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">';
+    var svg = '<svg class="brSvg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" data-y0="' + yLinha(0).toFixed(1) + '" data-larg="' + Math.min(sb ? 12 : 16, slot * (sb ? 0.22 : 0.3)).toFixed(1) + '" data-duas="' + (sb ? 1 : 0) + '">';
     svg += '<line class="brEixo" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + (H - padB) + '" y2="' + (H - padB) + '"/>';
     if (colunas) sa.forEach(function (it, i) {
       var hc = altCol * (it.vendas || 0) / maxCol, dest = String(it.chave) === String(c.destaque);
@@ -745,7 +786,7 @@
     var eDest = function (i) { return !!dC[i ? 'b' : 'a']; };
     var temShare = medidas.indexOf('share') >= 0, outras = medidas.filter(function (m) { return m !== 'share'; });
     var maxM = {}; outras.forEach(function (m) { maxM[m] = Math.max(num(A[m]) || 0, num(B[m]) || 0) || 1; });
-    el.innerHTML = '<div class="brComp">' + tituloHtml(c) + '<div class="brCompLados">' + lados.map(function (L, i) {
+    el.innerHTML = '<div class="brComp' + (temShare && TANQUE ? ' brCompTanque' : '') + '">' + tituloHtml(c) + '<div class="brCompLados">' + lados.map(function (L, i) {
       return '<div class="brLado' + (eDest(i) ? ' brLadoDest' : '') + '" data-l="' + i + '"><h3' + nomeAttr(nomes[i]) + '>' + esc(nomes[i]) + '</h3>' +
         (temShare ? dialHtml('brDialMedio' + (eDest(i) ? ' brDialVermelho' : '')) : '') +
         '<div class="brCompLinhas">' + outras.map(function (m) {
@@ -889,6 +930,63 @@
     this.modo2d = false; this.estado = 'carregando'; this.anterior = null; this.sessao = null; this.cenaChave = null;
     this.players = null; this.vez = 0;
   }
+  /* painel_v1 início: peças do painel de comando (ícones, cartão, controles, catálogo) */
+  var PLACEHOLDER_CURTO = 'Escreva ou fale o pedido';
+  var PLACEHOLDER_LONGO = 'Escreva o pedido ou toque no microfone para falar';
+  var PN_T = ' fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+  // ícones que o icones.js do Portal não tem, no mesmo traço (viewBox 16, traço 1.6, pontas redondas)
+  var PN_ICONES = {
+    carro: '<path d="M1.8 10.6V8.4l1.5-3.1c.2-.4.6-.6 1-.6h4.6c.4 0 .7.2.9.5l1.7 2.6 2.1.5c.4.1.6.4.6.8v1.5"' + PN_T + '/><path d="M1.8 10.6h12.4M6.6 4.8v3.3M1.8 8.1h9.6"' + PN_T + '/><circle cx="4.6" cy="11" r="1.5"' + PN_T + '/><circle cx="11.4" cy="11" r="1.5"' + PN_T + '/>',
+    loja: '<path d="M2 6.2h12M2.6 6.2l1-3.7h8.8l1 3.7M3.2 6.2v7.3h9.6V6.2M6.5 13.5V10h3v3.5"' + PN_T + '/>',
+    moeda: '<circle cx="8" cy="8" r="6"' + PN_T + '/><path d="M10 5.9H7.2a1.15 1.15 0 0 0 0 2.3h1.6a1.15 1.15 0 0 1 0 2.3H6M8 4.6v1.3M8 10.5v1.3"' + PN_T + '/>',
+    parcela: '<rect x="2" y="3.5" width="12" height="9" rx="1.5"' + PN_T + '/><path d="M2 6.5h12M4.5 10h3"' + PN_T + '/>',
+    lupa: '<circle cx="7" cy="7" r="4.5"' + PN_T + '/><path d="M10.4 10.4L14 14"' + PN_T + '/>',
+    lista: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"' + PN_T + '/><circle cx="2.6" cy="4" r=".6"' + PN_T + '/><circle cx="2.6" cy="8" r=".6"' + PN_T + '/><circle cx="2.6" cy="12" r=".6"' + PN_T + '/>',
+    repetir: '<path d="M2.8 8a5.2 5.2 0 1 0 1.5-3.7M2.6 2.4v2.8h2.8"' + PN_T + '/>',
+    baixar: '<path d="M8 2.5v7.5M4.8 7l3.2 3.2L11.2 7M3 13.5h10"' + PN_T + '/>',
+    voltar: '<path d="M3.5 3v10M13 3.4L6.5 8l6.5 4.6z"' + PN_T + '/>',
+    pausar: '<path d="M5.5 3v10M10.5 3v10"' + PN_T + '/>',
+    tocar: '<path d="M4.5 2.8L13 8l-8.5 5.2z"' + PN_T + '/>',
+    som: '<path d="M2.5 6v4h2.7L9 13V3L5.2 6z"' + PN_T + '/><path data-som d="M11.3 5.6a3.4 3.4 0 0 1 0 4.8"' + PN_T + '/>',
+    cubo: '<path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z"' + PN_T + '/><path d="M2.6 4.9L8 8l5.4-3.1M8 8v6.2"' + PN_T + '/>',
+    plano: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"' + PN_T + '/><path d="M5 10.5V8.5M8 10.5V5.5M11 10.5V7"' + PN_T + '/>',
+    novos: '<path d="M8 1.8l1.7 3.6 3.9.5-2.9 2.7.7 3.9L8 10.6l-3.4 1.9.7-3.9-2.9-2.7 3.9-.5z"' + PN_T + '/>',
+    seminovos: '<path d="M13.2 8A5.2 5.2 0 1 1 8 2.8c1.7 0 3.2.8 4.1 2M12.4 2.2v2.8H9.6"' + PN_T + '/>',
+    dois: '<rect x="1.8" y="4" width="5.4" height="8" rx="1.2"' + PN_T + '/><rect x="8.8" y="4" width="5.4" height="8" rx="1.2"' + PN_T + '/>',
+    desce: '<path d="M2 4.5l4.5 4.5 3-3 4.5 4.5M14 7.5v4h-4"' + PN_T + '/>',    // no painel, a seta de linha (o "desce" do Portal é um triângulo cheio)
+    sobe: '<path d="M2 11.5l4.5-4.5 3 3L14 5.5M14 9.5v-4h-4"' + PN_T + '/>',
+    reserva: '<path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"' + PN_T + '/>'   // sem o icones.js: o gráfico de barras
+  };
+  function iconePainel(nome) {
+    if (PN_ICONES[nome]) return '<svg class="brPnIco" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + PN_ICONES[nome] + '</svg>';
+    if (window.NX_ICONE && window.NX_ICONE_NOMES && window.NX_ICONE_NOMES.indexOf(nome) >= 0) return window.NX_ICONE(nome, 'brPnIco');
+    return '<svg class="brPnIco" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + PN_ICONES.reserva + '</svg>';
+  }
+  function botaoControle(acao, icone, legenda, rotulo, extra) {
+    return '<button type="button" class="brBtn brPnBtn' + extra + '" data-a="' + acao + '" aria-label="' + rotulo + '">' + iconePainel(icone) + '<span class="brPnBtnRot" aria-hidden="true">' + legenda + '</span></button>';
+  }
+  function trocarControle(b, icone, legenda, rotulo) {
+    b.innerHTML = iconePainel(icone) + '<span class="brPnBtnRot" aria-hidden="true">' + legenda + '</span>';
+    b.setAttribute('aria-label', rotulo);
+  }
+  // um cartão do painel: ícone no alto, título curto, linha de contexto menor; texto à esquerda, até 2 linhas, nunca cortado
+  function cartaoPainel(x, attr, extra) {
+    var titulo = x.titulo || x.rotulo || '', ctx = x.contexto || '';
+    return '<button type="button" class="brPnCartao' + (extra || '') + '" ' + attr + '>' + iconePainel(x.icone || 'grafico') +
+      '<span class="brPnTit">' + esc(titulo) + '</span>' + (ctx ? '<span class="brPnCtx">' + esc(ctx) + '</span>' : '') + '</button>';
+  }
+  // "Ver tudo que posso perguntar": por assunto, com perguntas reais da lista das 50 (modelo sempre com o departamento)
+  var PN_CATALOGO = [
+    { assunto: 'Vendas', icone: 'grafico', ex: ['Quantas vendas e financiadas o grupo tem este mês?', 'Novos contra Seminovos este ano, mês a mês', 'Quem mais vendeu Eclipse Cross Novos no ano?', 'Valor total vendido em carros este mês'] },
+    { assunto: 'Financiamento', icone: 'parcela', ex: ['Qual o share por loja comparado ao mês passado?', 'Tendência do share nos últimos 6 meses por loja', 'Mix de planos de Novos este mês', 'Qual banco mais financiou este mês?'] },
+    { assunto: 'Retorno', icone: 'moeda', ex: ['Como foi a produção do grupo?', 'Quanto de retorno fez cada vendedor?', 'Retorno médio por loja', 'Qual vendedor tem o maior retorno por carro?'] },
+    { assunto: 'Parcela', icone: 'parcela', ex: ['Qual a parcela média do Eclipse Cross Novos nos últimos 6 meses?', 'Qual a entrada média do Outlander Novos?', 'Prazo médio dos contratos da Triton Novos', 'Ticket médio de Novos e de Seminovos'] },
+    { assunto: 'Lojas', icone: 'loja', ex: ['Qual loja mais cresceu em receita?', 'Bandeirantes de março a junho contra a Gastão', 'Quantos financiamentos faltam para a loja bater 40%?', 'O que fazer para melhorar a Gastão este mês?'] },
+    { assunto: 'Equipe', icone: 'pessoas', ex: ['Quem vende e não financia em dezembro?', 'Quem está caindo?', 'Qual vendedor está mais perto de mudar de faixa?', { t: 'Quanto vai dar a comissão da minha equipe?', perfis: ['GERENTE', 'DIRETOR', 'MASTER'] }] },
+    { assunto: 'Onde perdemos', icone: 'desce', ex: ['Onde estamos perdendo vendas em Novos?', 'Por que o share de Seminovos caiu?', 'Quantas propostas foram recusadas e quanto valiam?', 'Quantos faturados estão em aberto há mais de 9 dias úteis?'] }
+  ];
+  /* painel_v1 fim */
+
   Tela.prototype.montar = function () {
     var self = this;
     this.raiz.innerHTML =
@@ -900,29 +998,42 @@
         '<div class="brCena"></div>' +
         '<div class="brRotulos" aria-hidden="true"></div>' +
         '<div class="brLegenda" aria-live="off"><p></p></div>' +
-        '<div class="brControles" role="group" aria-label="Controles da apresentação">' +
-          '<button type="button" class="brBtn" data-a="voltar" aria-label="Voltar à frase anterior" title="Voltar"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>' +
-          '<button type="button" class="brBtn brBtnPrincipal" data-a="pausa" aria-label="Pausar" title="Pausar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>' +
-          '<button type="button" class="brBtn" data-a="repetir" aria-label="Repetir do início" title="Repetir"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg></button>' +
-          '<button type="button" class="brBtn" data-a="som" aria-label="Som" title="Som"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path data-som d="M16.5 8.5a5 5 0 0 1 0 7"/></svg></button>' +
-          '<button type="button" class="brBtn brBtnTexto" data-a="modo" aria-label="Trocar entre 3D e 2D" title="3D ou 2D">2D</button>' +
+        /* painel_v1 início: controles do mesmo tamanho, ícone + legenda embaixo (o "2D" também vira ícone) */
+        '<div class="brControles brPnControles" role="group" aria-label="Controles da apresentação">' +
+          botaoControle('voltar', 'voltar', 'Voltar', 'Voltar à frase anterior', '') +
+          botaoControle('pausa', 'pausar', 'Pausar', 'Pausar', ' brBtnPrincipal') +
+          botaoControle('repetir', 'repetir', 'Repetir', 'Repetir do início', '') +
+          botaoControle('som', 'som', 'Som', 'Som ligado', '') +
+          botaoControle('modo', 'plano', '2D', 'Ver em 2D', '') +
         '</div>' +
+        /* painel_v1 fim */
       '</div>' +
-      '<div class="brDock">' +
-        '<div class="brPosAcoes" hidden><button type="button" class="brRepetir" data-a="repetir"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>Repetir</button>' +
-          '<button type="button" class="brPpt" data-a="ppt"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Baixar em PowerPoint</button></div>' +
-        '<div class="brExemplos" role="group" aria-label="Exemplos de pedido"></div>' +
+      /* painel_v1 início: o PAINEL DE COMANDO (sugestões, próximos passos, campo e contador na mesma largura) */
+      '<div class="brDock"><div class="brPainel">' +
+        '<div class="brPosAcoes" hidden>' +
+          '<div class="brPnGrade brPnProximos" role="group" aria-label="Próximos passos"></div>' +
+          '<div class="brPnPar">' +
+            '<button type="button" class="brPnAcao brRepetir" data-a="repetir">' + iconePainel('repetir') + '<span>Repetir</span></button>' +
+            '<button type="button" class="brPnAcao brPpt" data-a="ppt">' + iconePainel('baixar') + '<span>Baixar em PowerPoint</span></button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="brExemplos brPnGrade" role="group" aria-label="Sugestões de pedido"></div>' +
+        '<div class="brPnGrade brPnLimite" role="group" aria-label="O que posso mostrar"></div>' +
         '<form class="brPergunta" autocomplete="off"><label class="brSr" for="brTexto">Seu pedido</label>' +
-          '<input id="brTexto" type="text" maxlength="200" enterkeyhint="send" placeholder="Ex.: Triton este ano" aria-label="Peça um resultado">' +
+          '<input id="brTexto" type="text" maxlength="200" enterkeyhint="send" placeholder="' + PLACEHOLDER_CURTO + '" aria-label="Peça um resultado: escreva ou toque no microfone para falar">' +
           '<span class="brMicArea"><button type="button" class="brMic" data-a="mic" aria-label="Pedir por voz" aria-pressed="false" title="Toque para falar, toque de novo para enviar">' +
             '<svg viewBox="0 0 24 24" data-i="mic"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>' +
-            '<svg viewBox="0 0 24 24" data-i="enviar"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>' +
-            '<span class="brMicDica" role="tooltip" hidden>Toque para falar, toque de novo para enviar</span></span>' +
+            '<svg viewBox="0 0 24 24" data-i="enviar"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button></span>' +
           '<button type="submit" class="brEnviar" aria-label="Enviar pedido"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' +
         '<div class="brVoz" hidden><span class="brVozStatus"></span><span class="brVozTempo"></span><button type="button" class="brVozCancelar" data-a="micCancelar">Cancelar</button></div>' +
         '<p class="brVozAviso" role="status" hidden></p>' +
-        '<p class="brRestam" aria-live="polite"></p>' +
-      '</div>';
+        '<div class="brPnRodape">' +
+          '<button type="button" class="brPnTudo" data-a="tudo" aria-haspopup="dialog">' + iconePainel('lista') + '<span>Ver tudo que posso perguntar</span></button>' +
+          '<p class="brRestam" aria-live="polite"></p>' +
+        '</div>' +
+      '</div></div>' +
+      '<div class="brPnCatalogo" role="dialog" aria-modal="true" aria-labelledby="brPnCatTitulo" hidden></div>';
+      /* painel_v1 fim */
     this.palco = this.raiz.querySelector('.brPalco');
     this.cenaEl = this.raiz.querySelector('.brCena');
     this.rotEl = this.raiz.querySelector('.brRotulos');
@@ -960,6 +1071,12 @@
       self.ultW = null; self.redimensionar(); self.cenaChave = null;
       self.raiz.classList.toggle('brComPontos', !!(self.palco3d && self.palco3d.pontos && self.palco3d.ok));
       if (self.palco3d && self.palco3d.pontos) { self.palco3d.aoPedir2d = function () { self.usar2d('lento', false); }; self.palco3d.estado(self.estado); }
+      // 22/12 (forma_v4): o SUV é preparado enquanto a pessoa lê a abertura (em tempo ocioso), para a 1ª troca não dar tranco
+      var p3 = self.palco3d;
+      setTimeout(function () {
+        if (self.palco3d !== p3 || !p3 || !p3.ok || !p3.palco || !p3.palco.precarregar) return;
+        (window.requestIdleCallback || function (f) { return setTimeout(f, 50); })(function () { if (self.palco3d === p3) p3.palco.precarregar('suv'); }, { timeout: 4000 });
+      }, 2200);
     };
     this.palco3d.iniciar().then(iniciado).catch(function (e) {
       if (self.palco3d && self.palco3d.pontos && !self.modo2d) {   // sem o motor de pontos: os prismas de antes
@@ -974,7 +1091,7 @@
   };
   Tela.prototype.usar2d = function (motivo, silencioso) {
     this.modo2d = true; this.palco.classList.add('br2d'); this.raiz.classList.remove('brComPontos');
-    var b = this.raiz.querySelector('[data-a="modo"]'); if (b) b.textContent = '3D';
+    var b = this.raiz.querySelector('[data-a="modo"]'); if (b) trocarControle(b, 'cubo', '3D', 'Ver em 3D');   /* painel_v1 */
     if (this.palco3d) { this.palco3d.destruir(); this.palco3d = null; }
     this.cenaChave = null;
     if (!silencioso) provider.uso('versao_2d');
@@ -982,7 +1099,7 @@
   Tela.prototype.usar3d = function () {
     if (!temWebGL()) return;
     this.modo2d = false; this.palco.classList.remove('br2d');
-    var b = this.raiz.querySelector('[data-a="modo"]'); if (b) b.textContent = '2D';
+    var b = this.raiz.querySelector('[data-a="modo"]'); if (b) trocarControle(b, 'plano', '2D', 'Ver em 2D');   /* painel_v1 */
     this.cenaChave = null; this.semQueda = true;
     this.preparar3d();
   };
@@ -990,8 +1107,12 @@
     var w = this.palco.clientWidth, h = this.palco.clientHeight;
     if (w === this.ultW && h === this.ultH && this.cenaChave) return;
     this.ultW = w; this.ultH = h;
-    this.celular = w < 700 || w / h < 0.9;
+    // 22/12: a mesma regra do CSS (computador = largura >= 900 e tela deitada); antes, 768 x 1024 tinha o texto de celular e o carro de computador
+    this.celular = w < 700 || w / h < 0.9 || !!(window.matchMedia && !window.matchMedia('(min-width: 900px) and (min-aspect-ratio: 1/1)').matches);
     this.raiz.classList.toggle('brCelular', this.celular);
+    /* painel_v1 início: a orientação de fala vai dentro do campo, no tamanho que cabe inteiro */
+    if (this.input) { var ph = this.raiz.clientWidth >= 600 ? PLACEHOLDER_LONGO : PLACEHOLDER_CURTO; if (this.input.placeholder !== ph) this.input.placeholder = ph; }
+    /* painel_v1 fim */
     if (this.palco3d) this.palco3d.tamanho(w, h);
     this.cenaChave = null;   // remonta a cena no tamanho novo
   };
@@ -1055,7 +1176,11 @@
   Tela.prototype.montarExemplos = function (exemplos) {
     var self = this, box = this.raiz.querySelector('.brExemplos');
     this.exemplos = exemplos;
-    box.innerHTML = exemplos.map(function (ex, k) { return '<button type="button" class="brChip" data-ex="' + k + '">' + esc(ex.rotulo) + '</button>'; }).join('');
+    /* painel_v1 início: 4 cartões (ícone, título, contexto); o servidor manda {titulo, contexto, icone, texto|acao}; o formato antigo {rotulo} continua valendo */
+    exemplos = exemplos.slice(0, 4); this.exemplos = exemplos;
+    box.innerHTML = exemplos.map(function (ex, k) { return cartaoPainel(ex, 'data-ex="' + k + '"'); }).join('');
+    box.setAttribute('data-n', exemplos.length);
+    /* painel_v1 fim */
     box.querySelectorAll('[data-ex]').forEach(function (b) {
       b.addEventListener('click', function () {
         var ex = self.exemplos[+b.getAttribute('data-ex')];
@@ -1069,8 +1194,9 @@
     this.restam = n;
     var el = this.raiz.querySelector('.brRestam');
     var lim = this.ctx && this.ctx.limite_dia;
-    el.textContent = (n > 0 ? (n === 1 ? 'Resta 1 pergunta hoje.' : 'Restam ' + n + ' perguntas hoje.') : 'Você usou ' + (lim ? 'as ' + lim + ' perguntas' : 'as perguntas') + ' de hoje. O "Resultado do mês até agora" continua liberado.') +
-      (this.semVoz ? ' Voz pausada: só legenda.' : '');
+    /* painel_v1: "Restam 10 perguntas hoje", pequeno, à direita, dentro do painel */
+    el.textContent = (n > 0 ? (n === 1 ? 'Resta 1 pergunta hoje' : 'Restam ' + n + ' perguntas hoje') : 'Perguntas de hoje usadas. O resultado do mês continua liberado') +
+      (this.semVoz ? ' · voz pausada, só legenda' : '');
     this.raiz.querySelector('.brPergunta').classList.toggle('brEsgotado', n <= 0);
     this.input.disabled = n <= 0;
   };
@@ -1113,6 +1239,7 @@
     this.sessao = s; this.segs = []; this.i = -1; this.tocando = false;
     this.input.value = ''; this.input.blur();
     this.raiz.querySelector('.brPosAcoes').hidden = true;
+    this.fecharCatalogo(true);   /* painel_v1 */
     this.mostrarBuscando(s);
     var corpo = Object.assign({ anterior: this.anterior }, dados);
     provider.pedir(corpo, function (ev) { if (self.sessao === s) self.evento(s, ev); }, s.ctrl ? s.ctrl.signal : undefined).then(function () {
@@ -1170,6 +1297,11 @@
       s.atualizando = true; s.terminou = true; s.fluxoFim = true;
       this.mostrarAtualizando(ev.importacao || s.importacao || '', ev.mensagem);
       if (ev.perguntas_restantes != null && (this.restam == null || ev.perguntas_restantes >= this.restam)) this.atualizarRestam(ev.perguntas_restantes);
+    /* painel_v1 início: modelo sem departamento: o servidor pergunta (contrato proposto: tipo "pergunta", motivo "departamento") */
+    } else if (t === 'pergunta') {
+      s.terminou = true; s.fluxoFim = true;
+      this.mostrarEscolha(s, ev);
+    /* painel_v1 fim */
     } else if (t === 'limite') {
       s.terminou = true; s.fluxoFim = true;
       this.mostrarLimite(ev);
@@ -1192,6 +1324,7 @@
       this.prepararAudioSeguinte();
     } else if (t === 'fim') {
       s.pedidoId = ev.pedido_id; s.fluxoFim = true; s.reaproveitado = ev.reaproveitado;
+      if (Array.isArray(ev.proximos)) s.proximos = ev.proximos;   /* painel_v1: os 3 próximos passos */
       if (ev.perguntas_restantes != null) this.atualizarRestam(ev.perguntas_restantes);
       this.talvezTerminar();
     } else if (t === 'erro') {
@@ -1204,13 +1337,18 @@
     this.pararAudio(); this.setEstado('limite'); this.legEl.innerHTML = '';
     var rot = { janela: 'Fora da janela de dados', permissao: 'Não liberado para o seu perfil', tema: 'Fora do tema', limite_diario: 'Limite do dia' }[ev.motivo] || 'Aviso';
     var sug = Array.isArray(ev.sugestoes) ? ev.sugestoes : [];
-    this.cenaFixa('<div class="brLimite brLimite_' + esc(ev.motivo || '') + '"><p class="brMiudo">' + rot + '</p><p class="brLimiteMsg">' + esc(ev.mensagem || '') + '</p>' +
-      (sug.length ? '<div class="brSugestoes">' + sug.map(function (x, k) { return '<button type="button" class="brBotao' + (k ? ' brBotaoContorno' : '') + '" data-sug="' + k + '">' + esc(x.rotulo) + '</button>'; }).join('') + '</div>' : '') + '</div>');
-    this.cenaEl.querySelectorAll('[data-sug]').forEach(function (b) {
+    /* painel_v1 início: o mesmo desenho do painel: a mensagem na cena e 2 cartões do que ele pode mostrar no lugar das sugestões */
+    var ico = { janela: 'cronometro', permissao: 'cadeado', tema: 'aviso', limite_diario: 'ampulheta' }[ev.motivo] || 'aviso';
+    this.cenaFixa('<div class="brLimite brLimite_' + esc(ev.motivo || '') + '"><p class="brMiudo">' + iconePainel(ico) + ' ' + rot + '</p><p class="brLimiteMsg">' + esc(ev.mensagem || '') + '</p>' +
+      (sug.length ? '<p class="brPnLimiteDica">Posso mostrar:</p>' : '') + '</div>');
+    var box = this.raiz.querySelector('.brPnLimite');
+    sug = sug.slice(0, 2);
+    box.innerHTML = sug.map(function (x, k) { return cartaoPainel({ titulo: x.titulo || x.rotulo, contexto: x.contexto || '', icone: x.icone || (k ? 'pessoas' : 'grafico') }, 'data-sug="' + k + '"'); }).join('');
+    box.setAttribute('data-n', sug.length);
+    box.querySelectorAll('[data-sug]').forEach(function (b) {
       b.addEventListener('click', function () { var x = sug[+b.getAttribute('data-sug')]; self.pedir({ texto: x.texto || x.rotulo }, x.texto || x.rotulo); });
     });
-    var rotSug = sug.map(function (x) { return String(x.rotulo || '').trim().toLowerCase(); });
-    this.raiz.querySelectorAll('.brExemplos .brChip').forEach(function (b) { b.classList.toggle('brRepetido', rotSug.indexOf(b.textContent.trim().toLowerCase()) >= 0); });
+    /* painel_v1 fim */
     if (ev.perguntas_restantes != null) this.atualizarRestam(ev.perguntas_restantes);
     else if (ev.motivo === 'limite_diario') this.atualizarRestam(0);
   };
@@ -1226,6 +1364,81 @@
     this.pararAudio(); this.setEstado('erro'); this.legEl.innerHTML = '';
     this.cenaFixa('<div class="brAviso"><p class="brMiudo">Não deu certo</p><p>' + esc(msg) + '</p></div>');
   };
+
+  /* painel_v1 início: fim da apresentação (3 próximos passos), pergunta Novos ou Seminovos, catálogo */
+  Tela.prototype.montarProximos = function (s) {
+    var self = this, box = this.raiz.querySelector('.brPnProximos');
+    var lista = Array.isArray(s.proximos) && s.proximos.length ? s.proximos : (this.exemplos || []).filter(function (ex) {
+      return String(ex.texto || ex.titulo || ex.rotulo || '').toLowerCase() !== String(s.texto || '').toLowerCase(); });
+    lista = lista.slice(0, 3); this.proximos = lista;
+    box.innerHTML = lista.map(function (x, k) { return cartaoPainel(x, 'data-prox="' + k + '"'); }).join('');
+    box.setAttribute('data-n', lista.length);
+    box.querySelectorAll('[data-prox]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var x = self.proximos[+b.getAttribute('data-prox')];
+        if (x.acao === 'resultado_mes' || x.acao === 'atual') self.tocarResultadoMes();
+        else self.pedir({ texto: x.texto || x.titulo || x.rotulo }, x.texto || x.titulo || x.rotulo);
+      });
+    });
+  };
+  Tela.prototype.mostrarEscolha = function (s, ev) {
+    var self = this;
+    this.pararAudio(); this.setEstado('escolha'); this.legEl.innerHTML = '';
+    if (this.palco3d && this.palco3d.pontos && this.palco3d.ok && !this.modo2d) {   // o carro parado ao fundo, sem a varredura da busca; SUV se o modelo é SUV
+      if (ev.modelo && typeof this.palco3d.tipoPorFamilia === 'function') this.palco3d.tipoPorFamilia(ev.modelo);
+      this.palco3d.estado('pronto');
+    }
+    var ops = Array.isArray(ev.opcoes) && ev.opcoes.length ? ev.opcoes : [
+      { valor: 'NOVOS', rotulo: 'Novos', contexto: 'Só 0 km', icone: 'novos' },
+      { valor: 'SEMINOVOS', rotulo: 'Seminovos', contexto: 'Só usados', icone: 'seminovos' },
+      { valor: 'OS_DOIS', rotulo: 'Os dois', contexto: 'Lado a lado e o total', icone: 'dois' }];
+    var pergunta = ev.mensagem || ((ev.modelo || 'Esse modelo') + ' de Novos, de Seminovos ou os dois?');
+    this.cenaFixa('<div class="brPnEscolha">' + (ev.modelo ? '<p class="brMiudo">' + esc(ev.modelo) + '</p>' : '') +
+      '<h2 class="brPnEscTit">' + esc(pergunta) + '</h2>' +
+      '<div class="brPnEscGrade" role="group" aria-label="Escolha o departamento">' + ops.map(function (o, k) {
+        return '<button type="button" class="brPnEscCartao" data-dep="' + k + '">' + iconePainel(o.icone || (k === 0 ? 'novos' : k === 1 ? 'seminovos' : 'dois')) +
+          '<span class="brPnEscRot">' + esc(o.rotulo) + '</span>' + (o.contexto ? '<span class="brPnCtx">' + esc(o.contexto) + '</span>' : '') + '</button>'; }).join('') + '</div>' +
+      '<p class="brPnEscDica">Também dá para responder falando ou escrevendo.</p></div>');
+    this.cenaEl.querySelectorAll('[data-dep]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var o = ops[+b.getAttribute('data-dep')], base = ev.texto || s.texto || '';
+        self.pedir({ texto: base, departamento: o.valor }, base + ' · ' + o.rotulo);
+      });
+    });
+    if (ev.perguntas_restantes != null) this.atualizarRestam(ev.perguntas_restantes);
+  };
+  Tela.prototype.abrirCatalogo = function () {
+    var self = this, c = this.raiz.querySelector('.brPnCatalogo'); if (!c) return;
+    var perfil = String((this.ctx && this.ctx.perfil) || '').toUpperCase();
+    var grupos = PN_CATALOGO.map(function (g) {
+      return { assunto: g.assunto, icone: g.icone, ex: g.ex.map(function (x) { return typeof x === 'string' ? { t: x } : x; })
+        .filter(function (x) { return !x.perfis || !perfil || x.perfis.indexOf(perfil) >= 0; }) }; });
+    this.catLista = grupos;
+    c.innerHTML = '<div class="brPnCatCaixa">' +
+      '<header class="brPnCatTopo"><h2 id="brPnCatTitulo">Tudo que posso perguntar</h2>' +
+        '<button type="button" class="brPnCatFechar" data-a="fecharTudo">' + iconePainel('fechar') + '<span>Fechar</span></button></header>' +
+      '<p class="brPnCatSub">Toque numa pergunta para pedir. Quando citar um modelo, diga se é Novos ou Seminovos.</p>' +
+      '<div class="brPnCatGrade">' + grupos.map(function (g, gi) {
+        return '<section class="brPnCatGrupo"><h3>' + iconePainel(g.icone) + '<span>' + esc(g.assunto) + '</span></h3><ul>' +
+          g.ex.map(function (x, xi) { return '<li><button type="button" class="brPnCatEx" data-cat="' + gi + ':' + xi + '">' + esc(x.t) + '</button></li>'; }).join('') + '</ul></section>'; }).join('') +
+      '</div></div>';
+    c.querySelectorAll('[data-cat]').forEach(function (b) {
+      b.addEventListener('click', function () { var k = b.getAttribute('data-cat').split(':'), x = self.catLista[+k[0]].ex[+k[1]]; self.pedir({ texto: x.t }, x.t); });
+    });
+    c.hidden = false; this.raiz.classList.add('brCatAberto');
+    if (this.tocando) this.pausar();
+    if (!this.aoTeclaCat) {
+      this.aoTeclaCat = function (e) { if ((e.key === 'Escape' || e.key === 'Esc') && !c.hidden) { e.preventDefault(); self.fecharCatalogo(); } };
+      this.raiz.addEventListener('keydown', this.aoTeclaCat);
+    }
+    var f = c.querySelector('.brPnCatFechar'); if (f) f.focus();
+  };
+  Tela.prototype.fecharCatalogo = function (silencioso) {
+    var c = this.raiz.querySelector('.brPnCatalogo'); if (!c || c.hidden) return;
+    c.hidden = true; this.raiz.classList.remove('brCatAberto');
+    if (!silencioso) { var b = this.raiz.querySelector('.brPnTudo'); if (b) b.focus(); }
+  };
+  /* painel_v1 fim */
 
   // ---------------- reprodução: segmentos (abertura = 1 áudio para todas as legendas; pedido = 1 áudio por frase)
   Tela.prototype.iniciarSegs = function (segs, estado) {
@@ -1406,13 +1619,13 @@
     this.tocando = false; this.setIcone(false); this.pararAudio();
     if (s && s.tipo === 'abertura') { this.pronto(); return; }
     this.setEstado('fim');
-    if (s && s.apresentacao && s.conj) this.raiz.querySelector('.brPosAcoes').hidden = false;
+    if (s && s.apresentacao && s.conj) { this.montarProximos(s); this.raiz.querySelector('.brPosAcoes').hidden = false; }   /* painel_v1 */
     if (s) s.marcas.fim_tela = performance.now() - s.inicio;
   };
   Tela.prototype.setIcone = function (tocando) {
     var b = this.raiz.querySelector('[data-a="pausa"]');
-    b.setAttribute('aria-label', tocando ? 'Pausar' : 'Continuar'); b.title = tocando ? 'Pausar' : 'Continuar';
-    b.innerHTML = tocando ? '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
+    /* painel_v1: ícone + legenda, sem title (a legenda já está na tela) */
+    trocarControle(b, tocando ? 'pausar' : 'tocar', tocando ? 'Pausar' : 'Tocar', tocando ? 'Pausar' : 'Continuar');
   };
   Tela.prototype.pausar = function () { this.tocando = false; this.palco.classList.add('brPausado'); this.setIcone(false); if (this.audioAtual) this.audioAtual.pause(); };
   Tela.prototype.continuar = function () {
@@ -1446,12 +1659,16 @@
     else if (a === 'pausa') { this.tocando ? this.pausar() : this.continuar(); }
     else if (a === 'voltar') this.voltar();
     else if (a === 'repetir') this.repetir();
-    else if (a === 'som') { this.mudo = !this.mudo; this.palco.classList.toggle('brMudo', this.mudo); if (this.audioAtual) this.audioAtual.muted = this.mudo; b.setAttribute('aria-pressed', this.mudo ? 'true' : 'false'); }
+    else if (a === 'som') { this.mudo = !this.mudo; /* painel_v1 */ var rs = b.querySelector('.brPnBtnRot'); if (rs) rs.textContent = this.mudo ? 'Mudo' : 'Som'; b.setAttribute('aria-label', this.mudo ? 'Som desligado' : 'Som ligado'); this.palco.classList.toggle('brMudo', this.mudo); if (this.audioAtual) this.audioAtual.muted = this.mudo; b.setAttribute('aria-pressed', this.mudo ? 'true' : 'false'); }
     else if (a === 'modo') { this.modo2d ? this.usar3d() : this.usar2d('escolha', false); }
     else if (a === 'ppt') this.baixarPpt(b);
     else if (a === 'mic') this.voz.clicar(e);
     else if (a === 'micCancelar') this.voz.parar(true);
     else if (a === 'recarregar') this.carregarContexto();
+    /* painel_v1 início */
+    else if (a === 'tudo') this.abrirCatalogo();
+    else if (a === 'fecharTudo') this.fecharCatalogo();
+    /* painel_v1 fim */
   };
 
   // ---------------- "Resultado do mês até agora": a apresentação do Resultado do Mês, por cima, e volta
@@ -1735,7 +1952,8 @@
     if (this.indisponivel) return;
     var visto = true; try { visto = localStorage.getItem(CHAVE_DICA) === '1'; } catch (e) {}
     if (visto) return;
-    var d = this.tela.raiz.querySelector('.brMicDica'); d.hidden = false;
+    var d = this.tela.raiz.querySelector('.brMicDica'); if (!d) return;   /* painel_v1: o balão saiu; a orientação está no campo */
+    d.hidden = false;
     try { localStorage.setItem(CHAVE_DICA, '1'); } catch (e) {}
     this.dicaT = setTimeout(function () { d.hidden = true; }, 4000);
   };
@@ -1748,7 +1966,7 @@
     }
   };
   Microfone.prototype.clicar = function (e) {
-    var d = this.tela.raiz.querySelector('.brMicDica'); d.hidden = true; clearTimeout(this.dicaT);
+    var d = this.tela.raiz.querySelector('.brMicDica'); if (d) d.hidden = true; clearTimeout(this.dicaT);   /* painel_v1 */
     if (e && e.detail === 0 && Date.now() - this.atalhoEm < 500) return;
     if (this.indisponivel) { this.aviso(this.indisponivel); return; }
     if (this.iniciando || this.estado === 'pensando') return;

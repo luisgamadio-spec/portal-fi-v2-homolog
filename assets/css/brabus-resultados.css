@@ -1,14 +1,21 @@
 /* PORTAL-NEXT V2 — Brabus Resultados (21/12/2026). Tela cheia no estilo do filme: preto, branco e vermelho; letra
-   condensada grande; uma ideia por cena. Celular primeiro (360 px+). Texto mínimo 13 px no celular e 15 px no computador.
-   Fontes: só as 4 variáveis do Laboratório de fontes. Sem o laboratório ligado, esta tela dá às variáveis de título e de
-   número a letra condensada do filme (RM Archivo, de resultado-mes.css); com o laboratório ligado, valem as do laboratório. */
+   grande; uma ideia por cena. Celular primeiro (360 px+). Texto mínimo 13 px no celular e 15 px no computador.
+   Fontes: só as 4 variáveis --fonte-*. 22/12 (pedido do Luis): todos os textos desta tela em Titillium Web (a fonte padrão
+   da produção desde 21/12); sem o laboratório ligado, as 4 variáveis apontam para a Titillium dentro da tela (mesmos
+   woff2 OFL do laboratório, baixados só quando a tela abre); com o laboratório ligado, valem as do laboratório. */
+@font-face { font-family: 'BR Titillium Web'; font-style: normal; font-weight: 300; font-display: swap; src: url('vendor/fontes-lab/titillium-web-300.woff2') format('woff2'); }
+@font-face { font-family: 'BR Titillium Web'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fontes-lab/titillium-web-400.woff2') format('woff2'); }
+@font-face { font-family: 'BR Titillium Web'; font-style: normal; font-weight: 600; font-display: swap; src: url('vendor/fontes-lab/titillium-web-600.woff2') format('woff2'); }
+@font-face { font-family: 'BR Titillium Web'; font-style: normal; font-weight: 700 900; font-display: swap; src: url('vendor/fontes-lab/titillium-web-700.woff2') format('woff2'); }
 body.brAberto { overflow: hidden; }
 body.brAberto #baiLauncherRoot { display: none !important; }   /* o botão da IA some com a tela aberta */
 .brCamadaRm { z-index: 9100 !important; }                         /* "Resultado do mês até agora" por cima */
 
 html:not([data-fonte-lab]) .brOverlay {
-  --fonte-titulo: 'RM Archivo', 'Arial Narrow', 'Roboto Condensed', sans-serif; --fonte-titulo-largura: 68%;
-  --fonte-numero: 'RM Archivo', 'Arial Narrow', 'Roboto Condensed', sans-serif; --br-num-largura: 68%;
+  --fonte-titulo: 'Titillium Web', 'BR Titillium Web', 'IBM Plex Sans', "Segoe UI", system-ui, sans-serif; --fonte-titulo-largura: normal;
+  --fonte-texto: 'Titillium Web', 'BR Titillium Web', 'IBM Plex Sans', "Segoe UI", system-ui, sans-serif;
+  --fonte-numero: 'Titillium Web', 'BR Titillium Web', 'IBM Plex Sans', "Segoe UI", system-ui, sans-serif; --br-num-largura: normal;
+  --fonte-rotulo: 'Titillium Web', 'BR Titillium Web', 'IBM Plex Sans', "Segoe UI", system-ui, sans-serif;
 }
 .brOverlay {
   --br-vermelho: #e0182d; --br-vermelho-texto: #ff4052; --br-branco: #f4f4f4; --br-cinza: #b4b4b4; --br-miudo: #a8a8a8;
@@ -40,16 +47,44 @@ html:not([data-fonte-lab]) .brOverlay {
 .br2d .brPontos { display: none; }
 .brComPontos .brDialGigante .brDialFundo, .brComPontos .brDialGigante .brDialArco { stroke-opacity: 0; }   /* o anel é de pontos */
 /* carro-tanque: o carro de pontos enche de vermelho até o share; o número fica logo abaixo do carro */
-html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante { width: min(92vw, 400px); aspect-ratio: auto; }
-html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante svg { height: auto; aspect-ratio: 2.35 / 1; }
+html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante { width: min(97vw, 460px); aspect-ratio: auto; }
+html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante svg { height: auto; aspect-ratio: 1.9 / 1; }   /* ~ a proporção do carro em 3/4: ele usa a largura toda */
 html:not(.brSemTanque) .brComPontos .brAnelDial .brDialValor { position: static; margin-top: 2px; }
 html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante .brDialValor b { font-size: clamp(50px, 13vw, 96px); }
-@media (min-width: 900px) and (min-aspect-ratio: 1/1) { html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante { width: min(42vw, 34vh * 2.35, 560px); } }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {   /* computador: os 3 números na coluna da esquerda; o carro grande à direita, na altura toda */
+  html:not(.brSemTanque) .brComPontos .brAnelCorpo { display: grid; grid-template-columns: clamp(240px, 22vw, 320px) minmax(0, 1fr); grid-template-rows: auto auto auto; column-gap: clamp(24px, 3vw, 48px); row-gap: 14px; width: min(94vw, 1240px); align-items: center; }
+  html:not(.brSemTanque) .brComPontos .brAnelCorpo .brPar { grid-column: 1; grid-row: 1; }
+  html:not(.brSemTanque) .brComPontos .brAnelDial, html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante { display: contents; }
+  html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante svg { grid-column: 2; grid-row: 1 / span 3; width: 100%; height: min(52vh, 420px); aspect-ratio: auto; }
+  html:not(.brSemTanque) .brComPontos .brAnelDial .brDialValor { grid-column: 1; grid-row: 2; }
+  html:not(.brSemTanque) .brComPontos .brAnelDial .brContra { grid-column: 1; grid-row: 3; margin-top: 0; }
+  html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante .brDialValor b { font-size: clamp(50px, 6.4vw, 96px); }
+}
+/* "Novos e Seminovos" (comparativo com share): dois carros-tanque lado a lado, cada um cheio pelo próprio share */
+.brComPontos .brCompLados .brDialMedio .brDialFundo, .brComPontos .brCompLados .brDialMedio .brDialArco { stroke-opacity: 0; }
+html:not(.brSemTanque) .brComPontos .brCompLados .brDialMedio { width: 100%; max-width: 510px; aspect-ratio: auto; }
+html:not(.brSemTanque) .brComPontos .brCompLados .brDialMedio svg { height: auto; aspect-ratio: 1.9 / 1; }
+html:not(.brSemTanque) .brComPontos .brCompLados .brDialValor { position: static; margin-top: 0; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {   /* computador: dois carros-tanque maiores (cada um ~ 1/3 da largura) */
+  html:not(.brSemTanque) .brComPontos .brCompLados { max-width: min(94vw, 1100px); }
+  html:not(.brSemTanque) .brComPontos .brCompLados .brDialMedio svg { aspect-ratio: auto; height: min(22.5vh, 172px); }   /* cabe em 768 com a Titillium (mais alta que a letra antiga) */
+  html:not(.brSemTanque) .brComPontos .brCompLados .brLado h3 { font-size: clamp(24px, 2.6vw, 36px); margin-bottom: 4px; }
+  html:not(.brSemTanque) .brComPontos .brCompLados .brDialMedio .brDialValor b { font-size: clamp(30px, 3.2vw, 44px); }
+}
+/* "Share mês a mês": as colunas são de pontos (o retângulo do SVG some; números e linha seguem nítidos por cima) */
+.brComPontos .brGraf.brColPontos .brCol { fill-opacity: 0; }
 /* com o carro de pontos: texto embaixo (celular) ou à esquerda (computador); o carro fica na área livre */
 .brComPontos.brCelular:is([data-estado="pronto"], [data-estado="buscando"], [data-estado="atualizando"], [data-estado="abertura"]) .brCena { align-items: flex-end; padding-bottom: 6px; }
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
   .brComPontos:is([data-estado="pronto"], [data-estado="buscando"], [data-estado="atualizando"], [data-estado="abertura"]) .brCena { justify-content: flex-start; padding-left: 6vw; }
   .brComPontos .brPronto, .brComPontos .brBuscando, .brComPontos .brAtualizando, .brComPontos .brAbre { align-items: flex-start; text-align: left; max-width: min(38vw, 560px); }
+  /* abertura: os recortes, o PowerPoint e o "escreva ou fale" também à esquerda, para o carro ficar grande à direita */
+  .brComPontos[data-estado="abertura"] .brRecortes { justify-content: flex-start; max-width: min(40vw, 560px); }
+  .brComPontos[data-estado="abertura"] .brRecortes .brMiudo { text-align: left; }
+  .brComPontos[data-estado="abertura"] .brRecortes .brRecorte { font-size: clamp(34px, 4.2vw, 60px); }
+  .brComPontos[data-estado="abertura"] .brPptIcone, .brComPontos[data-estado="abertura"] .brFalarIcone { max-width: min(40vw, 560px); }
+  /* 22/12: "RESULTADOS" da abertura cabe na coluna da esquerda e nunca passa por cima do carro */
+  .brComPontos .brMarcaGrande { font-size: clamp(44px, 6.4vw, 120px); }
 }
 .br2d { background: radial-gradient(120% 70% at 50% 110%, #1b0306 0%, #000 60%); }
 .brTopo { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 12px; padding: max(8px, env(safe-area-inset-top)) 64px 0 16px; z-index: 4; }
@@ -115,8 +150,8 @@ html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante .brDialValor b { 
 .brMic.brMicGravando [data-i="enviar"] { display: block; }
 .brMic[aria-disabled="true"] { opacity: .45; }
 @keyframes brPulso { 0% { box-shadow: 0 0 0 0 rgba(224, 24, 45, .55); } 100% { box-shadow: 0 0 0 14px rgba(224, 24, 45, 0); } }
-.brMicDica { position: absolute; right: -6px; bottom: 58px; width: 210px; padding: 9px 12px; border-radius: 10px; background: #f4f4f4; color: #111; font-size: var(--br-min); line-height: 1.3; text-align: center; box-shadow: 0 4px 18px rgba(0, 0, 0, .6); }
-.brMicDica::after { content: ''; position: absolute; right: 22px; bottom: -6px; width: 12px; height: 12px; background: #f4f4f4; transform: rotate(45deg); }
+.brMicDica { position: absolute; right: 58px; top: 50%; transform: translateY(-50%); width: max-content; max-width: min(250px, calc(100vw - 150px)); padding: 6px 12px; border-radius: 10px; background: #f4f4f4; color: #111; font-size: var(--br-min); line-height: 1.25; text-align: center; box-shadow: 0 4px 18px rgba(0, 0, 0, .6); z-index: 2; }
+.brMicDica::after { content: ''; position: absolute; right: -5px; top: 50%; width: 10px; height: 10px; background: #f4f4f4; transform: translateY(-50%) rotate(45deg); }   /* balão na linha do campo, apontando para o microfone: nunca cobre os atalhos */
 .brVoz { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: var(--br-min); color: #fff; }
 .brVozSeta { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: var(--br-vermelho); align-items: center; justify-content: center; vertical-align: middle; }
 .brVozSeta svg { width: 14px; height: 14px; }
@@ -131,7 +166,7 @@ html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante .brDialValor b { 
 .brLogoGrande { width: min(64vw, 380px); height: auto; }
 .brLogoMedio { width: min(46vw, 220px); height: auto; }
 .brRisco { display: block; width: min(60vw, 360px); height: 2px; background: var(--br-vermelho); transform-origin: left center; transform: scaleX(0); }
-.brMarcaGrande { margin: 0; font-size: clamp(54px, 17vw, 150px); line-height: .9; opacity: 0; }
+.brMarcaGrande { margin: 0; font-size: clamp(44px, 13.5vw, 150px); line-height: .9; opacity: 0; }
 .brRecortes { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 18px; max-width: 900px; }
 .brRecortes .brMiudo { width: 100%; }
 .brRecorte { font-size: clamp(34px, 10.5vw, 84px); line-height: 1; opacity: 0; }
@@ -181,7 +216,7 @@ html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante .brDialValor b { 
 
 /* numero */
 .brNumero { display: flex; flex-direction: column; align-items: center; }
-.brGigante { font-size: clamp(88px, 30vw, 230px); line-height: .88; }
+.brGigante { font-size: clamp(88px, 30vw, 230px); line-height: 1; }   /* 22/12: a vírgula não encosta no rótulo de baixo */
 
 /* anel */
 .brAnel { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: center; }
@@ -356,4 +391,230 @@ html:not(.brSemTanque) .brComPontos .brAnelDial .brDialGigante .brDialValor b { 
 }
 @media (prefers-reduced-motion: reduce) {
   .brVarredura b, .brMic.brMicGravando { animation: none; }
+}
+/* 22/12 (pedido do Luis): entrelinha maior nos títulos em maiúsculas — os acentos (Í, Ã, Ç) nunca batem na linha de cima.
+   Conferido pela verificação automática (caixa dos glifos contra a linha de cima). */
+.brTitulo h2, .brPronto h2, .brAviso h2, .brRecorte, .brLado h3 { line-height: 1.16; }
+.brMarcaGrande { line-height: 1.08; }
+.brTitulo h2 { padding-top: .06em; }
+/* 22/12 (pedido do Luis): comparativo com carros-tanque — sem o título repetido (os dois rótulos bastam; o título segue para o
+   leitor de tela) e, no computador, os carros ficam com o espaço que sobra: o share vai para o lado das barras, embaixo do carro */
+html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brCompLados { max-width: min(97vw, 1320px); gap: 36px; }
+  html:not(.brSemTanque) .brComPontos .brCena > .brCompTanque { max-width: min(97vw, 1320px); }
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brLado { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "h h" "s s" "v l"; column-gap: 26px; row-gap: 6px; align-items: center; justify-items: center; }
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brLado h3 { grid-area: h; margin: 0; }
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brDialMedio { display: contents; }
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brDialMedio svg { grid-area: s; width: 100%; height: min(40vh, 300px); aspect-ratio: auto; }
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brDialValor { grid-area: v; justify-self: start; }
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brCompLinhas { grid-area: l; width: 100%; }
+}
+
+/* painel_v1 início (22/12/2026): PAINEL DE COMANDO único. Campo, sugestões, próximos passos e contador com a mesma largura
+   e as mesmas bordas. Espaçamentos em múltiplos de 8 px. Texto em rem com piso de 13/15 px: acompanha o A+ do Portal.
+   Vermelho sólido só no Enviar. Cantos do Portal (3 e 6 px). Fontes só pelas variáveis --fonte-*. */
+.brOverlay { --pn-borda: rgba(255, 255, 255, .16); --pn-borda-forte: rgba(255, 255, 255, .30); --pn-fundo: #0b0b0b; --pn-raio: 6px; --pn-raio-p: 3px; }
+.brOverlay .brDock { padding: 16px 16px env(safe-area-inset-bottom, 0px); gap: 0; border-top: 1px solid #1a1a1a; }
+.brOverlay .brDock > .brPainel { width: 100%; max-width: 1024px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.brPainel > * { width: 100%; max-width: none; margin: 0; }
+.brPnIco { width: 20px; height: 20px; flex: 0 0 auto; }
+
+/* grade de cartões: celular 2 × 2; a partir de 600 px, 4 numa linha somando a largura do campo */
+.brOverlay .brPnGrade { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; }
+@media (min-width: 600px) { .brOverlay .brExemplos.brPnGrade { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.brOverlay .brPnGrade[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.brOverlay .brPnGrade[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.brOverlay .brPnProximos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.brOverlay .brPnGrade:empty { display: none; }
+
+/* o cartão: ícone de linha no alto, título curto, contexto menor; à esquerda, até 2 linhas, nunca cortado */
+.brOverlay .brPnCartao { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; min-width: 0; min-height: 48px;
+  padding: 16px; margin: 0; text-align: left; background: var(--pn-fundo); border: 1px solid var(--pn-borda); border-radius: var(--pn-raio); color: var(--br-branco);
+  cursor: pointer; transition: border-color .16s ease, transform .16s ease, background-color .16s ease; }
+.brPnCartao .brPnIco { color: #bdbdbd; margin-bottom: 8px; transition: color .16s ease; }
+@media (max-width: 599px) {   /* celular: cartão baixo (o carro precisa da altura): título na largura toda, ícone na linha do contexto */
+  .brOverlay .brPnCartao { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; row-gap: 0; align-content: center; padding: 8px 16px; }
+  .brOverlay .brPnCartao .brPnTit { grid-column: 1 / -1; grid-row: 1; }
+  .brOverlay .brPnCartao .brPnIco { width: 16px; height: 16px; margin: 0; grid-column: 1; grid-row: 2; align-self: center; }
+  .brOverlay .brPnCartao .brPnCtx { grid-column: 2; grid-row: 2; }
+  /* fim da apresentação no celular: 3 colunas estreitas; ícone no alto e só o título */
+  .brOverlay .brPnProximos .brPnCartao { display: flex; padding: 16px 8px 16px 16px; justify-content: flex-start; }
+  .brOverlay .brPnProximos .brPnCartao .brPnIco { margin: 0 0 8px; align-self: flex-start; }
+  .brOverlay .brPnProximos .brPnCtx { display: none; }
+}
+.brOverlay .brPnTit { display: block; max-width: 100%; font: 600 max(15px, .9375rem)/1.25 var(--fonte-texto); color: #fff; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.brOverlay .brPnCtx { display: block; max-width: 100%; font: 400 max(var(--br-min), .8125rem)/1.3 var(--fonte-texto); color: #a9a9a9; overflow-wrap: normal; word-break: normal; }
+.brOverlay .brPnCartao:hover, .brOverlay .brPnCartao:focus-visible { border-color: var(--br-vermelho-texto); background: #111; transform: translateY(-2px); }
+.brOverlay .brPnCartao:hover .brPnIco, .brOverlay .brPnCartao:focus-visible .brPnIco { color: var(--br-vermelho-texto); }
+.brOverlay .brPnCartao:active { transform: translateY(0); transition-duration: .06s; }
+.brOverlay .brPnCartao:focus-visible { outline: 2px solid var(--br-vermelho-texto); outline-offset: 2px; }
+
+/* o campo: uma moldura só com o texto, o microfone e o Enviar */
+.brOverlay .brPergunta { display: flex; align-items: center; gap: 0; min-height: 56px; padding: 3px 3px 3px 16px; background: #070707; border: 1px solid var(--pn-borda-forte); border-radius: var(--pn-raio); }
+.brOverlay .brPergunta:focus-within { border-color: var(--br-vermelho-texto); }
+.brOverlay .brPergunta input { flex: 1 1 auto; min-width: 0; height: 48px; padding: 0 8px 0 0; border: 0; border-radius: 0; background: transparent; color: #fff; font: 400 max(16px, 1rem)/1.2 var(--fonte-texto); }
+.brOverlay .brPergunta input:focus-visible { outline: none; }   /* o foco aparece na moldura (borda vermelha) */
+.brOverlay .brPergunta input::placeholder { color: #9a9a9a; opacity: 1; }
+.brOverlay .brMicArea { display: inline-flex; }
+.brOverlay .brMic, .brOverlay .brEnviar { width: 48px; height: 48px; border-radius: var(--pn-raio-p); border: 0; }
+.brOverlay .brMic { background: transparent; color: #e6e6e6; }
+.brOverlay .brMic:hover { background: #161616; }
+.brOverlay .brMic.brMicGravando { background: transparent; color: var(--br-vermelho-texto); box-shadow: inset 0 0 0 1px var(--br-vermelho-texto); animation: brPnPulso 1.4s ease-out infinite; }
+@keyframes brPnPulso { 0% { box-shadow: inset 0 0 0 1px var(--br-vermelho-texto), 0 0 0 0 rgba(255, 64, 82, .45); } 100% { box-shadow: inset 0 0 0 1px var(--br-vermelho-texto), 0 0 0 10px rgba(255, 64, 82, 0); } }
+.brOverlay .brEnviar { margin-left: 4px; background: var(--br-vermelho); color: #fff; }
+.brOverlay .brEnviar:hover { background: #c91426; }
+.brOverlay .brMic:focus-visible, .brOverlay .brEnviar:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+
+/* rodapé do painel: "Ver tudo" à esquerda, "Restam N perguntas hoje" pequeno à direita */
+.brPnRodape { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; row-gap: 0; }
+.brOverlay .brPnTudo { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0; margin: 0; border: 0; background: none; cursor: pointer;
+  color: #dcdcdc; font: 600 max(var(--br-min), .8125rem)/1.2 var(--fonte-texto); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; }
+.brOverlay .brPnTudo .brPnIco { width: 16px; height: 16px; color: #9a9a9a; }
+.brOverlay .brPnTudo:hover { color: #fff; text-decoration-color: var(--br-vermelho-texto); }
+.brOverlay .brRestam { margin: 0 0 0 auto; padding: 0; text-align: right; font: 400 max(var(--br-min), .8125rem)/1.3 var(--fonte-texto); color: var(--br-cinza); }
+
+/* fim da apresentação: 3 próximos passos + o par Repetir | PowerPoint (contorno, ícone ao lado: não parece sugestão) */
+.brOverlay .brPosAcoes { display: flex; flex-direction: column; gap: 8px; }
+.brOverlay .brPosAcoes[hidden] { display: none !important; }
+.brPnPar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.brOverlay .brPnAcao { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; margin: 0; background: transparent;
+  border: 1px solid var(--pn-borda-forte); border-radius: var(--pn-raio); color: #fff; cursor: pointer; text-align: center;
+  font: 600 max(15px, .9375rem)/1.2 var(--fonte-texto); transition: border-color .16s ease, background-color .16s ease; }
+.brOverlay .brPnAcao.brPpt { border-color: var(--br-vermelho-texto); }
+.brOverlay .brPnAcao.brPpt .brPnIco { color: var(--br-vermelho-texto); }
+.brOverlay .brPnAcao:hover { background: #121212; border-color: #fff; }
+@media (min-width: 600px) {
+  .brOverlay .brPosAcoes:not([hidden]) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .brOverlay .brPosAcoes .brPnProximos { grid-column: span 3; }
+  .brOverlay .brPosAcoes .brPnProximos[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .brOverlay .brPosAcoes .brPnPar { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(48px, 1fr); }
+  .brOverlay .brPosAcoes .brPnAcao { justify-content: flex-start; }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .brOverlay .brPosAcoes .brPnProximos .brPnCartao { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 8px; align-content: center; }
+  .brOverlay .brPosAcoes .brPnProximos .brPnCartao .brPnIco { margin: 0; grid-row: 1; }
+  .brOverlay .brPosAcoes .brPnProximos .brPnCtx { grid-column: 2; }
+  .brOverlay .brPosAcoes .brPnPar { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+  .brOverlay .brPosAcoes .brPnAcao { flex-direction: column; justify-content: center; gap: 4px; padding: 8px; line-height: 1.15; }
+}
+
+/* o que aparece em cada estado: na apresentação fica só o campo */
+.brOverlay .brPnLimite { display: none; }
+.brOverlay[data-estado="limite"] .brPnLimite:not(:empty) { display: grid; }
+.brOverlay:is([data-estado="limite"], [data-estado="fim"], [data-estado="escolha"], [data-estado="tocando"], [data-estado="aguardando"], [data-estado="buscando"], [data-estado="carregando"]) .brExemplos.brPnGrade { display: none; }
+.brOverlay.brGravando .brExemplos.brPnGrade { display: none; }
+.brOverlay:is([data-estado="tocando"], [data-estado="aguardando"], [data-estado="buscando"], [data-estado="carregando"]) .brPnRodape { display: none; }
+.brOverlay.brGravando .brPnRodape .brPnTudo { visibility: hidden; }
+.brPnLimiteDica { margin: 0; font: 600 var(--br-min)/1.2 var(--fonte-rotulo); letter-spacing: .12em; text-transform: uppercase; color: var(--br-miudo); }
+.brLimite .brMiudo .brPnIco { width: 16px; height: 16px; vertical-align: -3px; }
+
+.brComPontos.brCelular[data-estado="limite"] .brCena { align-items: flex-end; padding-bottom: 8px; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .brComPontos[data-estado="limite"] .brCena { justify-content: flex-start; padding-left: 6vw; }
+  .brComPontos .brLimite { align-items: flex-start; text-align: left; max-width: min(38vw, 560px); }
+  .brComPontos .brLimite .brMiudo { text-align: left; }
+}
+
+/* controles da apresentação: 5 iguais, ícone + legenda, mesma linha de base */
+.brOverlay .brPnControles { gap: 8px; bottom: 8px; }
+.brOverlay .brPnBtn { width: 64px; height: 56px; border-radius: var(--pn-raio); flex-direction: column; gap: 4px; padding: 0; border: 1px solid var(--pn-borda); background: rgba(0, 0, 0, .62); }
+.brOverlay .brPnBtn .brPnIco { width: 20px; height: 20px; }
+.brOverlay .brPnBtn.brBtnPrincipal { border-color: var(--br-vermelho-texto); }
+.brOverlay .brPnBtn:hover { border-color: #fff; }
+.brPnBtnRot { display: block; font: 600 max(var(--br-min), .8125rem)/1 var(--fonte-rotulo); letter-spacing: .02em; color: #d2d2d2; white-space: nowrap; }
+.brOverlay:is([data-estado="tocando"], [data-estado="aguardando"], [data-estado="abertura"]) .brLegenda { bottom: 72px; }
+.brOverlay[data-estado="abertura"] .brLegenda { bottom: 14px; }
+.brOverlay:is([data-estado="tocando"], [data-estado="aguardando"]) .brCena { bottom: 144px; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .brOverlay:is([data-estado="tocando"], [data-estado="aguardando"]) .brLegenda { bottom: 80px; }
+  .brOverlay:is([data-estado="tocando"], [data-estado="aguardando"]) .brCena { bottom: 152px; }
+  .brOverlay .brPnBtn { width: 72px; }
+}
+@media (max-width: 380px) { .brOverlay .brPnBtn { width: 60px; height: 56px; } .brOverlay .brPnControles { gap: 8px; } }
+
+/* "Novos, Seminovos ou os dois?": 3 cartões grandes iguais, o carro de pontos ao fundo */
+.brOverlay[data-estado="escolha"] .brCena { bottom: 16px; }
+.brOverlay[data-estado="escolha"] :is(.brControles, .brLegenda) { display: none; }
+.brOverlay.brCelular[data-estado="escolha"] .brCena { align-items: flex-end; padding-bottom: 8px; }
+.brCena > .brPnEscolha { display: flex; flex-direction: column; align-items: stretch; gap: 16px; width: 100%; max-width: 960px; pointer-events: auto; }
+.brPnEscolha .brMiudo { margin: 0; text-align: left; }
+.brOverlay .brPnEscTit { margin: 0; font: 700 clamp(22px, 5.6vw, 40px)/1.2 var(--fonte-titulo); text-transform: none; color: #fff; text-shadow: 0 2px 16px #000; }
+.brPnEscGrade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.brOverlay .brPnEscCartao { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 16px; min-height: 64px; padding: 16px; margin: 0;
+  text-align: left; background: rgba(8, 8, 8, .66); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid var(--pn-borda-forte); border-radius: var(--pn-raio);
+  color: #fff; cursor: pointer; transition: border-color .16s ease, transform .16s ease, background-color .16s ease; }
+.brOverlay .brPnEscCartao .brPnIco { width: 24px; height: 24px; color: #bdbdbd; }
+.brPnEscRot { font: 800 max(20px, 1.25rem)/1.1 var(--fonte-titulo); text-transform: uppercase; letter-spacing: .02em; }
+.brPnEscCartao .brPnCtx { text-align: right; }
+.brOverlay .brPnEscCartao:hover, .brOverlay .brPnEscCartao:focus-visible { border-color: var(--br-vermelho-texto); transform: translateY(-2px); background: rgba(16, 16, 16, .8); }
+.brOverlay .brPnEscCartao:hover .brPnIco, .brOverlay .brPnEscCartao:focus-visible .brPnIco { color: var(--br-vermelho-texto); }
+.brPnEscDica { margin: 0; font: 400 max(var(--br-min), .8125rem)/1.3 var(--fonte-texto); color: var(--br-cinza); }
+@media (min-width: 560px) and (max-width: 899px), (min-width: 560px) and (max-aspect-ratio: 1/1) {
+  .brPnEscGrade { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .brOverlay .brPnEscCartao { grid-template-columns: minmax(0, 1fr); align-content: start; row-gap: 8px; min-height: 152px; padding: 24px; }
+  .brPnEscCartao .brPnCtx { text-align: left; }
+  .brPnEscRot { font-size: max(24px, 1.5rem); }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {   /* computador: coluna da esquerda, como no "O que você quer ver?"; o carro grande à direita */
+  .brOverlay[data-estado="escolha"] .brCena { justify-content: flex-start; padding-left: 6vw; }
+  .brCena > .brPnEscolha { max-width: min(38vw, 560px); }
+  .brOverlay .brPnEscCartao { min-height: 72px; padding: 16px 24px; }
+  .brPnEscRot { font-size: max(24px, 1.375rem); }
+}
+
+/* "Ver tudo que posso perguntar": por assunto, perguntas reais */
+.brPnCatalogo { position: absolute; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; overflow-y: auto; overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top)) 16px 24px; background: rgba(0, 0, 0, .9); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.brPnCatCaixa { width: 100%; max-width: 1024px; display: flex; flex-direction: column; gap: 16px; }
+.brPnCatTopo { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.brOverlay .brPnCatTopo h2 { margin: 0; font: 800 clamp(22px, 4.4vw, 32px)/1.1 var(--fonte-titulo); text-transform: uppercase; letter-spacing: .02em; color: #fff; }
+.brOverlay .brPnCatFechar { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; flex: 0 0 auto; background: transparent; border: 1px solid var(--pn-borda-forte);
+  border-radius: var(--pn-raio); color: #fff; cursor: pointer; font: 600 max(15px, .9375rem)/1 var(--fonte-texto); }
+.brOverlay .brPnCatFechar:hover { border-color: #fff; }
+.brPnCatSub { margin: -8px 0 0; font: 400 max(15px, .9375rem)/1.4 var(--fonte-texto); color: var(--br-cinza); }
+.brPnCatGrade { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 600px) { .brPnCatGrade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .brPnCatGrade { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.brPnCatGrupo { padding: 16px; background: var(--pn-fundo); border: 1px solid var(--pn-borda); border-radius: var(--pn-raio); }
+.brOverlay .brPnCatGrupo h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 700 max(var(--br-min), .8125rem)/1.2 var(--fonte-rotulo); letter-spacing: .12em; text-transform: uppercase; color: #fff; }
+.brPnCatGrupo h3 .brPnIco { color: var(--br-vermelho-texto); width: 16px; height: 16px; }
+.brPnCatGrupo ul { list-style: none; margin: 0; padding: 0; }
+.brOverlay .brPnCatEx { display: block; width: 100%; min-height: 48px; padding: 8px 0; margin: 0; background: none; border: 0; border-top: 1px solid #1f1f1f; color: #e2e2e2; cursor: pointer;
+  text-align: left; font: 400 max(15px, .9375rem)/1.3 var(--fonte-texto); overflow-wrap: normal; word-break: normal; }
+.brOverlay .brPnCatEx:hover { color: #fff; text-decoration: underline; text-decoration-color: var(--br-vermelho-texto); text-underline-offset: 4px; }
+.brOverlay .brPnCatEx:focus-visible { outline: 2px solid var(--br-vermelho-texto); outline-offset: 0; }
+
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) { .brOverlay .brDock { padding: 16px 24px 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .brOverlay .brPnCartao, .brOverlay .brPnEscCartao { transition: border-color .16s ease; }
+  .brOverlay .brPnCartao:hover, .brOverlay .brPnCartao:focus-visible, .brOverlay .brPnEscCartao:hover, .brOverlay .brPnEscCartao:focus-visible { transform: none; }
+  .brOverlay .brMic.brMicGravando { animation: none; }
+}
+/* títulos das cenas em 2 linhas: entrelinha que cabe o acento das maiúsculas (antes .98: o Í de PERÍODO tocava a linha de cima) */
+.brOverlay .brTitulo h2 { line-height: 1.1; }
+/* painel_v1 fim */
+
+/* forma_v4 (22/12/2026) — junção com o painel_v1. O painel é mais alto na abertura e no fim: o carro continua protagonista.
+   Celular baixo: letras da abertura e do "O que você quer ver?" pela altura da tela; o carro do share cabe no palco que sobra.
+   Computador: as caixas do texto terminam onde termina a letra, para o carro começar logo depois sem encostar. */
+.brOverlay .brTitulo h2 { line-height: 1.16; padding-top: .16em; }
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
+  .brComPontos.brCelular[data-estado="abertura"] .brRecorte { font-size: clamp(28px, min(10.5vw, 4.6vh), 84px); }
+  .brComPontos.brCelular[data-estado="abertura"] .brRecortes { gap: 0 14px; }
+  .brComPontos.brCelular:is([data-estado="pronto"], [data-estado="buscando"], [data-estado="atualizando"]) .brPronto h2 { font-size: clamp(28px, min(11vw, 4.8vh), 76px); }
+  html:not(.brSemTanque) .brComPontos.brCelular .brAnelDial .brDialGigante svg { aspect-ratio: auto; width: 100%; height: clamp(96px, calc(100vh - 622px), 184px); }
+  html[data-fonte="grande"]:not(.brSemTanque) .brComPontos.brCelular .brAnelDial .brDialGigante svg { height: clamp(90px, calc(100vh - 650px), 184px); }
+}
+@media (max-width: 899px) and (max-height: 800px) {
+  .brComPontos.brCelular .brPronto .brLogoMedio { display: none; }
+  .brComPontos.brCelular[data-estado="abertura"] .brCena { bottom: 60px; }
+  .brComPontos.brCelular[data-estado="abertura"] .brRecorte { font-size: clamp(26px, min(10.5vw, 4.1vh), 84px); }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .brComPontos[data-estado="abertura"] .brRecortes { max-width: min(34vw, 480px); }
+  .brComPontos .brPronto h2, .brComPontos .brPronto p, .brComPontos .brAviso h2 { width: fit-content; max-width: 100%; }
+  .brComPontos .brCena > .brPronto { max-width: min(35vw, 470px); }
+  .brOverlay[data-estado="fim"] .brAnelCorpo .brPar { gap: 6px; }
+  html:not(.brSemTanque) .brComPontos .brCompTanque .brLado h3 { margin-top: 10px; }   /* rótulos das lojas com folga da faixa do topo */   /* fim: o painel é mais alto; o título não sobe até a faixa */
 }
