@@ -35,7 +35,33 @@
   }
   var NF_INT = (function () { try { return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }); } catch (e) { return null; } })();   // 1 formatador (toLocaleString por quadro pesava no celular)
   function inteiro(v) { return v == null || isNaN(v) ? '—' : (NF_INT ? NF_INT.format(Math.round(v)) : Math.round(v).toLocaleString('pt-BR')); }
-  function fmt(medida, v) { return medida === 'share' ? pc(v) : inteiro(v); }
+  /* brn início: números com a unidade do catálogo (conjuntos.unidades: código → {rotulo, unidade}) */
+  var UNIDADES = {};
+  function unidadeDe(m) { return UNIDADES[m] && UNIDADES[m].unidade; }
+  function moeda(v) { if (v == null || isNaN(v)) return '—'; var a = Math.abs(v); return (v < 0 ? '−' : '') + 'R$ ' + (a >= 100 ? inteiro(a) : a.toFixed(2).replace('.', ',')); }
+  function pontosPp(v) { if (v == null || isNaN(v)) return '—'; var r = Math.round(v * 10) / 10; return (r > 0 ? '+' : (r < 0 ? '−' : '')) + String(Math.abs(r)).replace('.', ',') + ' p.p.'; }
+  function decimal1(v) { if (v == null || isNaN(v)) return '—'; var r = Math.round(v * 10) / 10; return String(r).replace('.', ','); }
+  function fmt(medida, v) {
+    var u = unidadeDe(medida);
+    if (medida === 'share' || u === '%') return pc(v);
+    if (u === 'R$') return moeda(v);
+    if (u === 'pontos') return pontosPp(v);
+    if (u === 'meses' || u === 'dias' || u === 'pts') return decimal1(v);
+    return inteiro(v);
+  }
+  function curto(rot) { var w = String(rot || '').split(/\s+/)[0] || ''; return w.length > 7 ? w.slice(0, 6) + '.' : w; }
+  function registrarUnidades(conj) {
+    var u = conj && conj.unidades; if (!u || typeof u !== 'object') return;
+    Object.keys(u).forEach(function (k) {
+      UNIDADES[k] = u[k];
+      if (['vendas', 'financiadas', 'share', 'sem_financiamento'].indexOf(k) >= 0) return;
+      var r = String(u[k].rotulo || k);
+      MEDIDA_NOME[k] = r.charAt(0).toLowerCase() + r.slice(1);
+      COLUNA_NOME[k] = r.charAt(0).toUpperCase() + r.slice(1);
+      COLUNA_CURTA[k] = curto(COLUNA_NOME[k]);
+    });
+  }
+  /* brn fim */
   function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
   function saida(x) { x = clamp01(x); return 1 - Math.pow(1 - x, 3); }
   function suave(x) { x = clamp01(x); return x * x * (3 - 2 * x); }
@@ -207,7 +233,8 @@
     contexto: function () { return chamarJson({ acao: 'contexto', ambiente: ambiente() }); },
     pedir: function (dados, aoEvento, signal) { return chamarFluxo(Object.assign({ acao: 'pedir', ambiente: ambiente() }, dados), aoEvento, signal); },
     exportou: function (pedidoId, slides) { return chamarJson({ acao: 'exportou', ambiente: ambiente(), pedido_id: pedidoId, slides: slides }).catch(noop); },
-    uso: function (evento) { return chamarJson({ acao: 'uso', ambiente: ambiente(), evento: evento }).catch(noop); }
+    uso: function (evento) { return chamarJson({ acao: 'uso', ambiente: ambiente(), evento: evento }).catch(noop); },
+    salarioTela: function (pedidoId) { return chamarJson({ acao: 'salario_tela', ambiente: ambiente(), pedido_id: pedidoId }); }   /* brn */
   };
 
   // ------------------------------------------------------------------ legenda: trechos de até ~58 letras, palavra por palavra
@@ -567,8 +594,10 @@
   PECAS.numero = function (el, c, x) {
     var d = c.dados || {}, v = num(resolver(x.conj, d.valor)), ant = d.comparar_com ? num(resolver(x.conj, d.comparar_com)) : null;
     var perc = d.formato === 'percentual' || /share$/.test(caminho(d.valor) || '');
-    var f = function (val) { return perc ? pc(val) : inteiro(val); };
-    el.innerHTML = '<div class="brNumero">' + tituloHtml(c) + '<b class="brGigante" data-n>' + f(0) + '</b>' +
+    var moe = d.formato === 'moeda' || unidadeDe(String(caminho(d.valor) || '').split('.').pop()) === 'R$';   /* brn */
+    var f = function (val) { return moe ? moeda(val) : (perc ? pc(val) : inteiro(val)); };
+    var nF = v == null ? 1 : f(v).length, tam = nF > 5 ? ' style="white-space:nowrap;font-size:min(clamp(40px,' + Math.floor(160 / nF) + 'vw,230px),' + Math.floor(220 / nF) + 'vh)"' : '';   /* brn: R$ cabe na tela */
+    el.innerHTML = '<div class="brNumero">' + tituloHtml(c) + '<b class="brGigante" data-n' + tam + '>' + f(0) + '</b>' +
       '<span class="brSub">' + esc(trocaMarcadores(d.rotulo || '', x.nomes)) + '</span>' +
       (ant != null ? '<p class="brContra"><span>contra ' + f(ant) + '</span><i class="' + (v < ant ? 'brCaiu' : '') + '">' + seta(v, ant) + '</i></p>' : '') + '</div>';
     var b = el.querySelector('[data-n]'), contra = el.querySelector('.brContra');
@@ -720,7 +749,8 @@
     var legenda = sb ? '<div class="brLegLinha"><span class="brLegA"><i></i>' + esc(nomeA) + '</span><span class="brLegB"><i></i>' + esc(nomeB) + '</span></div>' : '';
     var usar3d = x.tres && x.palco3d && x.palco3d.ok;
     if (!usar3d) {
-      el.innerHTML = '<div class="brBarras2d' + (x.celular ? ' brDeitadas' : ' brEmPe') + (sb ? ' brDuplas' : '') + '">' + tituloHtml(c) + legenda + '<div class="brBarrasCorpo">' + cats.map(function (k) {
+      var largN = Math.max.apply(null, cats.map(function (k) { return Math.max(fmt(med, k.a).length, k.b != null ? fmt(med, k.b).length : 0); }).concat([4]));   /* brn */
+      el.innerHTML = '<div class="brBarras2d' + (x.celular ? ' brDeitadas' : ' brEmPe') + (sb ? ' brDuplas' : '') + '" style="--br-num-w:' + Math.max(64, largN * 13 + 12) + 'px">' + tituloHtml(c) + legenda + '<div class="brBarrasCorpo">' + cats.map(function (k) {
         var cls = dests[String(k.chave)] ? ' brDest' : '';
         var barra = function (v, lado) { return '<div class="brB2Lado' + lado + '"><div class="brTrilho" style="--f:' + ((v || 0) / max).toFixed(4) + '"><i></i><b>' + fmt(med, v) + '</b></div></div>'; };
         return '<div class="brB2' + cls + '"><span class="brB2Nome"' + nomeAttr(k.nome, k.completo) + '>' + esc(k.nome) + '</span><div class="brB2Valores">' + barra(k.a, ' brLadoA') + (sb ? barra(k.b, ' brLadoB') : '') + '</div></div>';
@@ -800,7 +830,7 @@
         if (o.dial) setDial(o.dial, (num(o.L.share) || 0) * saida((t - 200 - i * 120) / 1200));
         outras.forEach(function (m) {
           var v = num(o.L[m]) || 0;
-          o.b.querySelector('[data-m="' + m + '"]').textContent = inteiro(v * k);
+          o.b.querySelector('[data-m="' + m + '"]').textContent = fmt(m, v * k);   /* brn */
           o.b.querySelector('[data-b="' + m + '"]').style.transform = 'scaleX(' + (v / maxM[m]) * k + ')';
         });
       });
@@ -881,6 +911,67 @@
     return { atualizar: function (t) { trs.forEach(function (r, i) { var k = saida((t - i * 140) / 450); r.style.opacity = String(k); r.style.transform = 'translateY(' + ((1 - k) * 10).toFixed(1) + 'px)'; }); } };
   };
 
+  /* brn início: salário em bloco próprio. Os valores vêm de brn_salario_tela (o banco confere quem pode ver e registra a
+     abertura sem valor); ficam só na memória desta tela: nunca vão para a voz, a IA, o PowerPoint ou o servidor de cache. */
+  var LOJA_ROT = { ABC: 'ABC', ALPHAVILLE: 'Alphaville', 'ANALIA FRANCO': 'Anália Franco', BANDEIRANTES: 'Bandeirantes', 'BARRA FUNDA': 'Barra Funda', EUROPA: 'Europa', GASTAO: 'Gastão', NACOES: 'Nações' };
+  var PERFIL_ROT = { VENDEDOR: 'Vendedor', GERENTE: 'Gerente', ANALISTA: 'Analista', GESTOR_FI: 'Gestor F&I' };
+  function htmlSalario(r) {
+    if (!r || !r.permitido) return '<p class="brLimiteMsg">' + esc((r && r.mensagem) || 'Não liberado para o seu perfil.') + '</p>';
+    var comp = r.competencia || {}, fonte = String(comp.fonte || '');
+    var selo = fonte === 'oficial' ? 'Oficial · fechamento' : (fonte === 'estimativa' ? 'Estimativa · prévia, pode mudar' : (fonte === 'teste' ? 'Dados fictícios · conta de teste' : fonte));
+    var linhas = Array.isArray(r.linhas) ? r.linhas : [], det = linhas.some(function (l) { return l.comissao_principal != null; }), ag = r.agregado || {};
+    var grupos = Array.isArray(ag.grupos) ? ag.grupos : [];
+    return '<p class="brSalSelo brSal_' + esc(fonte) + '">' + esc(selo) + (comp.nome ? ' · ' + esc(comp.nome) : (r.rotulo ? ' · ' + esc(r.rotulo) : '')) + '</p>' +
+      '<div class="brSalTabela"><table><thead><tr><th scope="col">Pessoa</th><th scope="col" class="brSalLoja">Loja</th>' +
+      (det ? '<th scope="col" class="brSalDet">Principal</th><th scope="col" class="brSalDet">SPF</th>' : '') + '<th scope="col">Comissão</th></tr></thead><tbody>' +
+      linhas.map(function (l) {
+        var nm = nomeCurto(l.nome || '');
+        return '<tr><th scope="row"><span class="brTabNome"' + nomeAttr(nm, l.nome) + '>' + esc(nm) + '</span><small>' + esc(PERFIL_ROT[l.perfil] || l.perfil || '') +
+          (l.departamento ? ' · ' + esc({ NOVOS: 'Novos', SEMINOVOS: 'Seminovos' }[l.departamento] || l.departamento) : '') + '</small></th><td class="brSalLoja">' + esc(LOJA_ROT[l.loja] || l.loja || '—') + '</td>' +
+          (det ? '<td class="brSalDet">' + moeda(l.comissao_principal) + '</td><td class="brSalDet">' + moeda(l.comissao_spf) + '</td>' : '') + '<td><b>' + moeda(l.comissao) + '</b></td></tr>';
+      }).join('') + '</tbody></table></div><p class="brSalDica" hidden></p>' +
+      (grupos.length ? '<p class="brSalGrupos">' + grupos.map(function (g) { return esc(LOJA_ROT[g.chave] || PERFIL_ROT[g.chave] || g.chave) + ' ' + moeda(g.total); }).join(' · ') + '</p>' : '') +
+      '<p class="brSalAgreg">Total ' + moeda(ag.total) + ' · ' + inteiro(ag.n) + ' pessoas · média ' + moeda(ag.media) + ' · mediana ' + moeda(ag.mediana) + '</p>' +
+      '<p class="brSalNota">' + esc(r.nota || 'Totais e médias só com as pessoas que o seu perfil pode ver.') +
+      (r.empate_topo ? ' Empate no topo: ' + inteiro(r.empate_topo.pessoas) + ' pessoas com o mesmo valor.' : '') + '</p>';
+  }
+  /* a tabela mostra só linhas inteiras: a altura visível é cortada no fim da última linha que cabe, e embaixo aparece
+     quantas pessoas ainda estão na rolagem (refeito quando a janela muda de tamanho) */
+  function encaixarSalario(el) {
+    var box = el.querySelector('.brSalTabela'), dica = el.querySelector('.brSalDica'); if (!box) return;
+    box.style.maxHeight = '';
+    var lim = box.clientHeight, rows = box.querySelectorAll('tbody tr'), head = box.querySelector('thead');
+    if (box.scrollHeight <= lim + 1) { box.classList.remove('brSalRola'); if (dica) dica.hidden = true; return; }
+    var alt = function (e) { return e.getBoundingClientRect().height; };   // altura exata (com fração), não a arredondada
+    var h = head ? alt(head) : 0, n = 0;
+    for (var i = 0; i < rows.length; i++) { if (h + alt(rows[i]) > lim - 2) break; h += alt(rows[i]); n++; }
+    if (n < 1 && rows.length) { h += alt(rows[0]); n = 1; }
+    box.style.maxHeight = Math.floor(h) + 'px'; box.classList.add('brSalRola'); box.scrollTop = 0;
+    var faltam = rows.length - n;
+    if (dica) { dica.hidden = faltam <= 0; dica.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Role a tabela para ver ' + (faltam === 1 ? 'a outra pessoa' : 'as outras ' + inteiro(faltam) + ' pessoas') + '</span>'; }
+  }
+  /* Salário FORA desta versão para todos os perfis (Luis, 22/12): o bloco acima fica guardado e desligado.
+     Para religar: SALARIO_NA_TELA = true (e SALARIO_LIGADO = true na função resultado-mes). */
+  var SALARIO_NA_TELA = false;
+  if (!SALARIO_NA_TELA) PECAS.salario = function (el) { el.innerHTML = '<div class="brAviso"><p>Salário ainda não está disponível aqui.</p></div>'; return { atualizar: noop }; };
+  else PECAS.salario = function (el, c, x) {
+    var s = x.sessao || {}, res = (x.conj && x.conj.resumo) || {};
+    el.innerHTML = '<div class="brSalario">' + tituloHtml(c) + '<div class="brSalCorpo"><p class="brMiudo">' +
+      (res.permitido ? 'Carregando os valores…' : esc(res.mensagem || 'Não liberado para o seu perfil.')) + '</p></div></div>';
+    var corpo = el.querySelector('.brSalCorpo');
+    if (!res.permitido || s.pedidoId == null) return { atualizar: noop };
+    var aoMudar = function () { if (!el.isConnected) { window.removeEventListener('resize', aoMudar); return; } encaixarSalario(el); };
+    var mostrar = function (r) { if (!el.isConnected) return; corpo.innerHTML = htmlSalario(r); ajustarNomes(el); encaixarSalario(el); window.addEventListener('resize', aoMudar); };
+    if (s.salario) mostrar(s.salario);
+    else {
+      s.salarioP = s.salarioP || provider.salarioTela(s.pedidoId);
+      s.salarioP.then(function (r) { s.salario = r; mostrar(r); }).catch(function (e) {
+        if (el.isConnected) corpo.innerHTML = '<p class="brMiudo">' + esc((e && e.message) || 'Não foi possível abrir os valores agora.') + '</p>';
+      });
+    }
+    return { atualizar: noop };
+  };
+  /* brn fim */
   // nome com hífen (ex.: "HPE-S") não se parte no hífen
   function escT(s) { return esc(s).replace(/(\S*\w-\w\S*)/g, '<span class="brSemQuebra">$1</span>'); }
   // forma_v5: o título do share diz o departamento ("Eclipse Cross · Novos e Seminovos", "· Novos", "· Seminovos") em vez de "no período"
@@ -995,13 +1086,13 @@
   }
   // "Ver tudo que posso perguntar": por assunto, com perguntas reais da lista das 50 (modelo sempre com o departamento)
   var PN_CATALOGO = [
-    { assunto: 'Vendas', icone: 'grafico', ex: ['Quantas vendas e financiadas o grupo tem este mês?', 'Novos contra Seminovos este ano, mês a mês', 'Quem mais vendeu Eclipse Cross Novos no ano?', 'Valor total vendido em carros este mês'] },
+    { assunto: 'Vendas', icone: 'grafico', ex: ['Quantas vendas e financiadas o grupo tem este mês?', 'Novos contra Seminovos este ano, mês a mês', 'Eclipse Cross Novos mês a mês este ano', 'Valor total vendido em carros este mês'] },
     { assunto: 'Financiamento', icone: 'parcela', ex: ['Qual o share por loja comparado ao mês passado?', 'Tendência do share nos últimos 6 meses por loja', 'Mix de planos de Novos este mês', 'Qual banco mais financiou este mês?'] },
     { assunto: 'Retorno', icone: 'moeda', ex: ['Como foi a produção do grupo?', 'Quanto de retorno fez cada vendedor?', 'Retorno médio por loja', 'Qual vendedor tem o maior retorno por carro?'] },
     { assunto: 'Parcela', icone: 'parcela', ex: ['Qual a parcela média do Eclipse Cross Novos nos últimos 6 meses?', 'Qual a entrada média do Outlander Novos?', 'Prazo médio dos contratos da Triton Novos', 'Ticket médio de Novos e de Seminovos'] },
-    { assunto: 'Lojas', icone: 'loja', ex: ['Qual loja mais cresceu em receita?', 'Bandeirantes de março a junho contra a Gastão', 'Quantos financiamentos faltam para a loja bater 40%?', 'O que fazer para melhorar a Gastão este mês?'] },
-    { assunto: 'Equipe', icone: 'pessoas', ex: ['Quem vende e não financia em dezembro?', 'Quem está caindo?', 'Qual vendedor está mais perto de mudar de faixa?', { t: 'Quanto vai dar a comissão da minha equipe?', perfis: ['GERENTE', 'DIRETOR', 'MASTER'] }] },
-    { assunto: 'Onde perdemos', icone: 'desce', ex: ['Onde estamos perdendo vendas em Novos?', 'Por que o share de Seminovos caiu?', 'Quantas propostas foram recusadas e quanto valiam?', 'Quantos faturados estão em aberto há mais de 9 dias úteis?'] }
+    { assunto: 'Lojas', icone: 'loja', ex: ['Qual loja mais cresceu em receita?', 'Bandeirantes de março a junho contra a Gastão', 'Quantos financiamentos faltam para a loja bater 40%?', 'O que explica a variação do share por loja este mês?'] },
+    { assunto: 'Equipe', icone: 'pessoas', ex: ['Quem vende e não financia em dezembro?', 'Quem menos financiou este mês?', 'Ranking de financiadas por vendedor no mês passado', 'Quem mais vendeu nos últimos 60 dias?'] },
+    { assunto: 'Onde perdemos', icone: 'desce', ex: ['O que explica o share de Novos por loja contra o mês passado?', 'Por que o share de Seminovos caiu?', 'Quantos clientes tiveram proposta recusada este mês?', 'Quantas faturadas ainda não foram pagas?'] }
   ];
   /* painel_v1 fim */
 
@@ -1305,6 +1396,7 @@
       if (ev.texto) { s.texto = ev.texto; var p = this.cenaEl.querySelector('.brPedidoTexto'); if (p) p.textContent = '“' + ev.texto + '”'; }
     } else if (t === 'pedido') {
       s.pedido = ev.pedido || null;
+      if (ev.pedido_id != null) s.pedidoId = ev.pedido_id;   /* brn */
       if (this.palco3d && this.palco3d.pontos && this.palco3d.ok) {   // Eclipse Cross, Outlander, Pajero: a picape vira SUV
         this.palco3d.tipoPorFamilia(s.pedido && s.pedido.filtros && s.pedido.filtros.familia);
         if (this.estado === 'buscando') this.palco3d.mostrarCarro();
@@ -1325,6 +1417,7 @@
       this.mostrarLimite(ev);
     } else if (t === 'dados') {
       s.conj = ev.conjuntos || {}; s.nomes = ev.nomes || null;
+      registrarUnidades(s.conj);   /* brn */
       conferirSomas(s.conj);
       if (s.pedido) this.anterior = s.pedido;   // a próxima pergunta completa este recorte
     } else if (t === 'apresentacao') {
@@ -1353,10 +1446,10 @@
   Tela.prototype.mostrarLimite = function (ev) {
     var self = this;
     this.pararAudio(); this.setEstado('limite'); this.legEl.innerHTML = '';
-    var rot = { janela: 'Fora da janela de dados', permissao: 'Não liberado para o seu perfil', tema: 'Fora do tema', limite_diario: 'Limite do dia' }[ev.motivo] || 'Aviso';
+    var rot = { janela: 'Fora da janela de dados', permissao: 'Não liberado para o seu perfil', tema: 'Fora do tema', limite_diario: 'Limite do dia', sem_numero: 'Número não disponível', periodo: 'Qual período?', loja: 'Qual loja?', salario: 'Ainda não disponível' }[ev.motivo] || 'Aviso';   /* brn: sem_numero; período não entendido */
     var sug = Array.isArray(ev.sugestoes) ? ev.sugestoes : [];
     /* painel_v1 início: o mesmo desenho do painel: a mensagem na cena e 2 cartões do que ele pode mostrar no lugar das sugestões */
-    var ico = { janela: 'cronometro', permissao: 'cadeado', tema: 'aviso', limite_diario: 'ampulheta' }[ev.motivo] || 'aviso';
+    var ico = { janela: 'cronometro', permissao: 'cadeado', tema: 'aviso', limite_diario: 'ampulheta', sem_numero: 'lupa', periodo: 'cronometro', loja: 'loja', salario: 'ampulheta' }[ev.motivo] || 'aviso';
     this.cenaFixa('<div class="brLimite brLimite_' + esc(ev.motivo || '') + '"><p class="brMiudo">' + iconePainel(ico) + ' ' + rot + '</p><p class="brLimiteMsg">' + esc(ev.mensagem || '') + '</p>' +
       (sug.length ? '<p class="brPnLimiteDica">Posso mostrar:</p>' : '') + '</div>');
     var box = this.raiz.querySelector('.brPnLimite');
@@ -1411,6 +1504,9 @@
       { valor: 'SEMINOVOS', rotulo: 'Seminovos', contexto: 'Só usados', icone: 'seminovos' },
       { valor: 'OS_DOIS', rotulo: 'Os dois', contexto: 'Lado a lado e o total', icone: 'dois' }];
     var pergunta = ev.mensagem || ((ev.modelo || 'Esse modelo') + ' de Novos, de Seminovos ou os dois?');
+    /* brn: a pergunta tem um áudio curto, o mesmo para todos (não gasta pergunta nem crédito) */
+    var uPerg = audioDoEvento(ev, s);
+    if (uPerg && !this.semVoz && !this.mudo) { try { var aP = this.novoAudio(uPerg); this.audioAtual = aP; var pr = aP.play(); if (pr && pr.catch) pr.catch(noop); } catch (e) { /* sem voz: fica o texto */ } }
     this.cenaFixa('<div class="brPnEscolha">' + (ev.modelo ? '<p class="brMiudo">' + esc(ev.modelo) + '</p>' : '') +
       '<h2 class="brPnEscTit">' + esc(pergunta) + '</h2>' +
       '<div class="brPnEscGrade" role="group" aria-label="Escolha o departamento">' + ops.map(function (o, k) {
@@ -1593,7 +1689,7 @@
     if (!spec || !PECAS[spec.peca]) { el.className = 'brCena'; el.innerHTML = '<div class="brAviso"><p>' + esc(trocaMarcadores(seg.texto, s.nomes)) + '</p></div>'; return; }
     el.className = 'brCena brPeca_' + spec.peca; this.palco.setAttribute('data-peca', spec.peca);
     el.innerHTML = '';
-    var x = { conj: s.conj || {}, nomes: s.nomes, celular: this.celular, tres: !this.modo2d, palco3d: this.palco3d, q: null, filtros: (s.pedido && s.pedido.filtros) || {} };
+    var x = { conj: s.conj || {}, nomes: s.nomes, celular: this.celular, tres: !this.modo2d, palco3d: this.palco3d, q: null, filtros: (s.pedido && s.pedido.filtros) || {}, sessao: s };   /* brn: sessao */
     // o quadro depende do título já montado: monta, mede e (se 3D) monta os prismas
     var self = this;
     x.q = { topoFrac: 0.2, baseFrac: 0.75 };
@@ -1606,6 +1702,15 @@
       this.prismas = r2;
     }
     this.atualizarCena = r2.atualizar || null;
+    /* brn início: nota do recorte (o que foi assumido) e avisos ⚠ da cena (fora do padrão, parcela, projeção, decomposição) */
+    var avs = [].concat(spec.aviso ? [spec.aviso] : [], Array.isArray(spec.avisos) ? spec.avisos : []);
+    if (spec.nota || avs.length) {
+      var notas = document.createElement('div'); notas.className = 'brNotasCena';
+      notas.innerHTML = (spec.nota ? '<p class="brNotaCena">' + esc(trocaMarcadores(spec.nota, s.nomes)) + '</p>' : '') + avs.slice(0, 3).map(function (a) {
+        return '<p class="brAvisoCena">' + iconePainel('aviso') + '<span>' + esc(trocaMarcadores(String(a).replace(/^\u26a0\s*/, ''), s.nomes)) + '</span></p>'; }).join('');
+      (el.firstElementChild || el).appendChild(notas);   /* dentro da peça: fica embaixo, não ao lado */
+    }
+    /* brn fim */
     ajustarNomes(el); ajustarNomes(this.rotEl);
     if (this.palco3d && this.palco3d.pontos && this.palco3d.ok && !this.modo2d) this.palco3d.cena(spec, x, !!r2.prismas, this.cenaEl);
     void self;
@@ -1638,6 +1743,7 @@
     if (s && s.tipo === 'abertura') { this.pronto(); return; }
     this.setEstado('fim');
     if (s && s.apresentacao && s.conj) { this.montarProximos(s); this.raiz.querySelector('.brPosAcoes').hidden = false; }   /* painel_v1 */
+    var bPpt = this.raiz.querySelector('.brPpt'); if (bPpt) bPpt.hidden = !!(s && s.conj && s.conj.tipo === 'salario');   /* brn: salário nunca vai para o PowerPoint */
     if (s) s.marcas.fim_tela = performance.now() - s.inicio;
   };
   Tela.prototype.setIcone = function (tocando) {
@@ -1740,7 +1846,7 @@
   }
   Tela.prototype.baixarPpt = function (botao) {
     var self = this, s = this.sessao;
-    if (!s || !s.apresentacao || !s.conj) return;
+    if (!s || !s.apresentacao || !s.conj || s.conj.tipo === 'salario') return;   /* brn */
     var rot = botao.innerHTML; botao.disabled = true; botao.classList.add('brOcupado');
     botao.lastChild.textContent = 'Gerando o PowerPoint…';
     Promise.all([carregarPptx(), logoDataUrl()]).then(function (r) {
@@ -1815,17 +1921,19 @@
   // casa decimal e o PowerPoint em português mostra vírgula (44,8%). Para inteiros, o ponto de milhar vai escrito no
   // próprio código ("1.211" em qualquer idioma do Office).
   var FMT_INT = '[>=1000000]#"."###"."##0;[>=1000]#"."##0;0', FMT_PCT = '0.0"%"', FMT_PCT_EIXO = '0"%"';
-  function fmtCod(m) { return m === 'share' ? FMT_PCT : FMT_INT; }
+  function fmtCod(m) { var u = unidadeDe(m); return m === 'share' || u === '%' ? FMT_PCT : (u === 'R$' ? '[>=1000000]"R$ "#"."###"."##0;[>=1000]"R$ "#"."##0;"R$ "0' : FMT_INT); }   /* brn */
   function pptPeca(P, sl, c, conj, nomes, A, K) {
     var d = c.dados || {};
+    if (c.peca === 'salario') return;   /* brn: salário nunca vai para o PowerPoint */
     var base = { x: A.x, y: A.y, w: A.w, h: A.h, catAxisLabelColor: K.BRANCO, valAxisLabelColor: K.CINZA, catAxisLabelFontFace: K.TXT, valAxisLabelFontFace: K.TXT,
       catAxisLabelFontSize: 12, valAxisLabelFontSize: 11, valGridLine: { color: '2A2A2A', size: 0.5 }, catAxisLineShow: true, catAxisLineColor: '444444', lang: 'pt-BR',
       showValue: true, dataLabelColor: K.BRANCO, dataLabelFontFace: K.TXT, dataLabelFontSize: 11, showLegend: false, legendColor: K.BRANCO, legendFontFace: K.TXT, legendFontSize: 12 };
     if (c.peca === 'numero') {
       var v = num(resolver(conj, d.valor)), perc = d.formato === 'percentual' || /share$/.test(caminho(d.valor) || '');
-      sl.addText(v == null ? '—' : (perc ? pc(v) : inteiro(v)), { x: A.x, y: A.y + 0.3, w: A.w, h: 2.2, fontFace: K.TIT, fontSize: 120, bold: true, color: K.BRANCO, align: 'center' });
+      var moeP = d.formato === 'moeda';   /* brn */
+      sl.addText(v == null ? '—' : (moeP ? moeda(v) : (perc ? pc(v) : inteiro(v))), { x: A.x, y: A.y + 0.3, w: A.w, h: 2.2, fontFace: K.TIT, fontSize: 120, bold: true, color: K.BRANCO, align: 'center' });
       sl.addText(String(trocaMarcadores(d.rotulo || '', nomes)).toUpperCase(), { x: A.x, y: A.y + 2.6, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: K.CINZA, align: 'center', charSpacing: 3 });
-      if (d.comparar_com) { var a2 = num(resolver(conj, d.comparar_com)); sl.addText('contra ' + (perc ? pc(a2) : inteiro(a2)) + ' ' + setaTexto(v, a2), { x: A.x, y: A.y + 3.15, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: v < a2 ? 'FF4052' : K.BRANCO, align: 'center' }); }
+      if (d.comparar_com) { var a2 = num(resolver(conj, d.comparar_com)); sl.addText('contra ' + (moeP ? moeda(a2) : (perc ? pc(a2) : inteiro(a2))) + ' ' + setaTexto(v, a2), { x: A.x, y: A.y + 3.15, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: v < a2 ? 'FF4052' : K.BRANCO, align: 'center' }); }
       return;
     }
     if (c.peca === 'anel') {

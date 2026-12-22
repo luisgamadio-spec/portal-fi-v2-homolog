@@ -636,3 +636,49 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
   .brOverlay .brPnCartao { padding: 8px 12px; }
   .brOverlay .brPnCartao .brPnIco { margin-bottom: 4px; }
 }
+
+/* brn início: catálogo de números (22/12) — avisos da cena, nota do recorte e bloco do salário. Fontes só --fonte-*. */
+.brNotasCena { width: 100%; max-width: 820px; margin: 10px auto 0; display: flex; flex-direction: column; gap: 6px; align-self: center; }
+.brNotaCena { margin: 0; font: 500 var(--br-min)/1.35 var(--fonte-texto); color: var(--br-cinza); text-align: center; overflow-wrap: anywhere; }
+.brAvisoCena { margin: 0; display: flex; align-items: flex-start; gap: 8px; font: 500 var(--br-min)/1.35 var(--fonte-texto); color: #f1d9a6; text-align: left; overflow-wrap: break-word; }
+.brAvisoCena svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 2px; color: #f1b84a; }
+.brAvisoCena span { min-width: 0; }
+
+.brSalario { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.brSalCorpo { width: 100%; max-width: 860px; display: flex; flex-direction: column; gap: 8px; }
+.brSalSelo { margin: 0; align-self: center; padding: 4px 12px; border-radius: 999px; border: 1px solid #3a3a3a; font: 600 var(--br-min)/1.3 var(--fonte-rotulo); letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+.brSal_oficial { border-color: #2f7d4f; color: #9fe0b8; }
+.brSal_estimativa { border-color: #8a6a20; color: #f1d9a6; }
+.brSal_teste { border-color: #555; color: var(--br-cinza); }
+.brSalTabela { width: 100%; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
+.brSalTabela table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.brSalTabela th, .brSalTabela td { padding: 8px 6px; border-bottom: 1px solid #242424; text-align: right; font-size: max(14px, var(--br-min)); }
+.brSalTabela thead th { position: sticky; top: 0; background: #0b0b0b; font: 600 var(--br-min)/1.2 var(--fonte-rotulo); letter-spacing: .06em; text-transform: uppercase; color: var(--br-cinza); }
+.brSalTabela tbody th { text-align: left; font-weight: 600; color: #fff; width: 44%; }
+.brSalTabela tbody th small { display: block; font: 500 var(--br-min)/1.3 var(--fonte-texto); color: var(--br-cinza); }
+.brSalTabela td { font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; }
+.brSalTabela td b { font-weight: 700; }
+.brSalTabela .brTabNome { display: block; overflow-wrap: normal; word-break: keep-all; }
+.brSalAgreg { margin: 0; text-align: center; font: 700 max(15px, var(--br-min))/1.35 var(--fonte-numero); font-variant-numeric: tabular-nums; color: #fff; }
+.brSalGrupos, .brSalNota { margin: 0; text-align: center; font: 500 var(--br-min)/1.35 var(--fonte-texto); color: var(--br-cinza); }
+@media (max-width: 599px) {
+  .brSalTabela .brSalLoja, .brSalTabela .brSalDet { display: none; }
+  .brSalTabela tbody th { width: 62%; }
+}
+/* brn fim */
+/* brn: valores em R$ nas barras deitadas (celular) — o trilho deixa espaço para o número mais largo */
+.brDeitadas .brTrilho { margin-right: var(--br-num-w, 64px); }
+/* brn: 8 lojas de pé (computador) — o nome inteiro cabe sem reticências */
+.brEmPe .brBarrasCorpo { gap: clamp(8px, 1.4vw, 20px); }
+.brEmPe .brB2Nome { letter-spacing: .015em; }
+/* brn: salário em tela baixa (1366×768) — a tabela rola por dentro; título, selo, totais e nota ficam à vista */
+.brSalTabela { max-height: min(46vh, max(140px, calc(100vh - 540px))); }
+@media (min-width: 900px) { .brSalTabela th, .brSalTabela td { padding: 6px 8px; } .brSalCorpo { gap: 6px; } }
+.brSalTabela { border-bottom: 1px solid #3a3a3a; padding-bottom: 2px; scrollbar-width: thin; scrollbar-color: #555 transparent; }
+.brSalAgreg { margin-top: 6px; }
+/* brn: tabela do salário só com linhas inteiras + aviso de rolagem com espaço embaixo */
+.brSalTabela { box-sizing: content-box; padding-bottom: 0; }   /* a borda de baixo coincide com o fim da última linha inteira */
+.brSalTabela.brSalRola { border-bottom-color: #6a6a6a; }
+.brSalDica { margin: 4px 0 2px; display: flex; align-items: center; justify-content: center; gap: 6px; font: 600 var(--br-min)/1.3 var(--fonte-texto); color: #d6d6d6; }
+.brSalDica[hidden] { display: none; }
+.brSalDica svg { width: 16px; height: 16px; flex: 0 0 auto; }
