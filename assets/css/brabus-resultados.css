@@ -682,3 +682,66 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
 .brSalDica { margin: 4px 0 2px; display: flex; align-items: center; justify-content: center; gap: 6px; font: 600 var(--br-min)/1.3 var(--fonte-texto); color: #d6d6d6; }
 .brSalDica[hidden] { display: none; }
 .brSalDica svg { width: 16px; height: 16px; flex: 0 0 auto; }
+
+/* fin início (23/12): a resposta em reais — resumo (produção e receita grandes; retorno, seguro e retorno médio embaixo)
+   e a tabela de detalhe (ordenável, linha de total, toque abre o nível seguinte). Celular: cada linha vira um cartão;
+   nunca rolagem lateral; fontes só por --fonte-*, no mínimo 13 px no celular e 15 px no computador (--br-min). */
+.brFin { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 980px; margin: 0 auto; gap: 14px; }
+.brFinGrandes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; width: 100%; }
+.brFinMenores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; width: 100%; }
+.brFinItem { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.brFinRot { font: 600 var(--br-min)/1.25 var(--fonte-rotulo); letter-spacing: .1em; text-transform: uppercase; color: var(--br-cinza); }
+.brFinRot small { font: inherit; letter-spacing: .04em; text-transform: none; }
+.brFinValor { font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; font-weight: 700; color: #fff; line-height: 1.05; overflow-wrap: anywhere; }
+.brFinGrande .brFinValor { font-size: clamp(28px, 6.2vw, 64px); }
+.brFinMenores .brFinValor { font-size: clamp(18px, 3.4vw, 30px); }
+.brFinVar { display: inline-flex; gap: 6px; align-items: center; margin-top: 4px; font: 600 max(14px, var(--br-min))/1.2 var(--fonte-texto); color: #e8e8e8; }
+.brFinVar.brCaiu { color: var(--br-vermelho-texto); }
+.brFinVar svg { width: 1em; height: 1em; }
+.brFinTanque { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.brFinTanque .brDial { width: clamp(110px, 22vw, 180px); height: clamp(110px, 22vw, 180px); }
+.brFinTanqueLeg, .brFinContra { margin: 0; font: 600 var(--br-min)/1.3 var(--fonte-texto); color: var(--br-cinza); text-align: center; }
+@media (max-width: 599px) {
+  .brFinGrandes { grid-template-columns: 1fr; gap: 8px; }
+  .brFinMenores { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .brFinMenores .brFinValor { font-size: max(16px, var(--br-min)); }
+  .brFinMenores .brFinVar { font-size: var(--br-min); flex-wrap: wrap; justify-content: center; }
+}
+
+.brDet { display: flex; flex-direction: column; width: 100%; max-width: 1180px; margin: 0 auto; min-height: 0; max-height: 100%; }
+.brDetNav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font: 600 var(--br-min)/1.3 var(--fonte-texto); color: var(--br-cinza); }
+.brDetNav button { background: none; border: 0; padding: 4px 2px; color: #fff; text-decoration: underline; cursor: pointer; font: inherit; }
+.brDetCorpo { overflow-y: auto; overflow-x: hidden; min-height: 0; flex: 1 1 auto; -webkit-overflow-scrolling: touch; }
+.brDet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.brDet th, .brDet td { padding: 8px 6px; border-bottom: 1px solid #242424; text-align: right; font-size: max(15px, var(--br-min)); overflow-wrap: anywhere; }
+.brDet thead th { position: sticky; top: 0; background: #0b0b0b; z-index: 1; }
+.brDet thead th:first-child { text-align: left; font: 600 var(--br-min)/1.2 var(--fonte-rotulo); letter-spacing: .06em; text-transform: uppercase; color: var(--br-cinza); }
+.brDetOrd { background: none; border: 0; padding: 0; cursor: pointer; font: 600 var(--br-min)/1.2 var(--fonte-rotulo) !important; letter-spacing: .04em; text-transform: uppercase; color: var(--br-cinza); text-align: right; }
+.brDetOrdAtiva { color: #fff; }
+.brDet tbody th, .brDet tfoot th { text-align: left; font: 600 max(15px, var(--br-min))/1.25 var(--fonte-texto); color: #fff; }
+.brDet td { font-family: var(--fonte-numero); font-variant-numeric: tabular-nums; font-weight: 700; color: #fff; }
+.brDet td.brND { font: 600 var(--br-min)/1.2 var(--fonte-texto); color: var(--br-cinza); }
+.brDet tfoot th, .brDet tfoot td { border-top: 2px solid #5a5a5a; border-bottom: 0; }
+.brDetAbre { cursor: pointer; }
+.brDetAbre:hover, .brDetAbre:focus-visible { background: #161616; outline: none; }
+.brDetSeta { margin-left: 6px; color: var(--br-vermelho-texto); }
+.brDetMsg { margin: 6px 0 0; font: 600 var(--br-min)/1.3 var(--fonte-texto); color: var(--br-cinza); }
+@media (max-width: 899px) {   /* celular e tablet em pé: cada linha vira um cartão (rótulo: valor), sem rolagem lateral */
+  .brDet table, .brDet tbody, .brDet tfoot, .brDet tr, .brDet th, .brDet td { display: block; width: auto; }
+  .brDet thead { display: block; }
+  .brDet thead tr { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 0 0 6px; }
+  .brDet thead th { position: static; padding: 2px 0; border: 0; background: none; }
+  .brDet thead th:first-child { width: 100%; }
+  .brDet tbody tr, .brDet tfoot tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid #2a2a2a; border-radius: 10px; }
+  .brDet tbody th, .brDet tfoot th { grid-column: 1 / -1; padding: 0 0 4px; border: 0; }
+  .brDet td { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border: 0; text-align: right; font-size: max(15px, var(--br-min)); }
+  .brDet td::before { content: attr(data-r); font: 600 var(--br-min)/1.3 var(--fonte-texto); color: var(--br-cinza); text-align: left; }
+  .brDet tfoot tr { border-color: #5a5a5a; }
+}
+@media (max-width: 380px) { .brDet tbody tr, .brDet tfoot tr { grid-template-columns: 1fr; } }
+/* fin fim */
+/* fin: linha em destaque na tabela de detalhe (a maior queda, quem não vendeu seguro) */
+.brDet tr.brDetDest > th .brTabNome { color: var(--br-vermelho-texto); }
+.brDet tr.brDetDest > th, .brDet tr.brDetDest > td { background: rgba(255, 64, 82, .08); }
+/* fin: a tabela de detalhe recebe toque e rolagem (a cena em volta não) */
+.brCena .brDet { pointer-events: auto; }

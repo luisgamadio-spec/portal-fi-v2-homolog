@@ -19,7 +19,8 @@
   var PPTX_URL = BASE_JS + 'vendor/pptxgenjs-4.0.1/pptxgen.bundle.js';
   var LOGO_URL = new URL('../images/brabus-logo.png', BASE_JS).href;
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-  var MEDIDA_NOME = { vendas: 'vendas', financiadas: 'financiadas', share: 'share', sem_financiamento: 'sem financiamento' };
+  var MEDIDA_NOME = { vendas: 'vendas', financiadas: 'financiadas', share: 'share', sem_financiamento: 'sem financiamento',
+    producao: 'produção (R$)', receita: 'receita (R$)', retorno: 'retorno (R$)', seguro: 'seguro (R$)' };
   var COLUNA_NOME = { vendas: 'Vendas', financiadas: 'Financiadas', share: 'Share', sem_financiamento: 'Sem financ.' };
   var COLUNA_CURTA = { vendas: 'Vend.', financiadas: 'Fin.', share: 'Share', sem_financiamento: 'S/ fin.' };   // tabela no celular
   var QUEDA_FPS = 40;
@@ -41,8 +42,9 @@
   function moeda(v) { if (v == null || isNaN(v)) return '—'; var a = Math.abs(v); return (v < 0 ? '−' : '') + 'R$ ' + (a >= 100 ? inteiro(a) : a.toFixed(2).replace('.', ',')); }
   function pontosPp(v) { if (v == null || isNaN(v)) return '—'; var r = Math.round(v * 10) / 10; return (r > 0 ? '+' : (r < 0 ? '−' : '')) + String(Math.abs(r)).replace('.', ',') + ' p.p.'; }
   function decimal1(v) { if (v == null || isNaN(v)) return '—'; var r = Math.round(v * 10) / 10; return String(r).replace('.', ','); }
+  var FIN_RS = /^(producao|receita|retorno|seguro|var_receita|ticket_medio|retorno_medio_rs|parcela_media|parcela|seguro_medio|balao|est_receita)$/;   /* fin */
   function fmt(medida, v) {
-    var u = unidadeDe(medida);
+    var u = unidadeDe(medida) || (FIN_RS.test(medida) ? 'R$' : null);
     if (medida === 'share' || u === '%') return pc(v);
     if (u === 'R$') return moeda(v);
     if (u === 'pontos') return pontosPp(v);
@@ -234,7 +236,8 @@
     pedir: function (dados, aoEvento, signal) { return chamarFluxo(Object.assign({ acao: 'pedir', ambiente: ambiente() }, dados), aoEvento, signal); },
     exportou: function (pedidoId, slides) { return chamarJson({ acao: 'exportou', ambiente: ambiente(), pedido_id: pedidoId, slides: slides }).catch(noop); },
     uso: function (evento) { return chamarJson({ acao: 'uso', ambiente: ambiente(), evento: evento }).catch(noop); },
-    salarioTela: function (pedidoId) { return chamarJson({ acao: 'salario_tela', ambiente: ambiente(), pedido_id: pedidoId }); }   /* brn */
+    salarioTela: function (pedidoId) { return chamarJson({ acao: 'salario_tela', ambiente: ambiente(), pedido_id: pedidoId }); },   /* brn */
+    detalhe: function (pedidoId, caminho) { return chamarJson({ acao: 'detalhe', ambiente: ambiente(), pedido_id: pedidoId, caminho: caminho }); }   /* fin: nível seguinte da tabela */
   };
 
   // ------------------------------------------------------------------ legenda: trechos de até ~58 letras, palavra por palavra
@@ -515,6 +518,18 @@
     var vez = this.vez = (this.vez || 0) + 1, self = this;
     this.palco.buscando(false);
     if (temPrismas) return;
+    /* fin: o carro-tanque enche com a produção do período contra a do mês anterior fechado (cheio se passar de 100%) */
+    if (spec && spec.peca === 'resumo' && TANQUE && x.tanquePct != null) {
+      var dq = raiz.querySelector('.brDialProd svg'), pq = this.box.getBoundingClientRect();
+      if (dq && dq.getBoundingClientRect().width > 20) {
+        var qq = dq.getBoundingClientRect(), fo = qq.height * 0.08;
+        this.palco.enquadrar({ x: Math.max(6, qq.left - pq.left - qq.width * 0.06), y: qq.top - pq.top - fo, w: Math.min(pq.width - 12, qq.width * 1.12), h: qq.height + 2 * fo });
+        this.palco.share(0, { animar: false });
+        var pctT = x.tanquePct;
+        this.palco.carro(this.carroTipo).then(function () { if (self.vez === vez && self.ok) self.palco.share(pctT, { animar: true }); });
+        this.formou = 'carro'; return;
+      }
+    }
     if (spec && spec.peca === 'anel') {
       var d = spec.dados || {}, sh = num(resolver(x.conj, d.share)), dial = raiz.querySelector('.brDial'), pr = this.box.getBoundingClientRect();
       var ant = d.anterior ? num(resolver(x.conj, d.anterior)) : null, tanque = dial && dial.querySelector('svg');
@@ -910,6 +925,171 @@
     var trs = el.querySelectorAll('tbody tr');
     return { atualizar: function (t) { trs.forEach(function (r, i) { var k = saida((t - i * 140) / 450); r.style.opacity = String(k); r.style.transform = 'translateY(' + ((1 - k) * 10).toFixed(1) + 'px)'; }); } };
   };
+
+  /* fin início (23/12, Luis): a resposta em reais. "resumo" abre com produção e receita em números grandes e, embaixo, retorno,
+     seguro e retorno médio, cada um com a variação em R$ e em % contra o período que o servidor diz. "detalhe" é a tabela
+     completa (ordenável, com a linha de total), que abre o nível seguinte ao tocar numa linha: loja → vendedores → contratos.
+     Nos contratos, só os últimos 8 caracteres do chassi; nada de cliente. Número que não existe no corte: "não disponível". */
+  var FIN_NOME = { producao: 'Produção', receita: 'Receita', retorno: 'Retorno', seguro: 'Seguro', retorno_medio_pct: 'Retorno médio',
+    retorno_medio_rs: 'Retorno médio por contrato', ticket_medio: 'Ticket médio', contratos: 'Contratos', parcela_media: 'Parcela média',
+    prazo_medio: 'Prazo médio', vendas: 'Vendas', share: 'Share', financiadas: 'Financiadas', chassi8: 'Chassi', data: 'Data', modelo: 'Modelo',
+    banco: 'Banco', plano: 'Plano', parcela: 'Parcela', prazo: 'Prazo', vendedor: 'Vendedor', loja: 'Loja', penetracao_pct: 'Penetração do seguro',
+    var_receita: 'Var. receita', seguro_contratos: 'Com seguro', seguro_medio: 'Seguro médio', penetracao_seguro_pct: 'Penetração do seguro',
+    balao: 'Balão', mes: 'Mês', contrato: 'Contrato', departamento: 'Departamento', familia: 'Modelo' };
+  function finNome(k) { return (UNIDADES[k] && UNIDADES[k].rotulo) || FIN_NOME[k] || k; }
+  function finFmt(k, v) {
+    if (k === 'data' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(8, 10) + '/' + v.slice(5, 7);
+    if (typeof v === 'string') return esc(v);
+    if (v == null || isNaN(v)) return '—';
+    var u = unidadeDe(k);
+    if (k === 'var_receita') return (v > 0 ? '+' : '') + moeda(v);
+    if (u === 'R$' || FIN_RS.test(k)) return moeda(v);
+    if (u === '%' || /_pct$|^share$/.test(k)) return pc(v);
+    if (u === 'meses' || /^prazo/.test(k)) return decimal1(v) + (u === 'meses' || /^prazo/.test(k) ? ' meses' : '');
+    return inteiro(v);
+  }
+  function finVar(k, it) {
+    var a = num(it['ant_' + k]), v = num(it[k]), d = num(it['var_' + k]), p = num(it['varpct_' + k]);
+    if (d == null && a != null && v != null) d = v - a;
+    if (d == null) return '';
+    var sobe = d > 0, cai = d < 0, sinal = sobe ? '+' : (cai ? '−' : '');
+    var dTxt = /_pct$|^share$/.test(k) ? pontosPp(d) : sinal + finFmt(k, Math.abs(d)).replace(/^−/, '');
+    return '<span class="brFinVar' + (cai ? ' brCaiu' : '') + '">' + seta(v, a) + '<span>' + dTxt + (p != null && !/_pct$|^share$/.test(k) ? ' (' + (p > 0 ? '+' : (p < 0 ? '−' : '')) + pc(Math.abs(p)) + ')' : '') + '</span></span>';
+  }
+  PECAS.resumo = function (el, c, x) {
+    var d = c.dados || {}, it = resolver(x.conj, d.base) || {}, nd = {};
+    (Array.isArray(d.indisponivel) ? d.indisponivel : []).forEach(function (k) { nd[k] = 1; });
+    var grandes = d.grandes || ['producao', 'receita'], menores = d.menores || ['retorno', 'seguro', 'retorno_medio_pct'];
+    var bloco = function (k, grande) {
+      var semDado = nd[k] || it[k] == null;
+      return '<div class="brFinItem' + (grande ? ' brFinGrande' : '') + '"><span class="brFinRot">' + esc(finNome(k)) + (k === 'retorno_medio_pct' ? ' <small>(com seguro)</small>' : '') + '</span>' +
+        '<b class="brFinValor" data-k="' + esc(k) + '">' + (semDado ? 'não disponível' : finFmt(k, 0)) + '</b>' + (semDado ? '' : finVar(k, it)) + '</div>';
+    };
+    var tq = d.tanque && num(resolver(x.conj, d.tanque.valor)) != null && num(resolver(x.conj, d.tanque.base)) ? d.tanque : null;
+    el.innerHTML = '<div class="brFin">' + tituloHtml(c) +
+      '<div class="brFinGrandes">' + grandes.map(function (k) { return bloco(k, true); }).join('') + '</div>' +
+      (tq ? '<div class="brFinTanque">' + dialHtml('brDialMedio brDialVermelho brDialProd') + '<p class="brFinTanqueLeg"></p></div>' : '') +
+      '<div class="brFinMenores">' + menores.map(function (k) { return bloco(k, false); }).join('') + '</div>' +
+      (d.contra ? '<p class="brFinContra">' + esc(d.contra) + '</p>' : '') + '</div>';
+    if (tq) {
+      var pv = num(resolver(x.conj, tq.valor)), pb = num(resolver(x.conj, tq.base)), pct = pv / pb * 100;
+      var leg = el.querySelector('.brFinTanqueLeg'), dv = el.querySelector('.brDialProd');
+      leg.textContent = (tq.legenda || 'Produção contra a do mês anterior fechado') + ': ' + pc(pct) + (pct > 100 ? ' — passou ' + pc(pct - 100) : '');
+      if (dv) { var sm = dv.querySelector('small'); if (sm) sm.textContent = ''; }
+      x.tanquePct = Math.min(100, pct);
+    }
+    var vals = [].map.call(el.querySelectorAll('[data-k]'), function (b) { var k = b.getAttribute('data-k'); return { b: b, k: k, v: nd[k] ? null : num(it[k]) }; });
+    var dial = el.querySelector('.brDialProd');
+    return { atualizar: function (t) {
+      var q = saida(t / 1100);
+      vals.forEach(function (o, i) { if (o.v == null) return; var qq = saida((t - i * 90) / 1100); o.b.textContent = finFmt(o.k, /_pct$/.test(o.k) ? Math.round(o.v * qq * 10) / 10 : o.v * qq); });
+      if (dial && x.tanquePct != null) setDial(dial, x.tanquePct * q);
+    } };
+  };
+  function finAchatar(l) {
+    if (!l || typeof l !== 'object') return {};
+    if (!l.valores) return l;
+    var it = { chave: l.chave, rotulo: l.rotulo, abre: l.abre, estimativa: l.estimativa };
+    Object.keys(l.valores).forEach(function (k) { it[k] = l.valores[k]; });
+    Object.keys(l.anterior || {}).forEach(function (k) { it['ant_' + k] = l.anterior[k]; });
+    Object.keys(l.variacao || {}).forEach(function (k) { var vr = l.variacao[k]; if (vr && typeof vr === 'object') { if (vr.abs != null) it['var_' + k] = vr.abs; if (vr.pct != null) it['varpct_' + k] = vr.pct; } });
+    return it;
+  }
+  PECAS.detalhe = function (el, c, x) {
+    var d = c.dados || {};
+    var nivel0 = { titulo: c.titulo || 'Detalhe', corte: d.corte || '', linhas: (resolver(x.conj, d.serie) || []).map(finAchatar),
+      total: d.total ? finAchatar(resolver(x.conj, d.total)) : null, colunas: d.colunas || ['contratos', 'producao', 'ticket_medio', 'retorno', 'retorno_medio_pct', 'seguro', 'receita', 'share'],
+      indisponivel: d.indisponivel || [], caminho: [], nomes: x.nomes, destaques: [].concat(c.destaques || [], c.destaque ? [c.destaque] : []).map(String) };
+    var pilha = [nivel0], ord = { k: d.ordem_natural ? null : (d.ordem || 'receita'), desc: !d.crescente }, ocupado = false;
+    var pedidoId = x.sessao && (x.sessao.pedidoId || x.sessao.pedido_id);
+    function nomeLin(it) {
+      var N = pilha[pilha.length - 1];
+      if (it.chassi8) return '…' + String(it.chassi8).slice(-8);
+      if (N && N.corte === 'contrato') return String(it.rotulo || '').slice(0, 12);
+      return nomeItem(it, (N && N.nomes) || x.nomes);
+    }
+    function desenhar() {
+      var N = pilha[pilha.length - 1], nd = {}; (N.indisponivel || []).forEach(function (k) { nd[k] = 1; });
+      var cols = N.colunas.filter(function (k) { return k !== 'chassi8'; });
+      var linhas = ord.k == null ? N.linhas.slice() : N.linhas.slice().sort(function (a, b) {
+        var va = a[ord.k], vb = b[ord.k];
+        if (typeof va === 'string' || typeof vb === 'string') return (ord.desc ? -1 : 1) * String(va || '').localeCompare(String(vb || ''), 'pt-BR');
+        return (ord.desc ? -1 : 1) * ((num(va) == null ? -Infinity : va) - (num(vb) == null ? -Infinity : vb));
+      });
+      var cel = function (k, it) { return nd[k] ? '<td data-r="' + esc(finNome(k)) + '" class="brND">não disponível</td>' : '<td data-r="' + esc(finNome(k)) + '">' + finFmt(k, it[k]) + '</td>'; };
+      var migalha = pilha.map(function (n, i) { return i < pilha.length - 1 ? '<button type="button" class="brDetMig" data-n="' + i + '">' + esc(n.titulo) + '</button>' : '<span>' + esc(n.titulo) + '</span>'; }).join('<i aria-hidden="true">›</i>');
+      el.innerHTML = '<div class="brDet">' + '<div class="brTitulo"><h2>' + esc(N.titulo) + '</h2></div>' +
+        (pilha.length > 1 ? '<nav class="brDetNav" aria-label="Níveis">' + migalha + '</nav>' : '') +
+        '<div class="brDetCorpo"><table><thead><tr><th scope="col">' + esc(finNome(N.corte) || 'Nome') + '</th>' +
+        cols.map(function (k) { return '<th scope="col"><button type="button" class="brDetOrd' + (ord.k === k ? ' brDetOrdAtiva' : '') + '" data-k="' + esc(k) + '" aria-sort="' + (ord.k === k ? (ord.desc ? 'descending' : 'ascending') : 'none') + '">' + esc(finNome(k)) + (ord.k === k ? (ord.desc ? ' ↓' : ' ↑') : '') + '</button></th>'; }).join('') +
+        '</tr></thead><tbody>' + linhas.map(function (it, i) {
+          var abre = !!it.abre && !!pedidoId;
+          var dst = (N.destaques || []).indexOf(String(it.chave)) >= 0;
+          return '<tr' + (abre || dst ? ' class="' + (abre ? 'brDetAbre' : '') + (dst ? ' brDetDest' : '') + '"' : '') + (abre ? ' tabindex="0" role="button" aria-label="Abrir ' + esc(nomeLin(it)) + '" data-i="' + N.linhas.indexOf(it) + '"' : '') + '><th scope="row"><span class="brTabNome">' + esc(nomeLin(it)) + '</span>' +
+            (abre ? '<span class="brDetSeta" aria-hidden="true">›</span>' : '') + '</th>' + cols.map(function (k) { return cel(k, it); }).join('') + '</tr>';
+        }).join('') + '</tbody>' +
+        (N.total ? '<tfoot><tr><th scope="row">Total</th>' + cols.map(function (k) { return cel(k, N.total); }).join('') + '</tr></tfoot>' : '') +
+        '</table></div><p class="brDetDica brSalDica" hidden></p>' + (N.nota ? '<p class="brNotaCena">' + esc(N.nota) + '</p>' : '') + '<p class="brDetMsg" hidden></p></div>';
+      [].forEach.call(el.querySelectorAll('.brDetOrd'), function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-k'); ord = { k: k, desc: ord.k === k ? !ord.desc : true }; desenhar(); }); });
+      [].forEach.call(el.querySelectorAll('.brDetMig'), function (b) { b.addEventListener('click', function () { pilha = pilha.slice(0, +b.getAttribute('data-n') + 1); desenhar(); }); });
+      [].forEach.call(el.querySelectorAll('.brDetAbre'), function (tr) {
+        var ir = function () { abrir(N.linhas[+tr.getAttribute('data-i')]); };
+        tr.addEventListener('click', ir);
+        tr.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
+      });
+      ajustarNomes(el);
+      encaixarDet(el);
+    }
+    var aoMudarDet = function () { if (!el.isConnected) { window.removeEventListener('resize', aoMudarDet); return; } encaixarDet(el); };
+    window.addEventListener('resize', aoMudarDet);
+    // a nota e os avisos da cena entram depois da peça e encolhem o espaço: refaz o encaixe quando a altura da peça muda
+    if (window.ResizeObserver) {
+      var altAnt = -1, pend = 0;
+      var ro = new ResizeObserver(function () {
+        if (!el.isConnected) { ro.disconnect(); return; }
+        var a = Math.round(el.getBoundingClientRect().height); if (Math.abs(a - altAnt) < 2) return; altAnt = a;
+        cancelAnimationFrame(pend); pend = requestAnimationFrame(function () { encaixarDet(el); });
+      });
+      ro.observe(el); if (el.parentElement) ro.observe(el.parentElement);
+    }
+    setTimeout(function () { if (el.isConnected) encaixarDet(el); }, 400);
+    function abrir(it) {
+      if (ocupado || !it || !pedidoId || !provider.detalhe) return;
+      var N = pilha[pilha.length - 1], cam = N.caminho.concat([{ corte: N.corte, chave: it.chave }]);
+      var msg = el.querySelector('.brDetMsg'); ocupado = true; if (msg) { msg.hidden = false; msg.textContent = 'Abrindo ' + nomeLin(it) + '…'; }
+      provider.detalhe(pedidoId, cam).then(function (r) {
+        ocupado = false;
+        if (!r || r.erro || r.recusa || !Array.isArray(r.linhas)) { if (msg) { msg.hidden = false; msg.textContent = (r && (r.texto || r.mensagem)) || 'Não foi possível abrir este nível agora.'; } return; }
+        var corteN = r.nivel === 'contrato' ? 'contrato' : (r.corte || it.abre);
+        var notaN = r.nivel === 'contrato' ? (r.n > (r.linhas || []).length ? 'Mostrando ' + inteiro(r.linhas.length) + ' de ' + inteiro(r.n) + ' contratos.' : '') + ' Contrato pelos 8 últimos caracteres do chassi.' : '';
+        pilha.push({ titulo: r.titulo || nomeLin(it), corte: corteN, linhas: r.linhas.map(finAchatar), total: r.total ? finAchatar(r.total) : null,
+          colunas: r.colunas || N.colunas, indisponivel: r.indisponivel || [], caminho: cam, nota: (r.nota || notaN).trim(), nomes: r.nomes || {}, destaques: [] });
+        ord = { k: r.ordem || (corteN === 'contrato' ? 'producao' : (ord.k || 'receita')), desc: true };
+        desenhar();
+      }, function () { ocupado = false; if (msg) { msg.hidden = false; msg.textContent = 'Não foi possível abrir este nível agora.'; } });
+    }
+    desenhar();
+    return { atualizar: noop, interativa: true };
+  };
+  /* a tabela de detalhe mostra só linhas (cartões, no celular) inteiras; o resto fica na rolagem, com a dica embaixo */
+  function encaixarDet(el) {
+    var box = el.querySelector('.brDetCorpo'), dica = el.querySelector('.brDetDica'); if (!box) return;
+    box.style.maxHeight = '';
+    var rows = box.querySelectorAll('tbody tr'), foot = box.querySelector('tfoot');
+    box.scrollTop = 0;
+    // a dica entra antes de medir: ela ocupa lugar embaixo e encolhe a caixa
+    var dicaHtml = function (faltam) { return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Role a tabela para ver ' + (faltam > 0 ? (faltam === 1 ? 'a outra linha' : 'as outras ' + inteiro(faltam) + ' linhas') + ' e o total' : 'o total') + '</span>'; };
+    if (dica) { dica.innerHTML = dicaHtml(rows.length); dica.hidden = false; }
+    if (box.scrollHeight <= box.clientHeight + 1) { if (dica) dica.hidden = true; if (box.scrollHeight <= box.clientHeight + 1) return; }
+    // medido na tela (com margens entre cartões e qualquer escala da animação): corta depois da última linha que cabe inteira
+    var B = box.getBoundingClientRect(), esc = box.offsetHeight ? B.height / box.offsetHeight : 1, lim = B.height, fim = 0, n = 0;
+    for (var i = 0; i < rows.length; i++) { var b = rows[i].getBoundingClientRect().bottom - B.top; if (b > lim - 2) break; fim = b; n++; }
+    if (n < 1 && rows.length) { fim = rows[0].getBoundingClientRect().bottom - B.top; n = 1; }
+    box.style.maxHeight = Math.floor(fim / (esc || 1)) + 'px';
+    var faltam = rows.length - n;
+    if (dica) { dica.innerHTML = dicaHtml(faltam); dica.hidden = false; }
+  }
+  /* fin fim */
 
   /* brn início: salário em bloco próprio. Os valores vêm de brn_salario_tela (o banco confere quem pode ver e registra a
      abertura sem valor); ficam só na memória desta tela: nunca vão para a voz, a IA, o PowerPoint ou o servidor de cache. */
@@ -1921,10 +2101,47 @@
   // casa decimal e o PowerPoint em português mostra vírgula (44,8%). Para inteiros, o ponto de milhar vai escrito no
   // próprio código ("1.211" em qualquer idioma do Office).
   var FMT_INT = '[>=1000000]#"."###"."##0;[>=1000]#"."##0;0', FMT_PCT = '0.0"%"', FMT_PCT_EIXO = '0"%"';
-  function fmtCod(m) { var u = unidadeDe(m); return m === 'share' || u === '%' ? FMT_PCT : (u === 'R$' ? '[>=1000000]"R$ "#"."###"."##0;[>=1000]"R$ "#"."##0;"R$ "0' : FMT_INT); }   /* brn */
+  function fmtCod(m) { var u = unidadeDe(m) || (FIN_RS.test(m) ? 'R$' : null); return m === 'share' || u === '%' ? FMT_PCT : (u === 'R$' ? '[>=1000000]"R$ "#"."###"."##0;[>=1000]"R$ "#"."##0;"R$ "0' : FMT_INT); }   /* brn */
   function pptPeca(P, sl, c, conj, nomes, A, K) {
     var d = c.dados || {};
     if (c.peca === 'salario') return;   /* brn: salário nunca vai para o PowerPoint */
+    if (c.peca === 'resumo') {   /* fin: produção e receita grandes; retorno, seguro e retorno médio com a variação */
+      var itR = resolver(conj, d.base) || {}, ndR = {}; (d.indisponivel || []).forEach(function (k) { ndR[k] = 1; });
+      var vT = function (k) { return ndR[k] || itR[k] == null ? 'não disponível' : finFmt(k, itR[k]); };
+      var varT = function (k) { var dv = num(itR['var_' + k]), pv = num(itR['varpct_' + k]); if (dv == null) return ''; return (/_pct$/.test(k) ? pontosPp(dv) : (dv > 0 ? '+' : (dv < 0 ? '−' : '')) + moeda(Math.abs(dv))) + (pv != null && !/_pct$/.test(k) ? ' (' + (pv > 0 ? '+' : (pv < 0 ? '−' : '')) + pc(Math.abs(pv)) + ')' : ''); };
+      (d.grandes || ['producao', 'receita']).forEach(function (k, i) {
+        var xx = A.x + i * (A.w / 2);
+        sl.addText(finNome(k).toUpperCase(), { x: xx, y: A.y, w: A.w / 2 - 0.2, h: 0.4, fontFace: K.TXT, fontSize: 16, color: K.CINZA, charSpacing: 2 });
+        sl.addText(vT(k), { x: xx, y: A.y + 0.35, w: A.w / 2 - 0.2, h: 1.1, fontFace: K.TIT, fontSize: 54, bold: true, color: K.BRANCO });
+        var vr = varT(k); if (vr) sl.addText(vr + (d.contra ? '' : ''), { x: xx, y: A.y + 1.45, w: A.w / 2 - 0.2, h: 0.4, fontFace: K.TXT, fontSize: 16, color: /^−/.test(vr) ? 'FF4052' : K.BRANCO });
+      });
+      var ms = d.menores || ['retorno', 'seguro', 'retorno_medio_pct'];
+      ms.forEach(function (k, i) {
+        var xx = A.x + i * (A.w / ms.length);
+        sl.addText(finNome(k).toUpperCase() + (k === 'retorno_medio_pct' ? ' (COM SEGURO)' : ''), { x: xx, y: A.y + 2.2, w: A.w / ms.length - 0.2, h: 0.4, fontFace: K.TXT, fontSize: 13, color: K.CINZA });
+        sl.addText(vT(k), { x: xx, y: A.y + 2.55, w: A.w / ms.length - 0.2, h: 0.7, fontFace: K.TIT, fontSize: 32, bold: true, color: K.BRANCO });
+        var vr2 = varT(k); if (vr2) sl.addText(vr2, { x: xx, y: A.y + 3.25, w: A.w / ms.length - 0.2, h: 0.4, fontFace: K.TXT, fontSize: 14, color: /^−/.test(vr2) ? 'FF4052' : K.BRANCO });
+      });
+      if (d.contra) sl.addText(d.contra, { x: A.x, y: A.y + 3.85, w: A.w, h: 0.45, fontFace: K.TXT, fontSize: 13, color: K.CINZA });
+      return;
+    }
+    if (c.peca === 'detalhe') {   /* fin: a tabela completa (até 14 linhas + total), nos mesmos valores da tela */
+      var itsD = (resolver(conj, d.serie) || []).map(finAchatar), totD = d.total ? finAchatar(resolver(conj, d.total)) : null, ndD = {};
+      (d.indisponivel || []).forEach(function (k) { ndD[k] = 1; });
+      var kD = d.ordem_natural ? null : (d.ordem || 'receita');
+      if (kD) itsD.sort(function (a, b) { return (d.crescente ? 1 : -1) * ((num(a[kD]) || 0) - (num(b[kD]) || 0)); });
+      var mais = Math.max(0, itsD.length - 14); itsD = itsD.slice(0, 14);
+      var colsD = (d.colunas || ['contratos', 'producao', 'retorno', 'seguro', 'receita', 'share']).slice(0, 8);
+      var cabD = { fill: { color: K.ESCURO }, color: K.CINZA, fontFace: K.TXT, fontSize: 11, bold: true };
+      var celD = function (k, it, op) { return { text: ndD[k] ? 'não disponível' : finFmt(k, it[k]), options: Object.assign({}, op, { align: 'right' }) }; };
+      var rowsD = [[{ text: finNome(d.corte) || '', options: cabD }].concat(colsD.map(function (k) { return { text: finNome(k), options: Object.assign({ align: 'right' }, cabD) }; }))];
+      itsD.forEach(function (it) { var op = { fontFace: K.TXT, fontSize: 11, color: K.BRANCO, fill: { color: K.PRETO } }; rowsD.push([{ text: nomeItem(it, nomes), options: op }].concat(colsD.map(function (k) { return celD(k, it, op); }))); });
+      if (totD) { var opT = { fontFace: K.TXT, fontSize: 11, color: K.BRANCO, bold: true, fill: { color: K.ESCURO } }; rowsD.push([{ text: 'Total', options: opT }].concat(colsD.map(function (k) { return celD(k, totD, opT); }))); }
+      var wN = 2.2, wC = (A.w - wN) / colsD.length;
+      sl.addTable(rowsD, { x: A.x, y: A.y - 0.2, w: A.w, colW: [wN].concat(colsD.map(function () { return wC; })), border: { type: 'solid', pt: 0.5, color: '333333' }, rowH: 0.27, autoPage: false });
+      if (mais) sl.addText('E mais ' + inteiro(mais) + ' linhas na tela do Portal.', { x: A.x, y: A.y + 0.27 * rowsD.length, w: A.w, h: 0.3, fontFace: K.TXT, fontSize: 11, color: K.CINZA });
+      return;
+    }
     var base = { x: A.x, y: A.y, w: A.w, h: A.h, catAxisLabelColor: K.BRANCO, valAxisLabelColor: K.CINZA, catAxisLabelFontFace: K.TXT, valAxisLabelFontFace: K.TXT,
       catAxisLabelFontSize: 12, valAxisLabelFontSize: 11, valGridLine: { color: '2A2A2A', size: 0.5 }, catAxisLineShow: true, catAxisLineColor: '444444', lang: 'pt-BR',
       showValue: true, dataLabelColor: K.BRANCO, dataLabelFontFace: K.TXT, dataLabelFontSize: 11, showLegend: false, legendColor: K.BRANCO, legendFontFace: K.TXT, legendFontSize: 12 };
