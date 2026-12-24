@@ -1002,6 +1002,10 @@
       indisponivel: d.indisponivel || [], caminho: [], nomes: x.nomes, destaques: [].concat(c.destaques || [], c.destaque ? [c.destaque] : []).map(String) };
     var pilha = [nivel0], ord = { k: d.ordem_natural ? null : (d.ordem || 'receita'), desc: !d.crescente }, ocupado = false;
     var pedidoId = x.sessao && (x.sessao.pedidoId || x.sessao.pedido_id);
+    /* 24/12: a cena é remontada quando a tela muda de tamanho (girar o celular, redimensionar a janela); o nível aberto e a ordem
+       ficam guardados na sessão desta resposta e voltam iguais (uma resposta nova começa do nível 0) */
+    var memDet = x.sessao ? (x.sessao.detEstado = x.sessao.detEstado || {}) : null, chaveDet = 'det:' + (c.titulo || '') + ':' + (d.serie || '');
+    if (memDet && memDet[chaveDet]) { pilha = memDet[chaveDet].pilha; ord = memDet[chaveDet].ord; }
     function nomeLin(it) {
       var N = pilha[pilha.length - 1];
       if (it.chassi8) return '…' + String(it.chassi8).slice(-8);
@@ -1009,6 +1013,7 @@
       return nomeItem(it, (N && N.nomes) || x.nomes);
     }
     function desenhar() {
+      if (memDet) memDet[chaveDet] = { pilha: pilha, ord: ord };
       var N = pilha[pilha.length - 1], nd = {}; (N.indisponivel || []).forEach(function (k) { nd[k] = 1; });
       var cols = N.colunas.filter(function (k) { return k !== 'chassi8'; });
       var linhas = ord.k == null ? N.linhas.slice() : N.linhas.slice().sort(function (a, b) {
