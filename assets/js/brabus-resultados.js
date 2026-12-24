@@ -1086,7 +1086,8 @@
   /* a tabela de detalhe mostra só linhas (cartões, no celular) inteiras; o resto fica na rolagem, com a dica embaixo */
   function encaixarDet(el) {
     var box = el.querySelector('.brDetCorpo'), dica = el.querySelector('.brDetDica'); if (!box) return;
-    box.style.maxHeight = '';
+    var cel = el.closest('.brCena > *') || el; cel.classList.remove('brDetCresce');
+    box.style.maxHeight = ''; box.style.minHeight = ''; box.style.flex = '';
     var rows = box.querySelectorAll('tbody tr'), foot = box.querySelector('tfoot');
     box.scrollTop = 0;
     // a dica entra antes de medir: ela ocupa lugar embaixo e encolhe a caixa
@@ -1096,8 +1097,12 @@
     // medido na tela (com margens entre cartões e qualquer escala da animação): corta depois da última linha que cabe inteira
     var B = box.getBoundingClientRect(), esc = box.offsetHeight ? B.height / box.offsetHeight : 1, lim = B.height, fim = 0, n = 0;
     for (var i = 0; i < rows.length; i++) { var b = rows[i].getBoundingClientRect().bottom - B.top; if (b > lim - 2) break; fim = b; n++; }
-    if (n < 1 && rows.length) { fim = rows[0].getBoundingClientRect().bottom - B.top; n = 1; }
-    box.style.maxHeight = Math.floor(fim / (esc || 1)) + 'px';
+    // 24/12: nem um cartão cabe (celular estreito com o painel do fim aberto): a caixa cresce até o 1º cartão inteiro,
+    // em vez de mostrar meio cartão; o resto continua na rolagem
+    var cresce = n < 1 && rows.length;
+    if (cresce) { fim = rows[0].getBoundingClientRect().bottom - B.top; n = 1; }
+    box.style.maxHeight = Math.ceil(fim / (esc || 1)) + 'px';   // ceil: a borda de baixo do cartão nunca fica meio pixel fora
+    if (cresce) { box.style.minHeight = Math.ceil(fim / (esc || 1)) + 'px'; box.style.flex = '0 0 auto'; cel.classList.add('brDetCresce'); }
     var faltam = rows.length - n;
     if (dica) { dica.innerHTML = dicaHtml(faltam); dica.hidden = false; }
   }
