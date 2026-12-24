@@ -1056,17 +1056,17 @@
     function abrir(it) {
       if (ocupado || !it || !pedidoId || !provider.detalhe) return;
       var N = pilha[pilha.length - 1], cam = N.caminho.concat([{ corte: N.corte, chave: it.chave }]);
-      var msg = el.querySelector('.brDetMsg'); ocupado = true; if (msg) { msg.hidden = false; msg.textContent = 'Abrindo ' + nomeLin(it) + '…'; }
+      var msg = el.querySelector('.brDetMsg'); ocupado = true; if (msg) { msg.hidden = false; msg.textContent = 'Abrindo ' + nomeLin(it) + '…'; encaixarDet(el); }
       provider.detalhe(pedidoId, cam).then(function (r) {
         ocupado = false;
-        if (!r || r.erro || r.recusa || !Array.isArray(r.linhas)) { if (msg) { msg.hidden = false; msg.textContent = (r && (r.texto || r.mensagem)) || 'Não foi possível abrir este nível agora.'; } return; }
+        if (!r || r.erro || r.recusa || !Array.isArray(r.linhas)) { if (msg) { msg.hidden = false; msg.textContent = (r && (r.texto || r.mensagem)) || 'Não foi possível abrir este nível agora.'; encaixarDet(el); } return; }
         var corteN = r.nivel === 'contrato' ? 'contrato' : (r.corte || it.abre);
         var notaN = r.nivel === 'contrato' ? (r.n > (r.linhas || []).length ? 'Mostrando ' + inteiro(r.linhas.length) + ' de ' + inteiro(r.n) + ' contratos.' : '') + ' Contrato pelos 8 últimos caracteres do chassi.' : '';
         pilha.push({ titulo: r.titulo || nomeLin(it), corte: corteN, linhas: r.linhas.map(finAchatar), total: r.total ? finAchatar(r.total) : null,
           colunas: r.colunas || N.colunas, indisponivel: r.indisponivel || [], caminho: cam, nota: (r.nota || notaN).trim(), nomes: r.nomes || {}, destaques: [] });
         ord = { k: r.ordem || (corteN === 'contrato' ? 'producao' : (ord.k || 'receita')), desc: true };
         desenhar();
-      }, function () { ocupado = false; if (msg) { msg.hidden = false; msg.textContent = 'Não foi possível abrir este nível agora.'; } });
+      }, function () { ocupado = false; if (msg) { msg.hidden = false; msg.textContent = 'Não foi possível abrir este nível agora.'; encaixarDet(el); } });
     }
     desenhar();
     return { atualizar: noop, interativa: true };
