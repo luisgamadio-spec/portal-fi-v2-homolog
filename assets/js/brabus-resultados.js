@@ -39,14 +39,21 @@
   /* brn início: números com a unidade do catálogo (conjuntos.unidades: código → {rotulo, unidade}) */
   var UNIDADES = {};
   function unidadeDe(m) { return UNIDADES[m] && UNIDADES[m].unidade; }
-  function moeda(v) { if (v == null || isNaN(v)) return '—'; var a = Math.abs(v); return (v < 0 ? '−' : '') + 'R$ ' + (a >= 100 ? inteiro(a) : a.toFixed(2).replace('.', ',')); }
+  // R$ sempre com o valor completo (Luis 24/12): nunca "mil"/"milhões". Números grandes e legenda sem centavos;
+  // tabelas e PowerPoint com centavos (cent = true): R$ 136.000,00.
+  var NF_CENT = (function () { try { return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } catch (e) { return null; } })();
+  function moeda(v, cent) {
+    if (v == null || isNaN(v)) return '—'; var a = Math.abs(v);
+    var txt = cent ? (NF_CENT ? NF_CENT.format(a) : a.toFixed(2).replace('.', ',')) : (a >= 1 ? inteiro(a) : a.toFixed(2).replace('.', ','));
+    return (v < 0 ? '−' : '') + 'R$ ' + txt;
+  }
   function pontosPp(v) { if (v == null || isNaN(v)) return '—'; var r = Math.round(v * 10) / 10; return (r > 0 ? '+' : (r < 0 ? '−' : '')) + String(Math.abs(r)).replace('.', ',') + ' p.p.'; }
   function decimal1(v) { if (v == null || isNaN(v)) return '—'; var r = Math.round(v * 10) / 10; return String(r).replace('.', ','); }
   var FIN_RS = /^(producao|receita|retorno|seguro|var_receita|ticket_medio|retorno_medio_rs|parcela_media|parcela|seguro_medio|balao|est_receita)$/;   /* fin */
-  function fmt(medida, v) {
+  function fmt(medida, v, cent) {
     var u = unidadeDe(medida) || (FIN_RS.test(medida) ? 'R$' : null);
     if (medida === 'share' || u === '%') return pc(v);
-    if (u === 'R$') return moeda(v);
+    if (u === 'R$') return moeda(v, cent);
     if (u === 'pontos') return pontosPp(v);
     if (u === 'meses' || u === 'dias' || u === 'pts') return decimal1(v);
     return inteiro(v);
@@ -920,7 +927,7 @@
       linhas.map(function (it, i) {
         var eh = !!dests[String(it.chave)];
         return '<tr class="' + (eh ? 'brLinhaDest' : '') + '"><th scope="row"><span class="brTabNome"' + nomeAttr(nomeItem(it, x.nomes), nomeCompleto(it, x.nomes)) + '>' + esc(nomeItem(it, x.nomes)) + '</span>' + (it.empatado ? '<span class="brSelo">EMPATE</span>' : '') + '</th>' +
-          cols.map(function (k) { return '<td>' + fmt(k, it[k]) + '</td>'; }).join('') + '</tr>';
+          cols.map(function (k) { return '<td>' + fmt(k, it[k], true) + '</td>'; }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>';
     var trs = el.querySelectorAll('tbody tr');
     return { atualizar: function (t) { trs.forEach(function (r, i) { var k = saida((t - i * 140) / 450); r.style.opacity = String(k); r.style.transform = 'translateY(' + ((1 - k) * 10).toFixed(1) + 'px)'; }); } };
@@ -937,13 +944,13 @@
     var_receita: 'Var. receita', seguro_contratos: 'Com seguro', seguro_medio: 'Seguro médio', penetracao_seguro_pct: 'Penetração do seguro',
     balao: 'Balão', mes: 'Mês', contrato: 'Contrato', departamento: 'Departamento', familia: 'Modelo' };
   function finNome(k) { return (UNIDADES[k] && UNIDADES[k].rotulo) || FIN_NOME[k] || k; }
-  function finFmt(k, v) {
+  function finFmt(k, v, cent) {
     if (k === 'data' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(8, 10) + '/' + v.slice(5, 7);
     if (typeof v === 'string') return esc(v);
     if (v == null || isNaN(v)) return '—';
     var u = unidadeDe(k);
-    if (k === 'var_receita') return (v > 0 ? '+' : '') + moeda(v);
-    if (u === 'R$' || FIN_RS.test(k)) return moeda(v);
+    if (k === 'var_receita') return (v > 0 ? '+' : '') + moeda(v, cent);
+    if (u === 'R$' || FIN_RS.test(k)) return moeda(v, cent);
     if (u === '%' || /_pct$|^share$/.test(k)) return pc(v);
     if (u === 'meses' || /^prazo/.test(k)) return decimal1(v) + (u === 'meses' || /^prazo/.test(k) ? ' meses' : '');
     return inteiro(v);
@@ -1021,7 +1028,7 @@
         if (typeof va === 'string' || typeof vb === 'string') return (ord.desc ? -1 : 1) * String(va || '').localeCompare(String(vb || ''), 'pt-BR');
         return (ord.desc ? -1 : 1) * ((num(va) == null ? -Infinity : va) - (num(vb) == null ? -Infinity : vb));
       });
-      var cel = function (k, it) { return nd[k] ? '<td data-r="' + esc(finNome(k)) + '" class="brND">não disponível</td>' : '<td data-r="' + esc(finNome(k)) + '">' + finFmt(k, it[k]) + '</td>'; };
+      var cel = function (k, it) { return nd[k] ? '<td data-r="' + esc(finNome(k)) + '" class="brND">não disponível</td>' : '<td data-r="' + esc(finNome(k)) + '">' + finFmt(k, it[k], true) + '</td>'; };
       var migalha = pilha.map(function (n, i) { return i < pilha.length - 1 ? '<button type="button" class="brDetMig" data-n="' + i + '">' + esc(n.titulo) + '</button>' : '<span>' + esc(n.titulo) + '</span>'; }).join('<i aria-hidden="true">›</i>');
       el.innerHTML = '<div class="brDet">' + '<div class="brTitulo"><h2>' + esc(N.titulo) + '</h2></div>' +
         (pilha.length > 1 ? '<nav class="brDetNav" aria-label="Níveis">' + migalha + '</nav>' : '') +
@@ -2106,14 +2113,14 @@
   // casa decimal e o PowerPoint em português mostra vírgula (44,8%). Para inteiros, o ponto de milhar vai escrito no
   // próprio código ("1.211" em qualquer idioma do Office).
   var FMT_INT = '[>=1000000]#"."###"."##0;[>=1000]#"."##0;0', FMT_PCT = '0.0"%"', FMT_PCT_EIXO = '0"%"';
-  function fmtCod(m) { var u = unidadeDe(m) || (FIN_RS.test(m) ? 'R$' : null); return m === 'share' || u === '%' ? FMT_PCT : (u === 'R$' ? '[>=1000000]"R$ "#"."###"."##0;[>=1000]"R$ "#"."##0;"R$ "0' : FMT_INT); }   /* brn */
+  function fmtCod(m) { var u = unidadeDe(m) || (FIN_RS.test(m) ? 'R$' : null); return m === 'share' || u === '%' ? FMT_PCT : (u === 'R$' ? '[>=1000000]"R$ "#"."###"."##0.00;[>=1000]"R$ "#"."##0.00;"R$ "0.00' : FMT_INT); }   /* brn */
   function pptPeca(P, sl, c, conj, nomes, A, K) {
     var d = c.dados || {};
     if (c.peca === 'salario') return;   /* brn: salário nunca vai para o PowerPoint */
     if (c.peca === 'resumo') {   /* fin: produção e receita grandes; retorno, seguro e retorno médio com a variação */
       var itR = resolver(conj, d.base) || {}, ndR = {}; (d.indisponivel || []).forEach(function (k) { ndR[k] = 1; });
-      var vT = function (k) { return ndR[k] || itR[k] == null ? 'não disponível' : finFmt(k, itR[k]); };
-      var varT = function (k) { var dv = num(itR['var_' + k]), pv = num(itR['varpct_' + k]); if (dv == null) return ''; return (/_pct$/.test(k) ? pontosPp(dv) : (dv > 0 ? '+' : (dv < 0 ? '−' : '')) + moeda(Math.abs(dv))) + (pv != null && !/_pct$/.test(k) ? ' (' + (pv > 0 ? '+' : (pv < 0 ? '−' : '')) + pc(Math.abs(pv)) + ')' : ''); };
+      var vT = function (k) { return ndR[k] || itR[k] == null ? 'não disponível' : finFmt(k, itR[k], true); };
+      var varT = function (k) { var dv = num(itR['var_' + k]), pv = num(itR['varpct_' + k]); if (dv == null) return ''; return (/_pct$/.test(k) ? pontosPp(dv) : (dv > 0 ? '+' : (dv < 0 ? '−' : '')) + moeda(Math.abs(dv), true)) + (pv != null && !/_pct$/.test(k) ? ' (' + (pv > 0 ? '+' : (pv < 0 ? '−' : '')) + pc(Math.abs(pv)) + ')' : ''); };
       (d.grandes || ['producao', 'receita']).forEach(function (k, i) {
         var xx = A.x + i * (A.w / 2);
         sl.addText(finNome(k).toUpperCase(), { x: xx, y: A.y, w: A.w / 2 - 0.2, h: 0.4, fontFace: K.TXT, fontSize: 16, color: K.CINZA, charSpacing: 2 });
@@ -2138,7 +2145,7 @@
       var mais = Math.max(0, itsD.length - 14); itsD = itsD.slice(0, 14);
       var colsD = (d.colunas || ['contratos', 'producao', 'retorno', 'seguro', 'receita', 'share']).slice(0, 8);
       var cabD = { fill: { color: K.ESCURO }, color: K.CINZA, fontFace: K.TXT, fontSize: 11, bold: true };
-      var celD = function (k, it, op) { return { text: ndD[k] ? 'não disponível' : finFmt(k, it[k]), options: Object.assign({}, op, { align: 'right' }) }; };
+      var celD = function (k, it, op) { return { text: ndD[k] ? 'não disponível' : finFmt(k, it[k], true), options: Object.assign({}, op, { align: 'right' }) }; };
       var rowsD = [[{ text: finNome(d.corte) || '', options: cabD }].concat(colsD.map(function (k) { return { text: finNome(k), options: Object.assign({ align: 'right' }, cabD) }; }))];
       itsD.forEach(function (it) { var op = { fontFace: K.TXT, fontSize: 11, color: K.BRANCO, fill: { color: K.PRETO } }; rowsD.push([{ text: nomeItem(it, nomes), options: op }].concat(colsD.map(function (k) { return celD(k, it, op); }))); });
       if (totD) { var opT = { fontFace: K.TXT, fontSize: 11, color: K.BRANCO, bold: true, fill: { color: K.ESCURO } }; rowsD.push([{ text: 'Total', options: opT }].concat(colsD.map(function (k) { return celD(k, totD, opT); }))); }
@@ -2153,9 +2160,9 @@
     if (c.peca === 'numero') {
       var v = num(resolver(conj, d.valor)), perc = d.formato === 'percentual' || /share$/.test(caminho(d.valor) || '');
       var moeP = d.formato === 'moeda';   /* brn */
-      sl.addText(v == null ? '—' : (moeP ? moeda(v) : (perc ? pc(v) : inteiro(v))), { x: A.x, y: A.y + 0.3, w: A.w, h: 2.2, fontFace: K.TIT, fontSize: 120, bold: true, color: K.BRANCO, align: 'center' });
+      sl.addText(v == null ? '—' : (moeP ? moeda(v, true) : (perc ? pc(v) : inteiro(v))), { x: A.x, y: A.y + 0.3, w: A.w, h: 2.2, fontFace: K.TIT, fontSize: 120, bold: true, color: K.BRANCO, align: 'center' });
       sl.addText(String(trocaMarcadores(d.rotulo || '', nomes)).toUpperCase(), { x: A.x, y: A.y + 2.6, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: K.CINZA, align: 'center', charSpacing: 3 });
-      if (d.comparar_com) { var a2 = num(resolver(conj, d.comparar_com)); sl.addText('contra ' + (moeP ? moeda(a2) : (perc ? pc(a2) : inteiro(a2))) + ' ' + setaTexto(v, a2), { x: A.x, y: A.y + 3.15, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: v < a2 ? 'FF4052' : K.BRANCO, align: 'center' }); }
+      if (d.comparar_com) { var a2 = num(resolver(conj, d.comparar_com)); sl.addText('contra ' + (moeP ? moeda(a2, true) : (perc ? pc(a2) : inteiro(a2))) + ' ' + setaTexto(v, a2), { x: A.x, y: A.y + 3.15, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 18, color: v < a2 ? 'FF4052' : K.BRANCO, align: 'center' }); }
       return;
     }
     if (c.peca === 'anel') {
@@ -2229,7 +2236,7 @@
         var dest = !!dR[String(it.chave)];
         var op = { fontFace: K.TXT, fontSize: 16, color: dest ? 'FF4052' : K.BRANCO, bold: dest, fill: { color: K.PRETO }, lang: 'pt-BR' };
         rows.push([{ text: (c.peca === 'podio' ? (it.posicao || i + 1) + 'º  ' : '') + nomeItem(it, nomes) + (it.empatado ? '  (empate)' : ''), options: op }]
-          .concat(cols.map(function (k) { return { text: fmt(k, it[k]), options: Object.assign({}, op, { align: 'right' }) }; })));
+          .concat(cols.map(function (k) { return { text: fmt(k, it[k], true), options: Object.assign({}, op, { align: 'right' }) }; })));
       });
       sl.addTable(rows, { x: A.x, y: A.y, w: A.w, colW: [A.w - cols.length * 1.7].concat(cols.map(function () { return 1.7; })), border: { type: 'solid', pt: 0.5, color: '333333' }, rowH: 0.55 });
       if (c.peca === 'podio' && its2.filter(function (i) { return i.empatado; }).length >= 2) sl.addText('Desempate pelo maior share.', { x: A.x, y: A.y + 0.55 * (rows.length) + 0.15, w: A.w, h: 0.4, fontFace: K.TXT, fontSize: 14, color: K.CINZA });
