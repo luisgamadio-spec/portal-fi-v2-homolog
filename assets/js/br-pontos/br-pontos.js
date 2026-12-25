@@ -507,7 +507,7 @@ export function criarPalco(container, opcoes = {}) {
       return i;
     }
     fechar() {   // ranks do vermelho: vermelhos primeiro, na ordem de preenchimento
-      if (this.n !== N) console.warn('br-pontos: vagas', this.n, 'de', N);
+      if (this.n > N) console.warn('br-pontos: vagas', this.n, 'de', N);
       while (this.n < N) this.add(0, 0, -30, 0, 10, false);   // nunca deixa ponto sem vaga
       const idx = []; let K = 0;
       for (let i = 0; i < this.n; i++) if (this.red[i]) { idx.push(i); K++; }
@@ -824,8 +824,8 @@ export function criarPalco(container, opcoes = {}) {
     const area = itens.map(r => Math.max(1, r.w * r.h) + 2 * (r.w + r.h) * 4);
     const cont = repartir(N, area);
     itens.forEach((r, b) => {
-      const n = cont[b], red = r.cor === 'vermelho', alpha = r.cor === 'cinza' ? 0.42 : 1, part = r.cor === 'cinza' ? 10 : 9, em = r.destaque ? 0.6 : 0, g = gid(r.id);
-      const per = 2 * (r.w + r.h), nBorda = Math.round(n * Math.min(0.45, (per * 4) / area[b] + 0.12));
+      const n = Math.min(cont[b], Math.max(24, Math.round(r.w * r.h * 1.0))), red = r.cor === 'vermelho', alpha = r.cor === 'cinza' ? 0.42 : 1, part = r.cor === 'cinza' ? 10 : 9, em = r.destaque ? 0.6 : 0, g = gid(r.id);
+      const per = 2 * (r.w + r.h), nBorda = Math.round(n * Math.min(0.2, (per * 1.5) / area[b] + 0.05));
       for (let j = 0; j < n; j++) {
         let px, py;
         if (j < nBorda) {     // borda (o topo com o dobro do peso: nítido)

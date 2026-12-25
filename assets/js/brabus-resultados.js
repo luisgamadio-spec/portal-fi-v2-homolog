@@ -164,10 +164,17 @@
     }
     return nome;
   }
-  function trocaMarcadores(texto, nomes) {
+  var PARTICULAS = /^(d[aeo]s?|e)$/i, SUFIXOS = /^(filho|f[ií]lho|junior|j[uú]nior|jr\.?|neto|sobrinho|segundo)$/i;
+  function nomeInicial(n) {   // "FABIO DONIZETE DE OLIVEIRA FRANÇA" -> "Fabio F." (o sufixo Filho/Junior/Neto não conta como sobrenome)
+    if (!n) return '';
+    var ps = String(n).split(/\s+/).filter(Boolean).map(function (p) { return n === n.toUpperCase() ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p; });
+    var sob = ps.slice(1).filter(function (p) { return !PARTICULAS.test(p) && !SUFIXOS.test(p); });
+    return sob.length ? ps[0] + ' ' + sob[sob.length - 1].charAt(0).toUpperCase() + '.' : ps[0];
+  }
+  function trocaMarcadores(texto, nomes, curto) {
     return String(texto == null ? '' : texto).replace(/\[V(\d+)\]/g, function (m, n) {
       var nome = nomes && nomes['V' + n];
-      return nome ? nomeCurto(nome) : 'Vendedor ' + n;
+      return nome ? (curto ? nomeInicial(nome) : nomeCurto(nome)) : 'Vendedor ' + n;
     });
   }
   function nomeItem(item, nomes) {
@@ -244,7 +251,8 @@
     exportou: function (pedidoId, slides) { return chamarJson({ acao: 'exportou', ambiente: ambiente(), pedido_id: pedidoId, slides: slides }).catch(noop); },
     uso: function (evento) { return chamarJson({ acao: 'uso', ambiente: ambiente(), evento: evento }).catch(noop); },
     salarioTela: function (pedidoId) { return chamarJson({ acao: 'salario_tela', ambiente: ambiente(), pedido_id: pedidoId }); },   /* brn */
-    detalhe: function (pedidoId, caminho) { return chamarJson({ acao: 'detalhe', ambiente: ambiente(), pedido_id: pedidoId, caminho: caminho }); }   /* fin: nível seguinte da tabela */
+    detalhe: function (pedidoId, caminho) { return chamarJson({ acao: 'detalhe', ambiente: ambiente(), pedido_id: pedidoId, caminho: caminho }); },   /* fin: nível seguinte da tabela */
+    completa: function (pedidoId) { return chamarJson({ acao: 'completa', ambiente: ambiente(), pedido_id: pedidoId }); }   /* layout_v6: a análise completa, só quando a pessoa toca */
   };
 
   // ------------------------------------------------------------------ legenda: trechos de até ~58 letras, palavra por palavra
@@ -412,7 +420,7 @@
   // as barras e o anel de cada resposta. Mesma interface do Palco3D: a geometria das barras continua calculada aqui
   // (ortográfica de frente, altura na tela proporcional ao número) e o motor só preenche os retângulos; números, rótulos
   // e legenda seguem em HTML por cima. Se o motor não carregar, a tela volta ao Palco3D; abaixo de 40 qps, ao 2D.
-  var PONTOS_URL = BASE_JS + 'br-pontos/br-pontos.js?v=9f79febd4e';
+  var PONTOS_URL = BASE_JS + 'br-pontos/br-pontos.js?v=d72468e014';
   var FAMILIA_SUV = /eclipse|outlander|pajero|asx|vitara/i;
   var TANQUE = !/[?&]br3d=anel\b/.test(location.search);   // ?br3d=anel volta ao anel de pontos
   if (!TANQUE) document.documentElement.classList.add('brSemTanque');
@@ -438,7 +446,7 @@
     if (['pronto', 'buscando', 'atualizando', 'abertura', 'erro', 'limite', 'carregando'].indexOf(this.estadoAtual) < 0) return;
     var pr = this.box.getBoundingClientRect(), W = pr.width, H = pr.height; if (!W || !H) return;
     var cena = raiz.querySelector('.brCena'), bloco = cena && cena.firstElementChild, fx = raiz.querySelector('.brFaixa');
-    var topo = fx && fx.textContent.trim() ? fx.getBoundingClientRect().bottom - pr.top + 8 : 70;
+    var topo = this.lugar === 'cena' ? 8 : (fx && fx.textContent.trim() ? fx.getBoundingClientRect().bottom - pr.top + 8 : 70);   /* layout_v6: a caixa já é o palco */
     var b = bloco ? bloco.getBoundingClientRect() : null;
     if (!b || !b.width) { this.palco.enquadrar(); return; }
     if (raiz.classList.contains('brCelular')) this.palco.enquadrar({ x: 0, y: topo, w: W, h: Math.max(64, b.top - pr.top - 10 - topo) });   // tela baixa com A+: o carro diminui, não invade o texto
@@ -451,6 +459,56 @@
     [].forEach.call(bloco.querySelectorAll('img, svg'), function (e) { var r = e.getBoundingClientRect(); if (r.width > 0) dir = Math.max(dir, r.right); });
     return dir > -1e9 ? dir : padrao;
   }
+  /* layout_v6: a caixa dos pontos ocupa só o lugar dela: 'palco' (peças de antes), 'cena' (a zona do palco, estados sem resposta),
+     um elemento (o slot do carro ou das barras, na grade da cena) ou null (cena sem pontos: some) */
+  PalcoPontos.prototype.posicionar = function (alvo) {
+    if (!this.ok || !this.box) return;
+    var b = this.box, pal = b.parentNode;
+    if (!alvo) { b.style.visibility = 'hidden'; this.lugar = null; return; }
+    if (typeof alvo === 'string') b.style.opacity = '';
+    var r;
+    if (alvo === 'palco') r = { left: 0, top: 0, width: pal.clientWidth, height: pal.clientHeight };
+    else {
+      var el = alvo === 'cena' ? pal.querySelector('.brCena') : alvo, pr = pal.getBoundingClientRect(), q = el.getBoundingClientRect ? el.getBoundingClientRect() : el;
+      r = { left: q.left - pr.left, top: q.top - pr.top, width: q.width, height: q.height };
+    }
+    var ch = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(',');
+    // sempre as 4 medidas (inset:auto apagaria left/top quando o lugar não muda: a caixa ia parar no canto do palco)
+    b.style.right = 'auto'; b.style.bottom = 'auto'; b.style.visibility = '';
+    b.style.left = Math.round(r.left) + 'px'; b.style.top = Math.round(r.top) + 'px'; b.style.width = Math.round(r.width) + 'px'; b.style.height = Math.round(r.height) + 'px';
+    if (ch !== this.lugarCh) { this.lugarCh = ch; if (this.palco) this.palco.tamanho(); }
+    this.lugar = typeof alvo === 'string' ? alvo : 'slot';
+  };
+  PalcoPontos.prototype.carroNoSlot = function (slot, pct) {
+    if (!this.ok) return;
+    var vez = this.vez = (this.vez || 0) + 1, self = this;
+    this.posicionar(slot); this.palco.buscando(false);
+    var W = this.box.clientWidth, H = this.box.clientHeight, box = this.box;
+    box.style.transition = 'none'; box.style.opacity = '0';
+    var mostra = function () { if (self.vez !== vez) return; box.style.transition = 'opacity .25s ease'; box.style.opacity = ''; };
+    var falta = 2, um = function () { if (--falta <= 0) mostra(); };
+    var pe = this.palco.enquadrar({ x: W * 0.03, y: H * 0.05, w: W * 0.94, h: H * 0.9 });   // o carro inteiro dentro do slot, com folga nas bordas
+    if (pe && pe.then) pe.then(um, um); else um();
+    setTimeout(mostra, 1600);
+    this.palco.share(0, { animar: false });
+    this.palco.carro(this.carroTipo).then(function () { um(); if (self.vez === vez && self.ok) self.palco.share(pct, { animar: true }); }, um);
+    this.formou = 'carro';
+  };
+  PalcoPontos.prototype.barrasNoSlot = function (slot, itens) {
+    if (!this.ok) return;
+    var vez = this.vez = (this.vez || 0) + 1, self = this, box = this.box;
+    this.posicionar(slot); this.palco.buscando(false);
+    if (!itens.length) { box.style.opacity = ''; return; }
+    // os pontos viajam do desenho anterior até as barras: essa viagem passaria da borda do slot (pontos cortados),
+    // então ela acontece escondida e as barras aparecem já formadas
+    box.style.transition = 'none'; box.style.opacity = '0';
+    var mostra = function () { if (self.vez !== vez) return; box.style.transition = 'opacity .25s ease'; box.style.opacity = ''; };
+    var pr = this.palco.formar('barras', { itens: itens, tocavel: false }, { dur: 700 }); this.formou = 'barras6';
+    // só aparece depois do tempo da viagem (a promessa pode resolver antes, quando uma viagem anterior é interrompida)
+    var t0 = Date.now(), depois = function () { setTimeout(mostra, Math.max(0, 850 - (Date.now() - t0))); };
+    if (pr && pr.then) pr.then(depois, depois); else depois();
+    setTimeout(mostra, 1500);
+  };
   PalcoPontos.prototype.adiarEnquadrar = function () { var self = this; requestAnimationFrame(function () { requestAnimationFrame(function () { self.enquadrar(); }); }); };
   PalcoPontos.prototype.definir = function (itens, forma, quadro) {
     this.itens = itens.map(function (x) { return { item: x }; }); this.forma = forma; this.quadro = quadro;
@@ -514,7 +572,9 @@
   };
   PalcoPontos.prototype.estado = function (e) {
     if (!this.ok || e === this.estadoAtual) return;
-    this.estadoAtual = e; this.vez = (this.vez || 0) + 1; this.adiarEnquadrar();
+    this.estadoAtual = e; this.vez = (this.vez || 0) + 1;
+    if (['pronto', 'buscando', 'atualizando', 'abertura', 'erro', 'limite', 'carregando', 'escolha'].indexOf(e) >= 0) this.posicionar('cena');   /* layout_v6 */
+    this.adiarEnquadrar();
     if (e === 'abertura' && !this.abriu) { this.abriu = true; this.formou = 'carro'; this.palco.abrir({ carro: this.carroTipo }); return; }
     if (e === 'buscando' || e === 'atualizando') { this.mostrarCarro(); this.palco.buscando(true); return; }
     if (e === 'pronto' || e === 'erro' || e === 'limite') { this.palco.buscando(false); if (!this.abriu) { this.abriu = true; this.palco.abrir({ carro: this.carroTipo, instantaneo: reduzMovimento() }); } else this.mostrarCarro(); }
@@ -599,10 +659,10 @@
       '<circle class="brDialArco" cx="64" cy="64" r="' + RAIO + '" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="' + CIRC.toFixed(1) + '" transform="rotate(-90 64 64)"/>' +
       '</svg><div class="brDialValor"><b data-v>0%</b><small>share</small></div></div>';
   }
-  function setDial(el, v) {
+  function setDial(el, v, fim) {   /* layout_v6: o arco anda, o número já aparece pronto (fim) */
     if (!el) return;
     el.querySelector('.brDialArco').setAttribute('stroke-dashoffset', (CIRC * (1 - clamp01((v || 0) / 100))).toFixed(1));
-    el.querySelector('[data-v]').textContent = pc(v);
+    el.querySelector('[data-v]').textContent = pc(fim != null ? fim : v);
   }
   // ícone na tela (icones.js do Portal); no PowerPoint vai em palavra, porque o slide não leva SVG
   function seta(a, b) { return a == null || b == null ? '' : (a > b ? window.NX_ICONE('sobe') : (a < b ? window.NX_ICONE('desce') : '=')); }
@@ -625,7 +685,7 @@
     var b = el.querySelector('[data-n]'), contra = el.querySelector('.brContra');
     return { atualizar: function (t) {
       var k = saida(t / 1100);
-      b.textContent = v == null ? '—' : f(perc ? Math.round(v * k * 10) / 10 : v * k);
+      b.textContent = v == null ? '—' : f(v); void k;   /* layout_v6: sem contagem */
       if (contra) contra.style.opacity = String(saida((t - 900) / 500));
     } };
   };
@@ -641,11 +701,11 @@
     var bv = el.querySelector('[data-v]'), bf = el.querySelector('[data-f]'), dial = el.querySelector('.brDial'), dw = el.querySelector('.brAnelDial'), contra = el.querySelector('.brContra');
     return { atualizar: function (t) {
       var k = saida(t / 1000);
-      if (bv) bv.textContent = inteiro(vd * k);
-      if (bf) bf.textContent = inteiro(fi * saida((t - 150) / 1000));
+      if (bv) bv.textContent = inteiro(vd); void k;   /* layout_v6: sem contagem */
+      if (bf) bf.textContent = inteiro(fi);
       var s = saida((t - 500) / 1100);
       dw.style.opacity = String(saida((t - 350) / 400));
-      setDial(dial, (sh || 0) * s);
+      setDial(dial, (sh || 0) * s, sh || 0);
       if (contra) contra.style.opacity = String(saida((t - 1500) / 400));
     } };
   };
@@ -849,10 +909,10 @@
     return { atualizar: function (t) {
       blocos.forEach(function (o, i) {
         var k = saida((t - i * 120) / 1100);
-        if (o.dial) setDial(o.dial, (num(o.L.share) || 0) * saida((t - 200 - i * 120) / 1200));
+        if (o.dial) setDial(o.dial, (num(o.L.share) || 0) * saida((t - 200 - i * 120) / 1200), num(o.L.share) || 0);
         outras.forEach(function (m) {
           var v = num(o.L[m]) || 0;
-          o.b.querySelector('[data-m="' + m + '"]').textContent = fmt(m, v * k);   /* brn */
+          o.b.querySelector('[data-m="' + m + '"]').textContent = fmt(m, v);   /* layout_v6: sem contagem */
           o.b.querySelector('[data-b="' + m + '"]').style.transform = 'scaleX(' + (v / maxM[m]) * k + ')';
         });
       });
@@ -951,7 +1011,7 @@
     var u = unidadeDe(k);
     if (k === 'var_receita') return (v > 0 ? '+' : '') + moeda(v, cent);
     if (u === 'R$' || FIN_RS.test(k)) return moeda(v, cent);
-    if (u === '%' || /_pct$|^share$/.test(k)) return pc(v);
+    if (u === '%' || /_pct$|^share$/.test(k)) return cent ? (Math.round(v * 10) / 10).toFixed(1).replace('.', ',') + '%' : pc(v);   /* tabela: sempre 1 casa */
     if (u === 'meses' || /^prazo/.test(k)) return decimal1(v) + (u === 'meses' || /^prazo/.test(k) ? ' meses' : '');
     return inteiro(v);
   }
@@ -989,8 +1049,8 @@
     var dial = el.querySelector('.brDialProd');
     return { atualizar: function (t) {
       var q = saida(t / 1100);
-      vals.forEach(function (o, i) { if (o.v == null) return; var qq = saida((t - i * 90) / 1100); o.b.textContent = finFmt(o.k, /_pct$/.test(o.k) ? Math.round(o.v * qq * 10) / 10 : o.v * qq); });
-      if (dial && x.tanquePct != null) setDial(dial, x.tanquePct * q);
+      vals.forEach(function (o) { if (o.v == null) return; o.b.textContent = finFmt(o.k, o.v); });   /* layout_v6: sem contagem */
+      if (dial && x.tanquePct != null) setDial(dial, x.tanquePct * q, x.tanquePct);
     } };
   };
   function finAchatar(l) {
@@ -1015,8 +1075,9 @@
     if (memDet && memDet[chaveDet]) { pilha = memDet[chaveDet].pilha; ord = memDet[chaveDet].ord; }
     function nomeLin(it) {
       var N = pilha[pilha.length - 1];
-      if (it.chassi8) return '…' + String(it.chassi8).slice(-8);
-      if (N && N.corte === 'contrato') return String(it.rotulo || '').slice(0, 12);
+      if (it.sem_chassi) return 'sem chassi ligado';
+      if (it.chassi8) return 'Chassi ' + String(it.chassi8).slice(-8);
+      if (N && N.corte === 'contrato') return String(it.rotulo || '');
       return nomeItem(it, (N && N.nomes) || x.nomes);
     }
     function desenhar() {
@@ -1028,22 +1089,38 @@
         if (typeof va === 'string' || typeof vb === 'string') return (ord.desc ? -1 : 1) * String(va || '').localeCompare(String(vb || ''), 'pt-BR');
         return (ord.desc ? -1 : 1) * ((num(va) == null ? -Infinity : va) - (num(vb) == null ? -Infinity : vb));
       });
-      var cel = function (k, it) { return nd[k] ? '<td data-r="' + esc(finNome(k)) + '" class="brND">não disponível</td>' : '<td data-r="' + esc(finNome(k)) + '">' + finFmt(k, it[k], true) + '</td>'; };
+      var cel = function (k, it) { return nd[k] ? '<td data-r="' + esc(finNome(k)) + '" class="brND">não disponível</td>' : '<td data-k="' + esc(k) + '" data-r="' + esc(finNome(k)) + '"' + ((num(it[k]) || 0) < 0 ? ' class="brNeg"' : '') + '>' + finFmt(k, it[k], true) + '</td>'; };
+      /* layout_v6 (25/12, Luis): no celular, cartões compactos (loja, receita, variação e contratos); tocar abre o resto;
+         se os 8 não couberem com a letra legível, a lista ROLA com o total fixo embaixo (exceção só desta tabela no celular) */
+      var compacto = !!(x.tela && x.tela.celular);
       var migalha = pilha.map(function (n, i) { return i < pilha.length - 1 ? '<button type="button" class="brDetMig" data-n="' + i + '">' + esc(n.titulo) + '</button>' : '<span>' + esc(n.titulo) + '</span>'; }).join('<i aria-hidden="true">›</i>');
-      el.innerHTML = '<div class="brDet">' + '<div class="brTitulo"><h2>' + esc(N.titulo) + '</h2></div>' +
-        (pilha.length > 1 ? '<nav class="brDetNav" aria-label="Níveis">' + migalha + '</nav>' : '') +
+      /* layout_v6: o título vai para a zona do título; a tabela nunca rola: o que não cabe vai para a página seguinte */
+      if (x.tela) x.tela.tituloCena(N.titulo);
+      el.innerHTML = '<div class="brDet' + (compacto ? ' brDetCompacto' : '') + '">' + (x.tela ? '' : '<div class="brTitulo"><h2>' + esc(N.titulo) + '</h2></div>') +
+        '<div class="brDetBarra">' + (pilha.length > 1 ? '<nav class="brDetNav" aria-label="Níveis">' + migalha + '</nav>' : '<span></span>') +
+        '<div class="brDetPag" hidden><button type="button" class="brDetPg" data-pg="-1" aria-label="Linhas anteriores">‹</button><span class="brDetPgTxt" aria-live="polite"></span><button type="button" class="brDetPg" data-pg="1" aria-label="Próximas linhas">›</button></div></div>' +
         '<div class="brDetCorpo"><table><thead><tr><th scope="col">' + esc(finNome(N.corte) || 'Nome') + '</th>' +
         cols.map(function (k) { return '<th scope="col"><button type="button" class="brDetOrd' + (ord.k === k ? ' brDetOrdAtiva' : '') + '" data-k="' + esc(k) + '" aria-sort="' + (ord.k === k ? (ord.desc ? 'descending' : 'ascending') : 'none') + '">' + esc(finNome(k)) + (ord.k === k ? (ord.desc ? ' ↓' : ' ↑') : '') + '</button></th>'; }).join('') +
         '</tr></thead><tbody>' + linhas.map(function (it, i) {
           var abre = !!it.abre && !!pedidoId;
-          var dst = (N.destaques || []).indexOf(String(it.chave)) >= 0;
+          var dst = false;   /* 25/12: sem destaque sem explicação (a revisão não achou o motivo do vermelho) */
+          if (compacto) return '<tr class="brDetCartao" tabindex="0" aria-expanded="false" data-i="' + N.linhas.indexOf(it) + '"><th scope="row"><span class="brTabNome">' + esc(nomeLin(it)) + '</span></th>' +
+            cols.map(function (k) { return cel(k, it); }).join('') + (abre ? '<td class="brDetVer"><button type="button" class="brDetVerBtn">Ver vendedores ›</button></td>' : '') + '</tr>';
           return '<tr' + (abre || dst ? ' class="' + (abre ? 'brDetAbre' : '') + (dst ? ' brDetDest' : '') + '"' : '') + (abre ? ' tabindex="0" role="button" aria-label="Abrir ' + esc(nomeLin(it)) + '" data-i="' + N.linhas.indexOf(it) + '"' : '') + '><th scope="row"><span class="brTabNome">' + esc(nomeLin(it)) + '</span>' +
             (abre ? '<span class="brDetSeta" aria-hidden="true">›</span>' : '') + '</th>' + cols.map(function (k) { return cel(k, it); }).join('') + '</tr>';
         }).join('') + '</tbody>' +
         (N.total ? '<tfoot><tr><th scope="row">Total</th>' + cols.map(function (k) { return cel(k, N.total); }).join('') + '</tr></tfoot>' : '') +
-        '</table></div><p class="brDetDica brSalDica" hidden></p>' + (N.nota ? '<p class="brNotaCena">' + esc(N.nota) + '</p>' : '') + '<p class="brDetMsg" hidden></p></div>';
+        '</table></div>' + (N.nota ? '<p class="brNotaCena">' + esc(N.nota) + '</p>' : '') + '<p class="brDetMsg" hidden></p></div>';
+      el.__pag = { p: 0 };
+      [].forEach.call(el.querySelectorAll('.brDetPg'), function (b) { b.addEventListener('click', function () { var e = el.__pag; e.p = Math.max(0, Math.min(e.n - 1, e.p + (+b.getAttribute('data-pg')))); encaixarDet(el, true); }); });
       [].forEach.call(el.querySelectorAll('.brDetOrd'), function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-k'); ord = { k: k, desc: ord.k === k ? !ord.desc : true }; desenhar(); }); });
       [].forEach.call(el.querySelectorAll('.brDetMig'), function (b) { b.addEventListener('click', function () { pilha = pilha.slice(0, +b.getAttribute('data-n') + 1); desenhar(); }); });
+      [].forEach.call(el.querySelectorAll('.brDetCartao'), function (tr) {   // cartão compacto: tocar abre/fecha o resto
+        var alterna = function () { var a = !tr.classList.contains('brDetAberto'); tr.classList.toggle('brDetAberto', a); tr.setAttribute('aria-expanded', a ? 'true' : 'false'); };
+        tr.addEventListener('click', alterna);
+        tr.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alterna(); } });
+        var vb = tr.querySelector('.brDetVerBtn'); if (vb) vb.addEventListener('click', function (e) { e.stopPropagation(); abrir(N.linhas[+tr.getAttribute('data-i')]); });
+      });
       [].forEach.call(el.querySelectorAll('.brDetAbre'), function (tr) {
         var ir = function () { abrir(N.linhas[+tr.getAttribute('data-i')]); };
         tr.addEventListener('click', ir);
@@ -1068,7 +1145,7 @@
     function abrir(it) {
       if (ocupado || !it || !pedidoId || !provider.detalhe) return;
       var N = pilha[pilha.length - 1], cam = N.caminho.concat([{ corte: N.corte, chave: it.chave }]);
-      var msg = el.querySelector('.brDetMsg'); ocupado = true; if (msg) { msg.hidden = false; msg.textContent = 'Abrindo ' + nomeLin(it) + '…'; encaixarDet(el); }
+      var msg = el.querySelector('.brDetMsg'); ocupado = true; if (msg) { msg.hidden = false; msg.textContent = 'Abrindo ' + nomeLin(it); encaixarDet(el); }
       provider.detalhe(pedidoId, cam).then(function (r) {
         ocupado = false;
         if (!r || r.erro || r.recusa || !Array.isArray(r.linhas)) { if (msg) { msg.hidden = false; msg.textContent = (r && (r.texto || r.mensagem)) || 'Não foi possível abrir este nível agora.'; encaixarDet(el); } return; }
@@ -1083,28 +1160,63 @@
     desenhar();
     return { atualizar: noop, interativa: true };
   };
-  /* a tabela de detalhe mostra só linhas (cartões, no celular) inteiras; o resto fica na rolagem, com a dica embaixo */
-  function encaixarDet(el) {
-    var box = el.querySelector('.brDetCorpo'), dica = el.querySelector('.brDetDica'); if (!box) return;
-    var cel = el.closest('.brCena > *') || el; cel.classList.remove('brDetCresce');
-    box.style.maxHeight = ''; box.style.minHeight = ''; box.style.flex = '';
-    var rows = box.querySelectorAll('tbody tr'), foot = box.querySelector('tfoot');
-    box.scrollTop = 0;
-    // a dica entra antes de medir: ela ocupa lugar embaixo e encolhe a caixa
-    var dicaHtml = function (faltam) { return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Role a tabela para ver ' + (faltam > 0 ? (faltam === 1 ? 'a outra linha' : 'as outras ' + inteiro(faltam) + ' linhas') + ' e o total' : 'o total') + '</span>'; };
-    if (dica) { dica.innerHTML = dicaHtml(rows.length); dica.hidden = false; }
-    if (box.scrollHeight <= box.clientHeight + 1) { if (dica) dica.hidden = true; if (box.scrollHeight <= box.clientHeight + 1) return; }
-    // medido na tela (com margens entre cartões e qualquer escala da animação): corta depois da última linha que cabe inteira
-    var B = box.getBoundingClientRect(), esc = box.offsetHeight ? B.height / box.offsetHeight : 1, lim = B.height, fim = 0, n = 0;
-    for (var i = 0; i < rows.length; i++) { var b = rows[i].getBoundingClientRect().bottom - B.top; if (b > lim - 2) break; fim = b; n++; }
-    // 24/12: nem um cartão cabe (celular estreito com o painel do fim aberto): a caixa cresce até o 1º cartão inteiro,
-    // em vez de mostrar meio cartão; o resto continua na rolagem
-    var cresce = n < 1 && rows.length;
-    if (cresce) { fim = rows[0].getBoundingClientRect().bottom - B.top; n = 1; }
-    box.style.maxHeight = Math.ceil(fim / (esc || 1)) + 'px';   // ceil: a borda de baixo do cartão nunca fica meio pixel fora
-    if (cresce) { box.style.minHeight = Math.ceil(fim / (esc || 1)) + 'px'; box.style.flex = '0 0 auto'; cel.classList.add('brDetCresce'); }
-    var faltam = rows.length - n;
-    if (dica) { dica.innerHTML = dicaHtml(faltam); dica.hidden = false; }
+  /* layout_v6: a tabela de detalhe nunca rola nem corta: mostra as linhas (cartões, no celular) que cabem inteiras e
+     divide o resto em páginas (‹ 1–5 de 8 ›); o total fica sempre embaixo */
+  function encaixarDet(el, manter) {
+    var det = el.querySelector('.brDet'), corpo = el.querySelector('.brDetCorpo'), pag = el.querySelector('.brDetPag'); if (!det || !corpo) return;
+    var rows = [].slice.call(corpo.querySelectorAll('tbody tr')), n = rows.length, est = el.__pag || (el.__pag = { p: 0 });
+    var foot = corpo.querySelector('tfoot'), head = corpo.querySelector('thead tr');
+    var nCols = head ? head.children.length - 1 : 0;
+    det.classList.remove('brDetCartoes'); det.style.removeProperty('--det-cols');
+    if (det.classList.contains('brDetCompacto')) { rows.forEach(function (r) { r.hidden = false; }); if (foot) foot.hidden = false; pag.hidden = true; return; }   // celular: todas as lojas, a lista rola
+    var mostraCols = function (g) {
+      var vis = {}; g.forEach(function (j) { vis[j] = 1; });
+      [].forEach.call(corpo.querySelectorAll('tr'), function (tr) { for (var j = 1; j < tr.children.length; j++) tr.children[j].hidden = !vis[j - 1]; });
+    };
+    var mostraLinhas = function (per, p) { rows.forEach(function (r, i) { r.hidden = i < p * per || i >= (p + 1) * per; }); if (foot) foot.hidden = false; };
+    var apertado = function () {
+      return [].some.call(corpo.querySelectorAll('td, th'), function (c) {
+        if (c.hidden || !c.offsetParent || !c.clientWidth) return false;
+        var rg = document.createRange(); rg.selectNodeContents(c); var w = rg.getBoundingClientRect().width, cs = getComputedStyle(c);
+        return w > c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5;
+      });
+    };
+    var largo = function () { var tb = corpo.querySelector('table'); return !!tb && Math.max(tb.scrollWidth, tb.getBoundingClientRect().width) > corpo.clientWidth + 1; };
+    var cabe = function () { return corpo.scrollHeight <= corpo.clientHeight + 1.5 && det.scrollHeight <= det.clientHeight + 1.5 && el.scrollHeight <= el.clientHeight + 1.5; };   // 1 px de arredondamento não é corte
+    var texto = function () {
+      var tx = pag.querySelector('.brDetPgTxt'), G = est.grupos.length, gi = Math.floor(est.p / est.pagsL), li = est.p % est.pagsL, partes = [];
+      if (est.pagsL > 1) partes.push('Linhas ' + inteiro(li * est.per + 1) + '–' + inteiro(Math.min(n, (li + 1) * est.per)) + ' de ' + inteiro(n));
+      if (G > 1) partes.push('Colunas ' + (gi + 1) + ' de ' + G);
+      tx.textContent = partes.join(' · ');
+      pag.querySelector('[data-pg="-1"]').disabled = est.p <= 0; pag.querySelector('[data-pg="1"]').disabled = est.p >= est.n - 1;
+    };
+    if (!manter || !est.grupos) {
+      var chaves = head ? [].slice.call(head.children, 1).map(function (th) { var b = th.querySelector('[data-k]'); return b ? b.getAttribute('data-k') : ''; }) : [];
+      var prio = ['receita', 'var_receita'], ordem = [];
+      prio.forEach(function (k) { var j = chaves.indexOf(k); if (j >= 0) ordem.push(j); });
+      for (var j0 = 0; j0 < nCols; j0++) if (ordem.indexOf(j0) < 0) ordem.push(j0);
+      var grupos = null;
+      mostraLinhas(n, 0);
+      for (var k = nCols; k >= 1 && !grupos; k--) {
+        var gs = []; for (var a = 0; a < ordem.length; a += k) gs.push(ordem.slice(a, a + k).sort(function (x, y) { return x - y; }));
+        if (gs.every(function (g) { mostraCols(g); return !apertado() && !largo(); })) grupos = gs;
+      }
+      if (!grupos) grupos = ordem.map(function (j) { return [j]; });
+      est.grupos = grupos; est.per = n; est.pagsL = 1; est.n = grupos.length; est.p = 0;
+      pag.hidden = grupos.length <= 1;
+      mostraCols(grupos[0]); mostraLinhas(n, 0);
+      if (!cabe() && n > 1) {
+        pag.hidden = false;
+        for (var per = n - 1; per >= 1; per--) {
+          est.per = per; est.pagsL = Math.ceil(n / per); est.n = est.pagsL * grupos.length; mostraLinhas(per, 0); texto();
+          if (cabe()) break;
+        }
+      }
+      est.p = Math.min(manter ? (est.p || 0) : 0, est.n - 1);
+    }
+    pag.hidden = est.n <= 1;
+    var gi = Math.floor(est.p / est.pagsL), li = est.p % est.pagsL;
+    mostraCols(est.grupos[gi]); mostraLinhas(est.per, li); texto();
   }
   /* fin fim */
 
@@ -1230,6 +1342,341 @@
   }
 
   // ------------------------------------------------------------------ a tela
+  /* layout_v6 início (24/12, pedido do Luis): UMA ideia por cena, zonas fixas que nunca se cruzam, números prontos.
+     Zonas, de cima para baixo (grade do .brPalco + .brDock): cabeçalho | título e período | palco | legenda | controles | pedido.
+     O palco usa só o que sobra; o conteúdo encolhe (--k) até caber; lista que não cabe vira outra página da mesma cena.
+     Uma grade só (3 colunas iguais no computador; 1 coluna no celular), três tamanhos de letra por cena:
+     --br-f-num (número grande / frase), --br-f-tit (título e legenda) e --br-f-rot (rótulo, período, variação). */
+  var FIN6 = /^fin_(producao|retorno|porque|ritmo|lojas|acao)$/;
+  function sinalRs(v) { v = num(v); if (v == null) return '—'; var r = Math.round(v); return (r > 0 ? '+' : (r < 0 ? '−' : '')) + moeda(Math.abs(r)); }
+  function sinalPct(v) { v = num(v); if (v == null) return ''; var r = Math.round(v * 10) / 10; return (r > 0 ? '+' : (r < 0 ? '−' : '')) + pc(Math.abs(r)); }
+  function var6(vrs, vpct, pp) {   // "▼ −R$ 711.893 (−7,9%)" ou "▼ −0,2 p.p."
+    var d = num(pp != null ? pp : vrs); if (d == null) return '';
+    var cai = Math.round(d * 10) < 0, sobe = Math.round(d * 10) > 0;
+    var txt = pp != null ? pontosPp(d) : sinalRs(d) + (num(vpct) != null ? ' (' + sinalPct(vpct) + ')' : '');
+    return '<span class="br6Var' + (cai ? ' br6Cai' : (sobe ? ' br6Sobe' : '')) + '">' + (cai ? window.NX_ICONE('desce') : (sobe ? window.NX_ICONE('sobe') : '')) + '<span>' + esc(txt) + '</span></span>';
+  }
+  function item6(rot, valor, varHtml, sub) {
+    // sem variação mas com subtítulo: a linha da variação fica reservada (no computador), para os subtítulos das colunas baterem
+    return '<div class="br6Item br6U"><span class="br6Rot">' + rot + '</span><b class="br6Num">' + esc(valor) + '</b>' + (varHtml || (sub ? '<span class="br6Var br6VarVazio" aria-hidden="true">\u00a0</span>' : '')) + (sub ? '<span class="br6Sub">' + esc(sub) + '</span>' : '') + '</div>';
+  }
+  // barras divergentes: o zero fica onde a maior queda e a maior alta cabem (nunca no meio à toa)
+  function escala6(vals) {
+    var mn = Math.min.apply(null, vals.concat([0])), mx = Math.max.apply(null, vals.concat([0])), amp = (mx - mn) || 1;
+    return { zero: -mn / amp, f: function (v) { return Math.abs(v) / amp; } };
+  }
+  function linhas6(lista, cor, tot) {   // [{rot, v, dest}] -> linhas de barra (rótulo | trilho | valor), o mesmo desenho em porque, lojas e ritmo
+    var e = escala6(lista.map(function (l) { return l.v || 0; }));
+    return '<div class="br6Linhas" style="--zero:' + e.zero.toFixed(4) + '">' + lista.map(function (l, i) {
+      var v = l.v || 0, w = e.f(v), neg = v < 0, esq = neg ? e.zero - w : e.zero;
+      var pos = neg ? 'right:' + ((1 - e.zero) * 100).toFixed(3) + '%' : 'left:' + (esq * 100).toFixed(3) + '%';
+      return '<div class="br6Linha br6U' + (l.dest ? ' br6Dest' : '') + '" data-l="' + i + '"><span class="br6Rot br6RotLinha">' + esc(l.rot).replace(/\(([^)]*)\)/g, '<span class="br6Nw br6Par">($1)</span>') + '</span>' +
+        '<div class="br6Trilho"><i class="br6Barra' + (neg ? ' br6Neg' : '') + (Math.round(v) === 0 ? ' br6Zero' : '') + '" data-cor="' + (cor ? cor(l, v) : (neg ? 'vermelho' : 'branco')) + '" style="' + pos + ';width:' + Math.max(0.4, w * 100).toFixed(3) + '%"></i></div>' +
+        '<b class="br6Val' + (neg ? ' br6Cai' : '') + '">' + esc(l.txt != null ? l.txt : sinalRs(v)) + '</b></div>';
+    }).join('') + (tot || '') + '</div>';
+  }
+  // a faixa das barras: do 1º ao último trilho visível, só na coluna do meio (nunca cobre rótulo nem valor)
+  function faixaBarras6(raiz) {
+    var ts = [].filter.call(raiz.querySelectorAll('.br6Linha:not([hidden]) .br6Trilho'), function (e) { return e.getBoundingClientRect().height > 0; });
+    if (!ts.length) return null;
+    var a = ts[0].getBoundingClientRect(), z = ts[ts.length - 1].getBoundingClientRect(), f = 6;
+    return { left: a.left - f, top: a.top - f, width: a.width + 2 * f, height: z.bottom - a.top + 2 * f };
+  }
+  function itensBarras6(raiz, s) {   // retângulos das barras (px dentro da faixa), para os pontos formarem as mesmas barras
+    return [].map.call(raiz.querySelectorAll('.br6Linha:not([hidden]) .br6Barra'), function (b, i) {
+      var r = b.getBoundingClientRect();
+      return { id: 'b' + i, x: r.left - s.left, y: r.top - s.top, w: Math.max(2, r.width), h: Math.max(2, r.height), cor: b.getAttribute('data-cor') || 'branco', tocavel: false };
+    }).filter(function (q) { return q.w > 0 && q.h > 0; });
+  }
+  var PECAS6 = {};
+  // a base do carro é o mês anterior INTEIRO (a variação da cena é contra o mesmo intervalo): a legenda diz isso
+  function legCarro6(c) {
+    var l = String(c.legenda || (pc(c.pct) + ' da produção do mês anterior')).trim();
+    return /inteiro|fechado/.test(l) ? l : l + ' inteiro';
+  }
+  PECAS6.fin_producao = function (d) {
+    var p = d.producao || {}, r = d.receita || {}, c = d.carro && num(d.carro.pct) != null ? d.carro : null;
+    return { html: '<div class="br6 br6Prod' + (c ? '' : ' br6SemCarro') + '">' +
+        item6('Produção', moeda(p.valor), var6(p.var_rs, p.var_pct)) + item6('Receita', moeda(r.valor), var6(r.var_rs, r.var_pct)) +
+        (c ? '<figure class="br6Carro br6U br6Opc"><div class="br6Slot br6SlotCarro" data-slot><div class="br6Medidor" style="--p:' + clamp01(c.pct / 100).toFixed(4) + '"><i></i></div></div>' +
+          '<figcaption class="br6Rot br6Leg">' + esc(legCarro6(c)) + '</figcaption></figure>' : '') + '</div>',
+      pontos: c ? { tipo: 'carro', pct: Math.min(100, Math.max(0, c.pct)) } : null };
+  };
+  PECAS6.fin_retorno = function (d) {
+    var cols = (d.colunas || []).slice(0, 3);
+    return { html: '<div class="br6 br6Tres">' + cols.map(function (c) {
+      if (c.chave === 'retorno_medio') {
+        var pp = num(c.var_pp), cai = pp != null && Math.round(pp * 10) < 0, sobe = pp != null && Math.round(pp * 10) > 0;
+        var apoio = '<span class="br6Var br6VarTexto' + (cai ? ' br6Cai' : (sobe ? ' br6Sobe' : '')) + '">' + (cai ? window.NX_ICONE('desce') : (sobe ? window.NX_ICONE('sobe') : '')) +
+          '<span><span class="br6Nw">' + esc(pc(c.pct)) + '</span> da produção' + (pp != null ? ' <span class="br6Nw">(' + esc(pontosPp(pp)) + ')</span>' : '') + '</span></span>';
+        return item6('Retorno médio por contrato' + (c.nota ? ', ' + esc(c.nota) : ''), num(c.por_contrato_rs) != null ? moeda(c.por_contrato_rs) : pc(c.pct), apoio);
+      }
+      if (c.simbolico) return item6(esc(c.rotulo || finNome(c.chave)), moeda(c.valor, true), var6(c.var_rs, c.var_pct));   // o aviso do SPF simbólico vai para o painel
+      return item6(esc(c.rotulo || finNome(c.chave)), moeda(c.valor), var6(c.var_rs, c.var_pct));
+    }).join('') + '</div>' };
+  };
+  PECAS6.fin_porque = function (d) {
+    var ps = (d.partes || []).map(function (p) { return { rot: p.rotulo || finNome(p.chave), v: num(p.valor_rs) || 0 }; });
+    var tot = '<i class="br6Regra" aria-hidden="true"></i><div class="br6Total"><span class="br6Rot br6RotLinha">Variação da receita</span><span class="br6TotVazio"></span><b class="br6Val' + ((num(d.total_rs) || 0) < 0 ? ' br6Cai' : '') + '">' + esc(sinalRs(d.total_rs)) + '</b></div>';
+    return { html: '<div class="br6 br6Barras">' + linhas6(ps, null, tot) + '</div>', pontos: { tipo: 'barras' } };
+  };
+  PECAS6.fin_lojas = function (d) {
+    var dest = {}; (d.destaques || []).forEach(function (k) { dest[String(k)] = 1; });
+    var temVar = (d.serie || []).every(function (s) { return num(s.var_rs) != null; });
+    var ls = (d.serie || []).map(function (s) { var v = temVar ? num(s.var_rs) : num(s.valor); return { rot: s.rotulo || LOJA_ROT[s.chave] || s.chave, v: v || 0, dest: !!dest[String(s.chave)], txt: temVar ? sinalRs(v) : moeda(v) }; });
+    return { html: '<div class="br6 br6Barras br6Lojas">' + linhas6(ls, function (l, v) { return v < 0 ? 'vermelho' : 'branco'; }) + '</div>', pontos: { tipo: 'barras' } };
+  };
+  PECAS6.fin_ritmo = function (d) {
+    var m = d.media_dia_util || {}, a = m.atual || {}, c = m.comparado || {}, sf = d.sem_dias_fortes || {}, fortes = d.dias_fortes || [];
+    var dRec = num(a.receita) != null && num(c.receita) != null ? a.receita - c.receita : null;
+    var motivos = fortes.map(function (x) { return x.motivo; }).filter(function (x, i, l) { return x && l.indexOf(x) === i; });
+    var datas = fortes.map(function (x) { return x.rotulo; });
+    var pj = d.projecao || null, mf = (pj && pj.mes_fechado) || {};
+    if (d.fechamento) {   // rodada 3: só o fechamento — receita no fechamento | contra (o do mês comparado) | seguro no fechamento
+      var fe3 = d.fechamento, a3 = fe3.atual || {}, c3 = fe3.comparado || {};
+      var dias3 = function (jan) { var l = fortes.filter(function (q) { return q.janela === jan && (num(q.contratos) || 0) > 0; }).map(function (q) { return q.rotulo; }); return l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || ''); };
+      var sub3 = function (o, jan) { var ds = dias3(jan); return (ds ? ds + ', ' : '') + (num(o.contratos) != null ? inteiro(o.contratos) + (o.contratos === 1 ? ' contrato' : ' contratos') : ''); };
+      var temC3 = num(c3.receita) != null && (num(c3.contratos) || 0) > 0;
+      var cols3r = [item6('Receita no fechamento', moeda(a3.receita), temC3 ? var6(num(fe3.var_receita) != null ? fe3.var_receita : a3.receita - c3.receita, num(fe3.var_pct_receita)) : '', sub3(a3, 'atual'))];
+      cols3r.push(temC3 ? item6('Contra', moeda(c3.receita), '', sub3(c3, 'comparado')) : item6('Contra', '—', '', 'sem fechamento no mesmo período'));
+      if (num(a3.seguro) != null) {
+        var dS3 = num(fe3.var_seguro) != null ? fe3.var_seguro : (num(c3.seguro) != null ? a3.seguro - c3.seguro : null);
+        cols3r.push(item6('Seguro no fechamento', moeda(a3.seguro), temC3 && dS3 != null ? var6(dS3, num(c3.seguro) ? dS3 / c3.seguro * 100 : null) : '', temC3 && num(c3.seguro) != null ? 'contra ' + moeda(c3.seguro) : ''));
+      }
+      return { html: '<div class="br6 br6Tres br6Ritmo">' + cols3r.join('') + '</div>' };
+    }
+    if (d.fechamento && d.fora) {   // rodada 2: fechamento da comissão | por dia útil fora dele | projeção do mês (com a ressalva)
+      var fe = d.fechamento, fa = fe.atual || {}, fc = fe.comparado || {}, fo = d.fora, foa = fo.atual || {}, foc = fo.comparado || {};
+      var diaDe = function (jan) { var x = fortes.filter(function (q) { return q.janela === jan && (q.competencia || q.forte); })[0]; return x ? x.rotulo : ''; };
+      var dA = diaDe('atual'), dC = diaDe('comparado');
+      var subF = (dA ? dA + ', ' : '') + inteiro(fa.contratos) + ' contratos' + (num(fc.contratos) ? ' · contra ' + (dC ? dC + ', ' : '') + inteiro(fc.contratos) + ' contratos (' + moeda(fc.receita) + ')' : ' · sem fechamento no mesmo período');
+      var dDia = num(foa.receita_dia_util) != null && num(foc.receita_dia_util) != null ? foa.receita_dia_util - foc.receita_dia_util : null;
+      var dPj2 = pj && num(pj.receita) != null && num(mf.receita) != null ? pj.receita - mf.receita : null;
+      var colsF = [
+        item6('Fechamento da comissão', moeda(fa.receita), num(fc.receita) ? var6(fe.var_receita, num(fe.var_pct_receita)) : '', subF),
+        item6('Por dia útil, fora dele', moeda(foa.receita_dia_util), dDia != null ? var6(dDia, num(fo.var_pct_receita_dia_util)) : '',
+          (num(foc.receita_dia_util) != null ? 'contra ' + moeda(foc.receita_dia_util) + ' · ' : '') + inteiro(foa.dias_uteis) + ' e ' + inteiro(foc.dias_uteis) + ' dias úteis'),
+        pj && num(pj.receita) != null ? item6('Projeção do mês', moeda(pj.receita), dPj2 != null ? var6(dPj2, num(pj.var_pct_receita)) : '',
+          String(pj.ressalva || 'ainda falta o fim do mês') + (num(mf.receita) != null ? '; ' + (mf.rotulo || 'o mês anterior') + ' fechou ' + moeda(mf.receita) : '')) : ''
+      ];
+      return { html: '<div class="br6 br6Tres br6Ritmo">' + colsF.join('') + '</div>' };
+    }
+    if (pj && num(pj.receita) != null) {   // com projeção: dia útil | sem os dias fortes | projeção do mês (com a ressalva)
+      var dPj = num(mf.receita) != null ? pj.receita - mf.receita : null;
+      var fora = fortes.map(function (x) { return x.rotulo + (x.contratos != null ? ' (' + inteiro(x.contratos) + ' contratos)' : ''); });
+      var cols3 = [
+        item6('Receita por dia útil', moeda(a.receita), dRec != null ? var6(dRec, c.receita ? dRec / c.receita * 100 : null) : '', c.receita != null ? 'contra ' + moeda(c.receita) : ''),
+        num(sf.var_pct_receita) != null ? item6('Sem os dias fortes', sinalPct(sf.var_pct_receita), '',
+          (fora.length ? 'fora ' + (fora.length > 1 ? fora.slice(0, -1).join(', ') + ' e ' + fora[fora.length - 1] : fora[0]) + '; ' : '') + (num(d.var_pct_receita) != null ? 'com eles, ' + sinalPct(d.var_pct_receita) : '')) : '',
+        item6('Projeção do mês', moeda(pj.receita), dPj != null ? var6(dPj, num(pj.var_pct_receita)) : '',
+          String(pj.ressalva || 'ainda falta o fim do mês') + (num(mf.receita) != null ? '; ' + (mf.rotulo || 'o mês anterior') + ' fechou ' + moeda(mf.receita) : ''))
+      ];
+      return { html: '<div class="br6 br6Tres br6Ritmo">' + cols3.join('') + '</div>' };
+    }
+    var cols = [
+      item6('Receita por dia útil', moeda(a.receita), dRec != null ? var6(dRec, c.receita ? dRec / c.receita * 100 : null) : '', c.receita != null ? 'contra ' + moeda(c.receita) : ''),
+      fortes.length ? item6('Dias fortes', datas.length > 1 ? datas.slice(0, -1).join(', ') + ' e ' + datas[datas.length - 1] : datas[0], '',
+        fortes.map(function (x) { return inteiro(x.contratos); }).join(' e ') + ' contratos' + (motivos.length === 1 ? ', ' + motivos[0] : '')) : '',
+      num(sf.var_pct_receita) != null ? item6('Sem os fechamentos', sinalPct(sf.var_pct_receita), '', num(d.var_pct_receita) != null ? 'com eles, ' + sinalPct(d.var_pct_receita) : '') : ''
+    ];
+    return { html: '<div class="br6 br6Tres br6Ritmo">' + cols.join('') + '</div>' };
+  };
+  function rotLimpo6(r, nomes, curto) { r = trocaMarcadores(String(r || ''), nomes, curto).replace(/^R\$\s+(de|em)\s+/i, ''); return r.charAt(0).toUpperCase() + r.slice(1); }
+  function varN6(dv, pct, fmt) {   // variação de um número inteiro (contratos, vendas) no mesmo desenho do var6
+    if (fmt !== 'inteiro') return var6(dv, pct);
+    var d = num(dv); if (d == null) return '';
+    var r = Math.round(d), cai = r < 0, sobe = r > 0;
+    var txt = (sobe ? '+' : (cai ? '−' : '')) + inteiro(Math.abs(r)) + (num(pct) != null ? ' (' + sinalPct(pct) + ')' : '');
+    return '<span class="br6Var' + (cai ? ' br6Cai' : (sobe ? ' br6Sobe' : '')) + '">' + (cai ? window.NX_ICONE('desce') : (sobe ? window.NX_ICONE('sobe') : '')) + '<span>' + esc(txt) + '</span></span>';
+  }
+  PECAS6.numero = function (d, o) {   // número | contra | (share): as mesmas 3 colunas da cena 2
+    var s = (o && o.sessao) || {}, conj = s.conj || {}, nomes = s.nomes;
+    var v = num(resolver(conj, d.valor)), ant = d.comparar_com ? num(resolver(conj, d.comparar_com)) : null;
+    var perc = d.formato === 'percentual' || /share$/.test(caminho(d.valor) || '');
+    var moe = d.formato === 'moeda' || unidadeDe(String(caminho(d.valor) || '').split('.').pop()) === 'R$';
+    var fmt = moe ? 'moeda' : (perc ? 'percentual' : 'inteiro');
+    var f = function (x) { return fmt === 'moeda' ? moeda(x, Math.abs(x) > 0 && Math.abs(x) < 1) : (fmt === 'percentual' ? pc(x) : inteiro(x)); };
+    var cs = [];
+    var dv = v != null && ant != null ? v - ant : null, pct = dv != null && ant ? dv / Math.abs(ant) * 100 : null;
+    cs.push(item6(esc(rotLimpo6(d.rotulo, nomes, o && o.curto) || 'Total'), v == null ? '—' : f(v), dv == null ? '' : (fmt === 'percentual' ? var6(null, null, dv) : varN6(dv, pct, fmt)), ''));
+    if (ant != null) {
+      var pai = String(caminho(d.comparar_com) || '').split('.').slice(0, -1).join('.'), po = pai ? resolver(conj, pai) : null;
+      var rotA = d.projecao ? 'Mês anterior fechado' : 'Contra';
+      cs.push(item6(rotA, f(ant), '', d.projecao && po && typeof po === 'object' && !Array.isArray(po) && po.rotulo ? String(po.rotulo) : ''));
+    }
+    if (num(d.share) != null) cs.push(item6('Share', pc(d.share), num(d.ant_share) != null ? var6(null, null, d.share - d.ant_share) : '', num(d.ant_share) != null ? 'contra ' + pc(d.ant_share) : ''));
+    return { html: '<div class="br6 br6Tres br6Numero">' + cs.join('') + '</div>' };
+  };
+  PECAS6.barras = function (d, o) {   // barras em R$ por loja (ex.: seguro no grupo): rótulo | barra | valor
+    var s = (o && o.sessao) || {}, conj = s.conj || {}, serie = resolver(conj, d.serie) || [], m = String(d.medida || 'valor');
+    var dest = {}; (o && o.spec && o.spec.destaques || []).forEach(function (k) { dest[String(k)] = 1; });
+    var ls = serie.map(function (it) { var v = num(it[m]); return { rot: it.rotulo || LOJA_ROT[it.chave] || nomeItem(it, s.nomes), v: v || 0, dest: !!dest[String(it.chave)], txt: /^var_/.test(m) ? sinalRs(v) : moeda(v) }; });
+    return { html: '<div class="br6 br6Barras br6Lojas">' + linhas6(ls, function (l, v) { return v < 0 ? 'vermelho' : 'branco'; }) + '</div>', pontos: { tipo: 'barras' } };
+  };
+  function peca6(spec, s) {   // a cena vai para o layout_v6? (as fin_*, o número; barras só em R$ por loja)
+    if (!spec) return false;
+    if (FIN6.test(spec.peca) || spec.peca === 'numero') return true;
+    if (spec.peca === 'barras') { var d = spec.dados || {}, sr = resolver((s && s.conj) || {}, d.serie); return Array.isArray(sr) && sr.length > 0 && /seguro|receita|retorno|producao/.test(String(d.medida || '')); }
+    return false;
+  }
+  function nw6(h) {   // h já escapado: valores, porcentagens e datas inteiros numa linha
+    return String(h).replace(/(?:[\u2212-]\s?)?R\$\s?\d[\d.]*(?:,\d+)?|[\u2212+-]?\d[\d.]*(?:,\d+)?\s?(?:%|p\.p\.)|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/g, function (m) { return '<span class="br6Nw">' + m + '</span>'; });
+  }
+  PECAS6.fin_acao = function (d, o) {   // o título já diz "Ação sugerida": a frase começa no verbo
+    var f = trocaMarcadores(String(d.frase || ''), o && o.sessao && o.sessao.nomes, o && o.curto).replace(/^A[çc][ãa]o sugerida:\s*/i, '');
+    f = f.charAt(0).toUpperCase() + f.slice(1);
+    var fs6 = f.replace(/([.!?])\s+(?=[A-ZÀ-Ú0-9])/g, '$1\u0001').split('\u0001').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!(o && o.partir) && fs6.length > 1 && fs6[0].length <= 160)
+      return { porFrase: false, html: '<div class="br6 br6Acao"><p class="br6Frase br6U">' + nw6(esc(fs6[0])) + '</p><p class="br6Estim br6U">' + nw6(esc(fs6.slice(1).join(' '))) + '</p></div>' };
+    var porFrase = f.length > 160;
+    var fr = o && o.partir ? f.replace(/([.;!?])\s+/g, '$1\u0001').split('\u0001') : (porFrase ? f.replace(/([.!?])\s+(?=[A-ZÀ-Ú0-9])/g, '$1\u0001').split('\u0001') : [f]);
+    fr = fr.map(function (x) { return x.trim(); }).filter(Boolean);
+    return { porFrase: porFrase && fr.length > 1, html: '<div class="br6 br6Acao">' + fr.map(function (x) { return '<p class="br6Frase br6U">' + nw6(esc(x)) + '</p>'; }).join('') + '</div>' };
+  };
+
+  /* encaixe: o conteúdo do palco cabe inteiro (sem rolar, sem cortar). Primeiro encolhe o número (--k até 0,5);
+     se ainda não couber e for lista, divide em páginas (a mesma cena mostra uma página de cada vez) */
+  function excede6(raiz, folga) {
+    folga = folga || 1;   // scrollHeight é inteiro: 1 px de arredondamento não é corte
+    if (raiz.scrollHeight > raiz.clientHeight + folga || raiz.scrollWidth > raiz.clientWidth + folga) return true;
+    var els = raiz.querySelectorAll('.br6Num, .br6Val, .br6Frase, .br6Rot, .br6Var, .br6Sub');
+    for (var i = 0; i < els.length; i++) { var e = els[i]; if (e.offsetParent && e.scrollWidth > e.clientWidth + folga) return true; }
+    return false;
+  }
+  function piso6(raiz) {   // o menor --k em que número, valor e frase ainda ficam na letra mínima
+    var ov = raiz.closest('.brOverlay'), min = ov && !ov.classList.contains('brCelular') && innerWidth >= 900 ? 16 : 14, p = 0.42;
+    [].forEach.call(raiz.querySelectorAll('.br6Num, .br6Val, .br6Frase'), function (e) { var f = parseFloat(getComputedStyle(e).fontSize); if (f > 0) p = Math.max(p, min / f + 0.002); });
+    return Math.min(1, p);
+  }
+  function encaixar6(raiz) {
+    raiz.style.setProperty('--k', '1');
+    if (!excede6(raiz)) return 1;
+    var lo = piso6(raiz), hi = 1;
+    raiz.style.setProperty('--k', String(lo));
+    if (excede6(raiz)) return lo;
+    for (var n = 0; n < 8; n++) { var m = (lo + hi) / 2; raiz.style.setProperty('--k', m.toFixed(3)); if (excede6(raiz)) hi = m; else lo = m; }
+    raiz.style.setProperty('--k', lo.toFixed(3));
+    return lo;
+  }
+  function soltas6(raiz) { return [].filter.call(raiz.querySelectorAll('.br6U'), function (l) { return !l.classList.contains('br6Fixo'); }); }
+  function fixarFalados6(raiz, fala) {   // número dito pela voz nesta cena: o bloco dele nunca sai da tela enquanto a cena dura
+    var toks = (String(fala || '').replace(/\u00a0/g, ' ').match(/R\$\s?\d[\d.]*(?:,\d+)?|\d[\d.]*(?:,\d+)?\s?%/g) || []).map(function (x) { return x.replace(/\s/g, ''); });
+    if (!toks.length) return;
+    [].forEach.call(raiz.querySelectorAll('.br6U'), function (u) { var tx = u.textContent.replace(/[\s\u00a0]/g, ''); if (toks.some(function (k) { return tx.indexOf(k) >= 0; })) u.classList.add('br6Fixo'); });
+  }
+  function paginar6(raiz) {   // quantas unidades (linha, número, carro) por página cabem; devolve as páginas [[i0, i1), ...] (sobre as soltas)
+    [].forEach.call(raiz.querySelectorAll('.br6U'), function (l) { l.hidden = false; });
+    var ls = soltas6(raiz), n = ls.length;
+    // 25/12: o carro encolhe ANTES dos números (número grande primeiro; o carro, inteiro, fica menor)
+    var opc0 = raiz.querySelector('.br6Opc'), so0 = opc0 && opc0.querySelector('[data-slot]');
+    if (opc0 && so0) {
+      raiz.style.setProperty('--k', '1');
+      if (excede6(raiz)) {
+        var w00 = so0.clientWidth;
+        for (var kk0 = 1; kk0 >= 0.54; kk0 -= 0.15) {
+          raiz.style.setProperty('--k', String(kk0));
+          for (var h0 = 0.8; h0 >= 0.24; h0 -= 0.08) {
+            so0.style.aspectRatio = 'auto'; so0.style.flex = '0 0 auto'; so0.style.height = Math.max(44, Math.round(w00 / 1.9 * h0)) + 'px'; opc0.style.minHeight = '0';
+            if (!excede6(raiz)) return [[0, n]];
+          }
+        }
+        so0.style.aspectRatio = ''; so0.style.flex = ''; so0.style.height = ''; opc0.style.minHeight = '';
+      }
+    }
+    encaixar6(raiz);
+    if (!excede6(raiz)) return [[0, n]];
+    var opc = raiz.querySelector('.br6Opc'), so = opc && opc.querySelector('[data-slot]');
+    if (opc && so) {
+      var w0 = so.clientWidth;
+      for (var hh = 0.8; hh >= 0.35; hh -= 0.15) {
+        so.style.aspectRatio = 'auto'; so.style.flex = '0 0 auto'; so.style.height = Math.max(48, Math.round(w0 / 1.9 * hh)) + 'px'; opc.style.minHeight = '0';
+        encaixar6(raiz); if (!excede6(raiz)) return [[0, n]];
+      }
+      opc.classList.remove('br6U'); opc.style.display = 'none'; opc.setAttribute('data-fora', '1');
+      ls = soltas6(raiz); n = ls.length;
+      encaixar6(raiz); if (!excede6(raiz)) return [[0, n]];
+    }
+    if (n === 0) {   // tudo é falado (fixo) e não cabe junto: vira outra página da mesma cena, na ordem da fala (se sobrar bloco não falado, ele sai antes; ver abaixo)
+      var fx6 = [].slice.call(raiz.querySelectorAll('.br6U.br6Fixo'));
+      if (fx6.length + n < 2) return [[0, n]];
+      fx6.forEach(function (l) { l.classList.remove('br6Fixo'); });
+      ls = soltas6(raiz); n = ls.length;
+    }
+    for (var por = n - 1; por >= 1; por--) {
+      var pags = Math.ceil(n / por), per = Math.ceil(n / pags), r = [], todas = true;
+      for (var p = 0; p < pags; p++) r.push([p * per, Math.min(n, (p + 1) * per)]);
+      for (var p2 = pags - 1; p2 >= 0 && todas; p2--) { mostrarPagina6(raiz, r[p2]); encaixar6(raiz); if (excede6(raiz)) todas = false; }
+      if (todas) return r;
+    }
+    // nem 1 bloco cabe junto do bloco falado (fixo): os outros saem da cena (o valor deles segue na legenda); o falado nunca sai
+    if (raiz.querySelector('.br6Fixo')) {
+      ls.forEach(function (l) { l.hidden = true; });
+      encaixar6(raiz);
+      if (!excede6(raiz)) { ls.forEach(function (l) { l.classList.remove('br6U'); l.style.display = 'none'; l.setAttribute('data-fora', '1'); }); return [[0, 0]]; }
+      ls.forEach(function (l) { l.hidden = false; });
+    }
+    if (!raiz.classList.contains('br6Enxuto')) { ls.forEach(function (l) { l.hidden = false; }); raiz.classList.add('br6Enxuto'); return paginar6(raiz); }
+    var um = []; for (var q = 0; q < n; q++) um.push([q, q + 1]);
+    if (!raiz.classList.contains('br6SemPar') && raiz.querySelector('.br6Par') && um.some(function (pg) { mostrarPagina6(raiz, pg); encaixar6(raiz); return excede6(raiz); })) raiz.classList.add('br6SemPar');
+    mostrarPagina6(raiz, um[0]); return um;
+  }
+  function mostrarPagina6(raiz, pag) { soltas6(raiz).forEach(function (l, i) { l.hidden = i < pag[0] || i >= pag[1]; }); }
+
+  /* legenda: cada trecho cabe em 2 linhas na largura da zona, medido com a letra da própria legenda (negrito, o mais largo) */
+  var MEDIDOR6 = null;
+  function legLinhas(el) { var v = parseInt(getComputedStyle(el).getPropertyValue('--br-leg-linhas'), 10); return v > 0 ? v : 2; }
+  function mede6(el) {
+    var cs = getComputedStyle(el);
+    if (!MEDIDOR6) MEDIDOR6 = document.createElement('canvas').getContext('2d');
+    MEDIDOR6.font = '700 ' + cs.fontSize + ' ' + cs.fontFamily;
+    return function (s) { return MEDIDOR6.measureText(s).width; };
+  }
+  function contaLinhas6(larg, esp, W, i0, i1) {   // quantas linhas as palavras [i0, i1) ocupam na largura W (quebra gulosa, como o navegador)
+    var linhas = 0, l = 0;
+    for (var i = i0; i < i1; i++) { var w = larg[i]; if (!linhas) { linhas = 1; l = w; } else if (l + esp + w > W) { linhas++; l = w; } else l += esp + w; }
+    return linhas;
+  }
+  /* layout_v6 (25/12, revisão): a legenda nunca para no meio da frase. A zona da legenda cresce para a legenda inteira da cena
+     (ajustarLegenda6); só quando nem assim cabe, ela vira trechos que terminam no fim de uma frase (ou de uma oração, se uma frase
+     sozinha não couber), no ritmo da voz */
+  function trechosPorLargura(palavras, el) {
+    if (!el || !el.clientWidth) return trechosDe(palavras);
+    var W = el.clientWidth - 2, m = mede6(el), N = legLinhas(el), esp = m(' ');
+    var larg = palavras.map(function (p) { return m(p.texto); });
+    var cabe = function (a, b) { return contaLinhas6(larg, esp, W, a, b) <= N; };
+    var cortes = function (re, a, b) { var out = [], i0 = a; for (var i = a; i < b; i++) if (re.test(palavras[i].texto) || i === b - 1) { out.push([i0, i + 1]); i0 = i + 1; } return out; };
+    var uni = [];
+    cortes(/[.!?]["”)]?$/, 0, palavras.length).forEach(function (f) {
+      if (cabe(f[0], f[1])) { uni.push(f); return; }
+      cortes(/[,;:]$/, f[0], f[1]).forEach(function (c) {
+        if (cabe(c[0], c[1])) { uni.push(c); return; }
+        var cj = [], j0 = c[0]; for (var j = c[0]; j < c[1]; j++) if (j === c[1] - 1 || /^(e|mas|ou)$/i.test(palavras[j + 1].texto)) { cj.push([j0, j + 1]); j0 = j + 1; }
+        cj.forEach(function (d) {
+          if (cabe(d[0], d[1])) { uni.push(d); return; }
+          var i0 = d[0]; for (var i = d[0] + 1; i <= d[1]; i++) { if (i === d[1] || !cabe(i0, i + 1)) { uni.push([i0, i]); i0 = i; } }
+        });
+      });
+    });
+    var gr = [], g = null;
+    uni.forEach(function (u) { if (g && cabe(g[0], u[1])) g[1] = u[1]; else { if (g) gr.push(g); g = [u[0], u[1]]; } });
+    if (g) gr.push(g);
+    return gr.map(function (x) { var ps = palavras.slice(x[0], x[1]); return { palavras: ps, inicio: ps[0].inicio_ms, fim: ps[ps.length - 1].fim_ms }; });
+  }
+  /* avisos: os de SPF de R$ 1,00 viram um só (com as lojas); o resto, sem repetir */
+  function avisosUnicos(lista) {
+    var spf = [], outros = [], visto = {};
+    lista.forEach(function (a) {
+      a = String(a || '').replace(/^\u26a0\s*/, '').trim(); if (!a) return;
+      var m = /^([^:]+):\s*R\$\s*0,70 de seguro/.exec(a);
+      if (m && /SPF de R\$ 1,00/.test(a)) { if (spf.indexOf(m[1]) < 0) spf.push(m[1]); return; }
+      if (!visto[a]) { visto[a] = 1; outros.push(a); }
+    });
+    if (spf.length) outros.unshift((spf.length > 1 ? spf.slice(0, -1).join(', ') + ' e ' + spf[spf.length - 1] : spf[0]) + ': R$ 0,70 de seguro em ' + (spf.length > 1 ? '1 contrato cada' : '1 contrato') +
+      '. É um SPF de R$ 1,00, que conta como seguro pela regra do SPF R$ 1,00 e entra líquido de 70%. Não é valor errado.');
+    return outros;
+  }
+  /* layout_v6 fim */
+
   function Tela(raiz, opcoes) {
     this.raiz = raiz; this.op = opcoes || {};
     this.ctx = null; this.segs = []; this.i = -1; this.tSeg = 0; this.tocando = false; this.mudo = false;
@@ -1261,7 +1708,9 @@
     dois: '<rect x="1.8" y="4" width="5.4" height="8" rx="1.2"' + PN_T + '/><rect x="8.8" y="4" width="5.4" height="8" rx="1.2"' + PN_T + '/>',
     desce: '<path d="M2 4.5l4.5 4.5 3-3 4.5 4.5M14 7.5v4h-4"' + PN_T + '/>',    // no painel, a seta de linha (o "desce" do Portal é um triângulo cheio)
     sobe: '<path d="M2 11.5l4.5-4.5 3 3L14 5.5M14 9.5v-4h-4"' + PN_T + '/>',
-    reserva: '<path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"' + PN_T + '/>'   // sem o icones.js: o gráfico de barras
+    reserva: '<path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"' + PN_T + '/>',   // sem o icones.js: o gráfico de barras
+    info: '<circle cx="8" cy="8" r="6"' + PN_T + '/><path d="M8 7.2v4M8 4.9v.1"' + PN_T + '/>',   /* layout_v6: critérios e avisos */
+    fechar: '<path d="M4 4l8 8M12 4l-8 8"' + PN_T + '/>'
   };
   function iconePainel(nome) {
     if (PN_ICONES[nome]) return '<svg class="brPnIco" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + PN_ICONES[nome] + '</svg>';
@@ -1300,7 +1749,9 @@
         '<canvas class="brCanvas" aria-hidden="true"></canvas>' +
         '<header class="brTopo"><img class="brLogo" src="' + LOGO_URL + '" alt="Grupo Brabus Mitsubishi"><h1 class="brMarca"><span class="brSr">Brabus </span>Resultados</h1>' +
           '<button type="button" class="brFechar" data-a="fechar" aria-label="Fechar o Brabus Resultados"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>' +
-        '<p class="brFaixa" aria-live="polite"></p>' +
+        /* layout_v6: zona do título e do período (nunca dentro do palco) + o botão discreto dos critérios e avisos */
+        '<div class="brZTit"><div class="brZTitTxt"><h2 class="brZTitH"></h2><p class="brFaixa" aria-live="polite"></p></div>' +
+          '<button type="button" class="brCritBtn" data-a="criterios" aria-haspopup="dialog" hidden>' + iconePainel('info') + '<span class="brRotLongo">Critérios e avisos</span><span class="brRotCurto">Critérios</span></button></div>' +
         '<div class="brCena"></div>' +
         '<div class="brRotulos" aria-hidden="true"></div>' +
         '<div class="brLegenda" aria-live="off"><p></p></div>' +
@@ -1320,7 +1771,8 @@
           '<div class="brPnGrade brPnProximos" role="group" aria-label="Próximos passos"></div>' +
           '<div class="brPnPar">' +
             '<button type="button" class="brPnAcao brRepetir" data-a="repetir">' + iconePainel('repetir') + '<span>Repetir</span></button>' +
-            '<button type="button" class="brPnAcao brPpt" data-a="ppt">' + iconePainel('baixar') + '<span>Baixar em PowerPoint</span></button>' +
+            '<button type="button" class="brPnAcao brCompleta" data-a="completa" hidden>' + iconePainel('som') + '<span class="brRotLongo">Ouvir a análise completa</span><span class="brRotCurto">Ouvir tudo</span></button>' +   /* layout_v6 */
+            '<button type="button" class="brPnAcao brPpt" data-a="ppt">' + iconePainel('baixar') + '<span class="brRotLongo">Baixar em PowerPoint</span><span class="brRotCurto">PowerPoint</span></button>' +
           '</div>' +
         '</div>' +
         '<div class="brExemplos brPnGrade" role="group" aria-label="Sugestões de pedido"></div>' +
@@ -1334,16 +1786,22 @@
         '<div class="brVoz" hidden><span class="brVozStatus"></span><span class="brVozTempo"></span><button type="button" class="brVozCancelar" data-a="micCancelar">Cancelar</button></div>' +
         '<p class="brVozAviso" role="status" hidden></p>' +
         '<div class="brPnRodape">' +
-          '<button type="button" class="brPnTudo" data-a="tudo" aria-haspopup="dialog">' + iconePainel('lista') + '<span>Ver tudo que posso perguntar</span></button>' +
+          '<button type="button" class="brPnTudo" data-a="tudo" aria-haspopup="dialog">' + iconePainel('lista') + '<span class="brRotLongo">Ver tudo que posso perguntar</span><span class="brRotCurto">Ver tudo</span></button>' +
           '<p class="brRestam" aria-live="polite"></p>' +
         '</div>' +
       '</div></div>' +
-      '<div class="brPnCatalogo" role="dialog" aria-modal="true" aria-labelledby="brPnCatTitulo" hidden></div>';
+      '<div class="brPnCatalogo" role="dialog" aria-modal="true" aria-labelledby="brPnCatTitulo" hidden></div>' +
+      /* layout_v6: critérios e avisos saem da cena e ficam neste painel */
+      '<div class="brCrit" role="dialog" aria-modal="true" aria-labelledby="brCritTitulo" hidden><div class="brCritCaixa">' +
+        '<div class="brCritTopo"><h2 id="brCritTitulo">Critérios e avisos</h2><button type="button" class="brCritFechar" data-a="fecharCriterios" aria-label="Fechar critérios e avisos">' + iconePainel('fechar') + '</button></div>' +
+        '<div class="brCritCorpo"></div></div></div>';
       /* painel_v1 fim */
     this.palco = this.raiz.querySelector('.brPalco');
+    this.palco.appendChild(this.raiz.querySelector('.brPosAcoes'));   /* layout_v6 (25/12): fim da resposta na zona dos controles */
     this.cenaEl = this.raiz.querySelector('.brCena');
     this.rotEl = this.raiz.querySelector('.brRotulos');
     this.legEl = this.raiz.querySelector('.brLegenda p');
+    this.titEl = this.raiz.querySelector('.brZTitH'); this.critBtn = this.raiz.querySelector('.brCritBtn');   /* layout_v6 */
     this.faixaEl = this.raiz.querySelector('.brFaixa');
     this.canvas = this.raiz.querySelector('.brCanvas');
     this.input = this.raiz.querySelector('#brTexto');
@@ -1417,7 +1875,13 @@
     this.celular = w < 700 || w / h < 0.9 || !!(window.matchMedia && !window.matchMedia('(min-width: 900px) and (min-aspect-ratio: 1/1)').matches);
     this.raiz.classList.toggle('brCelular', this.celular);
     /* painel_v1 início: a orientação de fala vai dentro do campo, no tamanho que cabe inteiro */
-    if (this.input) { var ph = this.raiz.clientWidth >= 600 ? PLACEHOLDER_LONGO : PLACEHOLDER_CURTO; if (this.input.placeholder !== ph) this.input.placeholder = ph; }
+    if (this.input) {
+      var inp = this.input, csI = getComputedStyle(inp), livre = inp.clientWidth - parseFloat(csI.paddingLeft) - parseFloat(csI.paddingRight) - 2;
+      if (!MEDIDOR6) MEDIDOR6 = document.createElement('canvas').getContext('2d');
+      MEDIDOR6.font = csI.fontWeight + ' ' + csI.fontSize + ' ' + csI.fontFamily;
+      var ph = [PLACEHOLDER_LONGO, PLACEHOLDER_CURTO, 'Faça um pedido', 'Pedido'].filter(function (x) { return !(livre > 0) || MEDIDOR6.measureText(x).width <= livre; })[0] || 'Pedido';
+      if (inp.placeholder !== ph) inp.placeholder = ph;
+    }
     /* painel_v1 fim */
     if (this.palco3d) this.palco3d.tamanho(w, h);
     this.cenaChave = null;   // remonta a cena no tamanho novo
@@ -1508,7 +1972,7 @@
   };
   Tela.prototype.faixa = function (txt, importacao) {
     // linha 1: título · período; linha 2 (no celular) ou continuação (no computador): de qual importação são os números
-    this.faixaEl.innerHTML = '<span class="brFaixaTxt">' + escT(txt || '') + '</span>' +
+    this.faixaEl.innerHTML = '<span class="brFaixaTxt">' + String(txt || '').split(' · ').map(function (p) { return '<span class="brFaixaP">' + escT(p) + '</span>'; }).join(' · ') + '</span>' +
       (importacao ? '<span class="brFaixaImp">números da importação de ' + esc(importacao) + '</span>' : '');
     this.raiz.classList.toggle('brComImp', !!importacao);
     this.ajustarFaixa();
@@ -1534,6 +1998,7 @@
 
   // ---------------- pedido (fluxo NDJSON)
   Tela.prototype.pedir = function (dados, textoMostrado) {
+    if (this.critBtn) this.critBtn.hidden = true; var bC0 = this.raiz.querySelector('.brCompleta'); if (bC0) bC0.hidden = true;   /* layout_v6 */
     var self = this;
     if (this.restam != null && this.restam <= 0 && !dados.audio_base64 && !dados.forcar) { /* o servidor confere o limite; a tela só avisa */ }
     if (this.sessao && this.sessao.ctrl) { try { this.sessao.ctrl.abort(); } catch (e) {} }
@@ -1619,13 +2084,19 @@
       if (s.pedido) this.anterior = s.pedido;   // a próxima pergunta completa este recorte
     } else if (t === 'apresentacao') {
       s.apresentacao = ev.apresentacao || null; s.origem = ev.origem;
-      if (s.apresentacao) this.faixa([s.apresentacao.titulo, s.apresentacao.periodo].filter(Boolean).join(' · '), importacaoDe(s));
+      if (s.apresentacao) { this.faixa([s.apresentacao.titulo, s.apresentacao.periodo, s.apresentacao.contra].filter(Boolean).join(' · '), ''); if (this.critBtn) this.critBtn.hidden = false; }   /* layout_v6 */
     } else if (t === 'frase' || t === 'preambulo') {
       if (t === 'preambulo' && s.frases.some(function (f) { return !f.abertura; })) return;   // chegou depois da frase 0: não toca
       var pal = Array.isArray(ev.palavras) && ev.palavras.length ? ev.palavras : palavrasEstimadas(ev.texto, ev.duracao_ms || 3000);
       var ab = ehAberturaPedido(ev);
-      var seg = { tipo: 'frase', cena: ab ? 'abertura_pedido' : ev.cena, abertura: ab, indice: ev.indice, texto: ev.texto, palavras: pal,
-        dur: Math.max(600, ev.duracao_ms || (pal.length ? pal[pal.length - 1].fim_ms + 250 : 3000)), audioUrl: audioDoEvento(ev, s) };
+      if (!ab && typeof ev.cena === 'number' && s.apresentacao) this.cenasMudas(s, ev.cena);   /* layout_v6 */
+      if (!ab && !String(ev.texto || '').trim()) pal = [];
+      var seg = { tipo: 'frase', cena: ab ? 'abertura_pedido' : ev.cena, abertura: ab, indice: ev.indice, texto: ev.texto, palavras: pal, muda: !ab && (!!ev.sem_voz || !String(ev.texto || '').trim()),
+        dur: Math.max(600, ev.duracao_ms || (pal.length ? pal[pal.length - 1].fim_ms + 250 : (num(((s.apresentacao && s.apresentacao.cenas) || [])[ev.cena] && s.apresentacao.cenas[ev.cena].duracao_ms) || 4500))), audioUrl: audioDoEvento(ev, s) };
+      if (!ab && s.apresentacao && typeof ev.cena === 'number') {   /* layout_v6: a legenda da cena (completa) */
+        var spL = (s.apresentacao.cenas || [])[ev.cena], pL = palavrasDaLegenda(spL, seg.palavras, seg.dur);
+        if (pL !== seg.palavras) { seg.legEstatica = !!pL.estatica; seg.palavras = pL; seg.trechos = null; if (pL.length && !seg.muda) seg.dur = Math.max(seg.dur, pL[pL.length - 1].fim_ms + 500); }
+      }
       s.frases.push(seg);
       if (this.estado === 'buscando') { this.iniciarSegs(s.frases, 'tocando'); }
       else if (this.estado === 'aguardando') { this.segs = s.frases; this.avancar(); }
@@ -1634,6 +2105,7 @@
       s.pedidoId = ev.pedido_id; s.fluxoFim = true; s.reaproveitado = ev.reaproveitado;
       if (Array.isArray(ev.proximos)) s.proximos = ev.proximos;   /* painel_v1: os 3 próximos passos */
       if (ev.perguntas_restantes != null) this.atualizarRestam(ev.perguntas_restantes);
+      if (s.apresentacao && s.frases) { var nAntes = s.frases.length; this.cenasMudas(s, 1e9); if (s.frases.length > nAntes && this.estado === 'aguardando') { this.avancar(); return; } }   /* layout_v6 */
       this.talvezTerminar();
     } else if (t === 'erro') {
       s.terminou = true; s.fluxoFim = true;
@@ -1867,56 +2339,182 @@
     var leg = this.cenaEl.querySelector('.brLegLinha'); if (leg) titB = Math.max(titB, leg.getBoundingClientRect().bottom);
     return { topoFrac: (titB - pr.top + 6) / H, baseFrac: (cr.bottom - pr.top) / H };
   };
+  /* layout_v6: o título da cena fica na zona do título (nunca dentro do palco) */
+  Tela.prototype.tituloCena = function (txt) {
+    if (!this.titEl) return;
+    txt = String(txt || '');
+    var ap = this.sessao && this.sessao.apresentacao;
+    if (ap && ap.contra) txt = txt.replace(/\s*·?\s*contra\s+[^·]*$/i, '');   // a faixa já diz "contra ..."
+    if (this.titEl.textContent !== txt) this.titEl.textContent = txt;
+    this.raiz.classList.toggle('brSemTitulo', !txt && !this.faixaEl.textContent.trim());
+  };
+  // duração da cena (soma das frases da mesma cena): a lista que vira páginas troca de página no meio dela
+  Tela.prototype.duracaoCena = function (k) {
+    var c = this.segs[k] && this.segs[k].cena, j = this.tempoInicioCena(k), t = 0;
+    for (var i = 0; i < this.segs.length; i++) if (this.segs[i].cena === c && this.tempoGlobal(i) >= j) t += this.segs[i].dur;
+    return t || 4500;
+  };
+  Tela.prototype.ajustarLegenda6 = function (seg) {
+    var le = this.legEl, ce = this.cenaEl; if (!le || !ce) return;
+    var nomes = this.sessao && this.sessao.nomes, cs = getComputedStyle(ce);
+    var W = ce.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, m = mede6(le), esp = m(' ');
+    var lh = (parseFloat(getComputedStyle(le).fontSize) || 18) * 1.3, maxL = 0;
+    this.segs.forEach(function (x) {
+      if (x.cena !== seg.cena || x.abertura || x.tipo === 'abertura' || !x.palavras || !x.palavras.length) return;
+      var ps = x.palavras, larg = [], i = 0;
+      while (i < ps.length) {   // "R$" fica junto do número, como na legenda
+        var w = trocaMarcadores(ps[i].texto, nomes, false);
+        if (/(^|[^\wÀ-ú])[−-]?R\$$/.test(w) && i + 1 < ps.length) { w += ' ' + trocaMarcadores(ps[i + 1].texto, nomes, false); i++; }
+        larg.push(m(w)); i++;
+      }
+      maxL = Math.max(maxL, contaLinhas6(larg, esp, W, 0, larg.length));
+    });
+    var z = le.parentNode, alt = ce.getBoundingClientRect().height + (z ? z.getBoundingClientRect().height : 0);
+    var teto = Math.max(1, Math.floor((alt * 0.4 - 14) / lh)), L = Math.min(maxL, teto);
+    this.raiz.classList.toggle('brSemLeg', L === 0);
+    this.raiz.style.setProperty('--br-leg-linhas', String(Math.max(1, L)));
+  };
   Tela.prototype.montarCena = function (seg) {
     this.limparPrismas(); this.rotEl.innerHTML = ''; this.atualizarCena = null; this.ajustarFaixa();
-    var el = this.cenaEl;
+    if (seg.tipo === 'abertura' || seg.abertura) { this.raiz.classList.remove('brSemLeg'); this.raiz.style.removeProperty('--br-leg-linhas'); }
+    else this.ajustarLegenda6(seg);
+    var el = this.cenaEl, p3 = this.palco3d && this.palco3d.pontos && this.palco3d.ok && !this.modo2d ? this.palco3d : null;
+    this.raiz.classList.remove('brCena6');
     if (seg.tipo === 'abertura') {
+      this.tituloCena('');
       el.className = 'brCena brCenaAbertura'; this.palco.setAttribute('data-peca', 'abertura');
       var r = cenaAbertura(el, seg.cena, seg.texto, seg.idx); this.atualizarCena = r.atualizar;
-      if (this.palco3d && this.palco3d.pontos && this.palco3d.ok) this.palco3d.adiarEnquadrar();   // cada cena da abertura: o carro ao lado do texto
+      if (p3) { p3.posicionar('cena'); p3.adiarEnquadrar(); }   // cada cena da abertura: o carro ao lado do texto, dentro do palco
       return;
     }
     var s = this.sessao || {};
     if (seg.abertura) {   // abertura falada do pedido: a cena "Buscando os números…" continua; só a legenda acompanha a voz
       this.palco.removeAttribute('data-peca');
       if (!el.querySelector('.brBuscando')) { el.className = 'brCena'; el.innerHTML = htmlBuscando(s); }
+      if (p3) p3.posicionar('cena');
       return;
     }
     var spec = seg.spec || ((s.apresentacao && s.apresentacao.cenas) || [])[seg.cena];
-    if (!spec || !PECAS[spec.peca]) { el.className = 'brCena'; el.innerHTML = '<div class="brAviso"><p>' + esc(trocaMarcadores(seg.texto, s.nomes)) + '</p></div>'; return; }
+    if (peca6(spec, s)) { this.montarCena6(seg, spec); return; }
+    if (!spec || !PECAS[spec.peca]) { this.tituloCena(''); el.className = 'brCena'; el.innerHTML = '<div class="brAviso"><p>' + esc(trocaMarcadores(seg.texto, s.nomes)) + '</p></div>'; return; }
     el.className = 'brCena brPeca_' + spec.peca; this.palco.setAttribute('data-peca', spec.peca);
     el.innerHTML = '';
-    var x = { conj: s.conj || {}, nomes: s.nomes, celular: this.celular, tres: !this.modo2d, palco3d: this.palco3d, q: null, filtros: (s.pedido && s.pedido.filtros) || {}, sessao: s };   /* brn: sessao */
+    var x = { conj: s.conj || {}, nomes: s.nomes, celular: this.celular, tres: !this.modo2d, palco3d: this.palco3d, q: null, filtros: (s.pedido && s.pedido.filtros) || {}, sessao: s, tela: spec.peca === 'detalhe' ? this : null };   /* brn: sessao; layout_v6: tela */
     // o quadro depende do título já montado: monta, mede e (se 3D) monta os prismas
-    var self = this;
     x.q = { topoFrac: 0.2, baseFrac: 0.75 };
     var r2 = PECAS[spec.peca](el, spec, x);
+    /* layout_v6: o título da peça sobe para a zona do título; nota e avisos vão para o painel "Critérios e avisos" */
+    var tt = el.querySelector('.brTitulo'); if (tt) { this.tituloCena(tt.textContent.trim()); tt.parentNode.removeChild(tt); } else this.tituloCena(spec.titulo || '');
+    if (spec.peca === 'detalhe' && p3) p3.posicionar(null);   // a tabela não tem pontos por trás
+    else if (p3) p3.posicionar('palco');
     if (r2.prismas && this.palco3d && this.palco3d.ok) {
       x.q = this.quadroCena();
       r2 = PECAS[spec.peca](el, spec, x);   // de novo, com o quadro medido
+      var t2 = el.querySelector('.brTitulo'); if (t2) t2.parentNode.removeChild(t2);
       this.palco3d.definir(r2.prismas.itens, r2.prismas.forma, r2.prismas.quadro);
       this.rotEl.innerHTML = r2.rotulosHtml || '';
       this.prismas = r2;
     }
     this.atualizarCena = r2.atualizar || null;
-    /* brn início: nota do recorte (o que foi assumido) e avisos ⚠ da cena (fora do padrão, parcela, projeção, decomposição) */
-    var avs = [].concat(spec.aviso ? [spec.aviso] : [], Array.isArray(spec.avisos) ? spec.avisos : []);
-    if (spec.nota || avs.length) {
-      var notas = document.createElement('div'); notas.className = 'brNotasCena';
-      notas.innerHTML = (spec.nota ? '<p class="brNotaCena">' + esc(trocaMarcadores(spec.nota, s.nomes)) + '</p>' : '') + avs.slice(0, 3).map(function (a) {
-        return '<p class="brAvisoCena">' + iconePainel('aviso') + '<span>' + esc(trocaMarcadores(String(a).replace(/^\u26a0\s*/, ''), s.nomes)) + '</span></p>'; }).join('');
-      (el.firstElementChild || el).appendChild(notas);   /* dentro da peça: fica embaixo, não ao lado */
-    }
-    /* brn fim */
     ajustarNomes(el); ajustarNomes(this.rotEl);
-    if (this.palco3d && this.palco3d.pontos && this.palco3d.ok && !this.modo2d) this.palco3d.cena(spec, x, !!r2.prismas, this.cenaEl);
-    void self;
+    if (spec.peca === 'detalhe') { this.raiz.classList.add('brCena6'); return; }
+    if (p3) p3.cena(spec, x, !!r2.prismas, this.cenaEl);
+  };
+  /* layout_v6: as peças da resposta em reais. Monta, encaixa no palco (encolhe o número; lista vira páginas) e põe os pontos
+     (carro ou barras) exatamente no slot reservado na grade: o canvas nunca passa por baixo de texto */
+  Tela.prototype.montarCena6 = function (seg, spec) {
+    var self = this, el = this.cenaEl, s = this.sessao || {}, p3 = this.palco3d && this.palco3d.pontos && this.palco3d.ok && !this.modo2d ? this.palco3d : null;
+    this.tituloCena(spec.titulo || '');
+    el.className = 'brCena brCena6 brPeca_' + spec.peca; this.palco.setAttribute('data-peca', spec.peca); this.raiz.classList.add('brCena6');
+    var r, raiz, slot, pags, pagAtual = 0, cel6 = this.celular;
+    var temNome6 = /\[V\d+\]/.test(JSON.stringify(spec.dados || {}));
+    // 1º inteiro, com os nomes como vêm; se não couber: nomes "Diego F."; se ainda não couber (ação): uma frase por página
+    var tenta = function (op) {
+      r = PECAS6[spec.peca](spec.dados || {}, { celular: cel6, sessao: s, spec: spec, curto: !!op.curto, partir: !!op.partir });
+      el.innerHTML = r.html; raiz = el.firstElementChild; slot = raiz.querySelector('[data-slot]'); raiz.classList.toggle('br6Com3d', !!p3);
+      raiz.setAttribute('data-nomes', temNome6 ? (op.curto ? 'curto' : 'completo') : '');
+      if (!seg.muda) fixarFalados6(raiz, (((s.apresentacao && s.apresentacao.cenas) || [])[seg.cena] || {}).fala || seg.texto);
+      pags = paginar6(raiz);
+      if (r.porFrase && pags.length < soltas6(raiz).length) { pags = soltas6(raiz).map(function (u, i) { return [i, i + 1]; }); }
+      return pags.length === 1 && !excede6(raiz);
+    };
+    var ok6 = tenta({});
+    if (!ok6 && temNome6) ok6 = tenta({ curto: true });
+    if (!ok6 && spec.peca === 'fin_acao') ok6 = tenta({ curto: temNome6, partir: true });
+    mostrarPagina6(raiz, pags[0]); encaixar6(raiz);
+    // cena sem voz que virou páginas: cada página fica pelo menos 3,5 s (sem voz, esticar não atrasa nada)
+    if (pags.length > 1 && seg.muda) seg.dur = Math.max(seg.dur, pags.length * 3500);
+    else if (pags.length > 1 && !seg.compartilhado) {
+      var ult6 = this.i; while (ult6 + 1 < this.segs.length && this.segs[ult6 + 1].cena === seg.cena) ult6++;
+      var falta6 = pags.length * 3000 - this.duracaoCena(this.i); if (falta6 > 0) this.segs[ult6].dur += falta6;
+    }
+    var dur = this.duracaoCena(this.i);
+    var pontos = function () {
+      if (!p3) return;
+      if (r.pontos && r.pontos.tipo === 'carro' && slot && slot.offsetParent && slot.getBoundingClientRect().height > 8) { p3.carroNoSlot(slot, r.pontos.pct); return; }
+      var fx = r.pontos && r.pontos.tipo === 'barras' ? faixaBarras6(raiz) : null;
+      if (fx) { p3.barrasNoSlot(fx, itensBarras6(raiz, fx)); return; }
+      p3.posicionar(null);
+    };
+    if (p3) pontos(); else if (this.palco3d && this.palco3d.pontos && this.palco3d.ok) this.palco3d.posicionar(null);
+    raiz.style.opacity = '0';
+    var chk6 = -1e9, refeitos6 = 0;
+    this.atualizarCena = function (t) {
+      raiz.style.opacity = String(saida(t / 260));   // o bloco inteiro aparece de uma vez; o número já vem pronto
+      if (refeitos6 < 3 && Math.abs(t - chk6) >= 250) {
+        chk6 = t;
+        if (raiz.isConnected && excede6(raiz)) {
+          refeitos6++;
+          pags = paginar6(raiz);
+          if (r.porFrase && pags.length < soltas6(raiz).length) { pags = soltas6(raiz).map(function (u, i) { return [i, i + 1]; }); }
+          pagAtual = self.estado === 'fim' ? 0 : Math.min(pags.length - 1, Math.floor(t / (dur / pags.length)));
+          mostrarPagina6(raiz, pags[pagAtual]); encaixar6(raiz); pontos();
+          if (pags.length > 1) raiz.setAttribute('data-paginas', String(pags.length)); else raiz.removeAttribute('data-paginas');
+        }
+      }
+      if (pags.length > 1 && self.estado !== 'fim') {
+        var k = Math.min(pags.length - 1, Math.floor(t / (dur / pags.length)));
+        if (k !== pagAtual) { pagAtual = k; mostrarPagina6(raiz, pags[k]); encaixar6(raiz); pontos(); }
+      }
+    };
+    if (pags.length > 1) raiz.setAttribute('data-paginas', String(pags.length));
+    if (window.ResizeObserver) {
+      var alt6 = el.clientHeight, larg6 = el.clientWidth, pend6 = 0;
+      var ro6 = new ResizeObserver(function () {
+        if (!raiz.isConnected) { ro6.disconnect(); return; }
+        if (Math.abs(el.clientHeight - alt6) < 2 && Math.abs(el.clientWidth - larg6) < 2) return;
+        alt6 = el.clientHeight; larg6 = el.clientWidth;
+        cancelAnimationFrame(pend6); pend6 = requestAnimationFrame(function () {
+          if (!raiz.isConnected || !excede6(raiz)) return;
+          pags = paginar6(raiz);
+          if (r.porFrase && pags.length < soltas6(raiz).length) { pags = soltas6(raiz).map(function (u, i) { return [i, i + 1]; }); }
+          pagAtual = Math.min(pagAtual, pags.length - 1); mostrarPagina6(raiz, pags[pagAtual]); encaixar6(raiz); pontos();
+          if (pags.length > 1) raiz.setAttribute('data-paginas', String(pags.length)); else raiz.removeAttribute('data-paginas');
+        });
+      });
+      ro6.observe(el);
+    }
   };
   Tela.prototype.legenda = function (seg) {
     var fala = seg.tipo === 'abertura' ? seg.falaDur : seg.dur;
     if (this.tSeg > fala + 600 && seg.tipo === 'abertura') { if (this.legChave !== 'vazia') { this.legEl.innerHTML = ''; this.legChave = 'vazia'; } return; }
+    if (!seg.palavras || !seg.palavras.length) { if (this.legChave !== 'vazia') { this.legEl.innerHTML = ''; this.legChave = 'vazia'; } return; }   /* layout_v6: cena sem fala */
     var nomes = this.sessao && this.sessao.nomes;
-    if (!seg.trechos) seg.trechos = trechosDe(seg.palavras.map(function (p) { return { texto: trocaMarcadores(p.texto, nomes), inicio_ms: p.inicio_ms, fim_ms: p.fim_ms }; }));
+    /* layout_v6: o trecho cabe em 2 linhas na largura real da zona da legenda (refeito quando a largura muda) */
+    var lw = this.legEl.clientWidth;
+    if (!seg.palJuntas) {
+      var pj = []; seg.palavras.forEach(function (p) { var u = pj[pj.length - 1]; if (u && /(^|[^\wÀ-ú])[−-]?R\$$/.test(u.texto)) { u.texto += '\u00a0' + p.texto; u.fim_ms = p.fim_ms; } else pj.push({ texto: p.texto, inicio_ms: p.inicio_ms, fim_ms: p.fim_ms }); });
+      seg.palavras = pj; seg.palJuntas = true; seg.trechos = null;
+    }
+    if (!seg.trechos || seg.trechosW !== lw + '|' + legLinhas(this.legEl)) {
+      seg.trechosW = lw + '|' + legLinhas(this.legEl);
+      var temNome = seg.palavras.some(function (p) { return /\[V\d+\]/.test(p.texto); }), le = this.legEl;
+      var monta = function (curto) { return trechosPorLargura(seg.palavras.map(function (p) { return { texto: trocaMarcadores(p.texto, nomes, curto), inicio_ms: p.inicio_ms, fim_ms: p.fim_ms }; }), le); };
+      seg.trechos = monta(false); seg.nomesCurtos = false;
+      if (temNome && seg.trechos.length > 1) { seg.trechos = monta(true); seg.nomesCurtos = true; }
+      seg.temNome = temNome; this.legChave = null;
+    }
+    this.legEl.setAttribute('data-trechos', String(seg.trechos.length)); this.legEl.setAttribute('data-nomes', seg.temNome ? (seg.nomesCurtos ? 'curto' : 'completo') : '');
     var tr = seg.trechos, t = this.estado === 'fim' ? 1e9 : this.tSeg, j = 0;
     for (var k = 0; k < tr.length; k++) if (t >= tr[k].inicio) j = k;
     var chave = this.i + ':' + j;
@@ -1926,9 +2524,86 @@
       this.legSpans = this.legEl.querySelectorAll('span'); this.legPal = tr[j].palavras;
     }
     for (var w = 0; w < this.legPal.length; w++) {
+      if (seg.muda || seg.legEstatica) { this.legSpans[w].className = 'brPalDita'; continue; }   // sem voz: a frase aparece inteira (não há voz para acompanhar)
       var dita = t >= this.legPal[w].inicio_ms, atual = dita && t < this.legPal[w].fim_ms + 80;
       this.legSpans[w].className = atual ? 'brPalAtual' : (dita ? 'brPalDita' : '');
     }
+  };
+  /* layout_v6: as palavras da legenda da cena (spec.legenda, com valores completos). Cena com voz: as palavras da fala seguem a voz;
+     o que a legenda tiver a mais entra depois, no ritmo de leitura (300 ms por palavra), e a cena espera. Cena muda: a legenda inteira
+     no tempo da cena. Ação sugerida: a frase já está no palco, a legenda não repete */
+  var AVISO6 = /sobrep[õo]e|não soma|crit[ée]rio|aviso|SPF simb[óo]lico|R\$\s?1,00|ainda pode receber carga/i;
+  function frases6(t) { return String(t || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú0-9"“(])/).filter(Boolean); }
+  function semAvisos6(t) { return frases6(t).filter(function (f) { return !AVISO6.test(f); }).join(' '); }
+  function avisosDaLegenda6(t) { return frases6(t).filter(function (f) { return AVISO6.test(f); }); }
+  function palavrasDaLegenda(spec, pal, dur) {
+    if (spec && spec.peca === 'detalhe' && !pal.length) return [];
+    var leg = semAvisos6((spec && spec.legenda) || '').trim(); if (!leg || (spec && spec.peca === 'fin_acao')) return spec && spec.peca === 'fin_acao' && !pal.length ? [] : pal;
+    var ws = leg.split(/\s+/), norm = function (w) { return String(w || '').toLowerCase().replace(/[.,;:!?()]/g, ''); };
+    if (pal.length && ws.length <= pal.length) return pal;
+    var casa = pal.length > 0 && pal.every(function (p, i) { return norm(p.texto) === norm(ws[i]); });
+    if (casa) {
+      var out = pal.map(function (p, i) { return { texto: ws[i], inicio_ms: p.inicio_ms, fim_ms: p.fim_ms }; }), t0 = pal[pal.length - 1].fim_ms + 150;
+      ws.slice(pal.length).forEach(function (w, i) { out.push({ texto: w, inicio_ms: t0 + i * 300, fim_ms: t0 + i * 300 + 260 }); });
+      return out;
+    }
+    var est;
+    if (!pal.length) est = palavrasEstimadas(leg, Math.max(600, dur - 300));   // cena sem voz: a frase de explicação inteira, no tempo que a cena tem (não estica)
+    else est = palavrasEstimadas(leg, Math.max(dur, ws.length * 300));   // a voz diz outra coisa (fala curta): a legenda fica parada, no ritmo de leitura
+    est.estatica = true; return est;
+  }
+  /* layout_v6: cenas sem fala entram como trechos mudos (duracao_ms, padrão 4500) na ordem das cenas */
+  Tela.prototype.cenasMudas = function (s, ate) {
+    var cenas = (s.apresentacao && s.apresentacao.cenas) || [], tem = {};
+    s.frases.forEach(function (f) { if (!f.abertura) tem[f.cena] = 1; });
+    var ultima = -1; s.frases.forEach(function (f) { if (!f.abertura && typeof f.cena === 'number') ultima = Math.max(ultima, f.cena); });
+    for (var c = ultima + 1; c < Math.min(ate, cenas.length); c++) {
+      if (tem[c]) continue;
+      var dm = Math.max(1200, num(cenas[c].duracao_ms) || 4500), pm = palavrasDaLegenda(cenas[c], [], dm);
+      s.frases.push({ tipo: 'frase', cena: c, indice: c, texto: '', palavras: pm, dur: dm, audioUrl: null, muda: true });
+    }
+  };
+  /* layout_v6: painel "Critérios e avisos" (critérios, avisos sem repetir, notas das cenas, importação) */
+  Tela.prototype.abrirCriterios = function () {
+    var s = this.sessao || {}, ap = s.apresentacao || {}, box = this.raiz.querySelector('.brCrit'), corpo = box.querySelector('.brCritCorpo');
+    var notas = [], avs = [].concat(ap.avisos || []), crit = [].concat(ap.criterios || []);
+    (ap.cenas || []).forEach(function (c) { if (c.nota) notas.push(trocaMarcadores(c.nota, s.nomes)); ((c.dados && c.dados.colunas) || []).forEach(function (k) { if (k && k.simbolico) avs.push((k.rotulo || finNome(k.chave)) + ': só SPF simbólico de R$ 1,00 no período.'); }); avs = avs.concat(c.aviso ? [c.aviso] : [], c.avisos || [], avisosDaLegenda6(c.legenda)); });
+    avs = avisosUnicos(avs.map(function (a) { return trocaMarcadores(a, s.nomes); }));
+    var imp = importacaoDe(s), fonte = ap.fonte || '';
+    var lista = function (tit, l) { return l.length ? '<section><h3>' + esc(tit) + '</h3><ul>' + l.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></section>' : ''; };
+    corpo.innerHTML = lista('Avisos', avs) + lista('Critérios', crit.concat(fonte ? ['Fonte: ' + fonte + '.'] : [], imp && fonte.indexOf(imp) < 0 ? ['Números da importação de ' + imp + '.'] : [])) +
+      lista('Como contei', notas.filter(function (n, i) { return notas.indexOf(n) === i; })) || '<p>Sem avisos nesta resposta.</p>';
+    if (this.tocando) { this.pausar(); this.critPausou = true; }
+    box.hidden = false; var f = box.querySelector('.brCritFechar'); if (f) f.focus();
+    var self = this; this.aoTeclaCrit = function (e) { if ((e.key === 'Escape' || e.key === 'Esc') && !box.hidden) { e.preventDefault(); e.stopPropagation(); self.fecharCriterios(); } };
+    document.addEventListener('keydown', this.aoTeclaCrit, true);
+  };
+  Tela.prototype.fecharCriterios = function () {
+    var box = this.raiz.querySelector('.brCrit'); box.hidden = true;
+    if (this.aoTeclaCrit) document.removeEventListener('keydown', this.aoTeclaCrit, true);
+    if (this.critBtn) this.critBtn.focus();
+    if (this.critPausou) { this.critPausou = false; this.continuar(); }
+  };
+  /* layout_v6: "Ouvir a análise completa": a função grava a fala_completa só quando a pessoa toca ({pedido_id} → {audio_url, legendas}) */
+  Tela.prototype.ouvirCompleta = function (b) {
+    var self = this, s = this.sessao; if (!s || !s.pedidoId || this.completaOcupada) return;
+    this.completaOcupada = true; if (b) b.setAttribute('aria-busy', 'true');
+    provider.completa(s.pedidoId).then(function (r) {
+      self.completaOcupada = false; if (b) b.removeAttribute('aria-busy');
+      if (self.sessao !== s || !r) return;
+      var pal = [];
+      (r.legendas || []).forEach(function (l) {
+        var ps = String(l.texto || '').split(/\s+/).filter(Boolean);
+        if (ps.length <= 1) pal.push({ texto: l.texto, inicio_ms: l.inicio_ms, fim_ms: l.fim_ms });
+        else palavrasEstimadas(l.texto, (l.fim_ms - l.inicio_ms) || ps.length * 300).forEach(function (p) { pal.push({ texto: p.texto, inicio_ms: p.inicio_ms + l.inicio_ms, fim_ms: p.fim_ms + l.inicio_ms }); });
+      });
+      if (!pal.length) return;
+      var ult = self.segs[self.segs.length - 1] || {};
+      s.segsResposta = s.segsResposta || self.segs;
+      var seg = { tipo: 'frase', cena: ult.cena, spec: ult.spec, texto: pal.map(function (p) { return p.texto; }).join(' '), palavras: pal, dur: Math.max(1000, r.duracao_ms || pal[pal.length - 1].fim_ms + 300), audioUrl: r.audio_url || null, completa: true };
+      self.iniciarSegs([seg], 'tocando');
+      provider.uso('ouviu_completa');
+    }, function () { self.completaOcupada = false; if (b) b.removeAttribute('aria-busy'); });
   };
   Tela.prototype.talvezTerminar = function () {
     if (this.estado === 'aguardando') this.terminar();
@@ -1938,8 +2613,10 @@
     var s = this.sessao;
     this.tocando = false; this.setIcone(false); this.pararAudio();
     if (s && s.tipo === 'abertura') { this.pronto(); return; }
+    if (s && s.segsResposta) { this.segs = s.segsResposta; s.segsResposta = null; this.i = this.segs.length - 1; this.cenaChave = null; }   /* layout_v6 */
     this.setEstado('fim');
     if (s && s.apresentacao && s.conj) { this.montarProximos(s); this.raiz.querySelector('.brPosAcoes').hidden = false; }   /* painel_v1 */
+    var bC = this.raiz.querySelector('.brCompleta'); if (bC) bC.hidden = !(s && s.apresentacao && s.apresentacao.fala_completa && s.pedidoId);   /* layout_v6 */
     var bPpt = this.raiz.querySelector('.brPpt'); if (bPpt) bPpt.hidden = !!(s && s.conj && s.conj.tipo === 'salario');   /* brn: salário nunca vai para o PowerPoint */
     if (s) s.marcas.fim_tela = performance.now() - s.inicio;
   };
@@ -1989,6 +2666,9 @@
     /* painel_v1 início */
     else if (a === 'tudo') this.abrirCatalogo();
     else if (a === 'fecharTudo') this.fecharCatalogo();
+    else if (a === 'criterios') this.abrirCriterios();   /* layout_v6 */
+    else if (a === 'fecharCriterios') this.fecharCriterios();
+    else if (a === 'completa') this.ouvirCompleta(b);
     /* painel_v1 fim */
   };
 

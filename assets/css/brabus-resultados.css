@@ -760,3 +760,377 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
    inteiro, a dica e a nota; nada fica por baixo do painel */
 .brCena:has(> .brDetCresce) { overflow-y: auto; align-items: flex-start; pointer-events: auto; -webkit-overflow-scrolling: touch; }
 .brCena > .brDetCresce, .brCena > .brDetCresce .brDet { max-height: none; }
+
+/* ======================================================================================================================
+   layout_v6 (24/12, pedido do Luis): ZONAS FIXAS que nunca se cruzam. De cima para baixo, cada uma na sua linha da grade:
+   cabeçalho | título e período | palco (o que sobra) | legenda da voz | controles  — e, fora do palco, o campo de pedido.
+   Nada de posição solta: só o canvas/pontos é absoluto, e ele fica no slot que a cena reservou (carro ou faixa das barras).
+   Uma grade só para todas as cenas: as mesmas margens (--br-mx) e 3 colunas iguais no computador (1 no celular).
+   Três tamanhos de letra por cena: --br-f-num (número grande/frase/valor de barra), --br-f-tit (título e legenda),
+   --br-f-rot (rótulo, período, variação, legenda do carro). Todos em rem: o A+ do Portal aumenta tudo junto.
+   ====================================================================================================================== */
+.brOverlay {
+  --br-m: 16px; --br-gap: 14px; --br-mx: max(var(--br-m), calc(50% - 560px));
+  --br-f-num: 2.375rem; --br-f-val: 1.125rem; --br-f-frase: 1.625rem; --br-f-tit: 1.125rem; --br-f-rot: max(13px, .8125rem);
+  --br-leg-linhas: 2; --br-topo-h: 48px; --br-btn-h: 52px;
+}
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .brOverlay { --br-m: 40px; --br-gap: 32px; --br-f-num: 4rem; --br-f-val: 1.75rem; --br-f-frase: 2.5rem; --br-f-tit: 1.375rem; --br-f-rot: max(15px, .9375rem); --br-topo-h: 56px; --br-btn-h: 56px; }
+}
+@media (max-height: 560px) {   /* tela baixa (zoom 125%, janela pequena): legenda em 1 linha, cabeçalho e controles mais baixos */
+  .brOverlay { --br-leg-linhas: 1; --br-topo-h: 44px; --br-btn-h: 44px; }
+}
+.brOverlay .brPalco { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; position: relative; overflow: hidden; }
+.brOverlay .brTopo { position: relative; grid-row: 1; height: var(--br-topo-h); padding: max(4px, env(safe-area-inset-top)) var(--br-mx) 0; display: flex; align-items: center; gap: 12px; z-index: 2; }
+.brOverlay .brTopo .brFechar { position: static; margin-left: auto; flex: 0 0 auto; width: 44px; height: 44px; }
+@media (max-height: 560px) { .brOverlay .brTopo .brFechar { width: 38px; height: 38px; } .brOverlay .brLogo { height: 18px; } .brOverlay .brMarca { font-size: 18px; } }
+/* zona 2: título da cena e período (com a única linha de comparação) + o botão discreto dos critérios e avisos */
+.brOverlay .brZTit { grid-row: 2; position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 16px; padding: 2px var(--br-mx) 6px; }
+.brOverlay.brSemTitulo .brZTit { display: none; }
+.brOverlay .brZTitTxt { min-width: 0; }
+.brOverlay .brZTitH { margin: 0; font: 700 var(--br-f-tit)/1.2 var(--fonte-titulo); color: #fff; letter-spacing: .01em; text-transform: none; overflow-wrap: normal; }
+.brOverlay .brZTitH:empty { display: none; }
+.brOverlay .brFaixa { position: static; margin: 2px 0 0; padding: 0; text-align: left; font: 500 var(--br-f-rot)/1.3 var(--fonte-texto); color: var(--br-cinza); letter-spacing: 0; }
+.brOverlay .brFaixa .brFaixaTxt, .brOverlay .brFaixa .brFaixaImp { display: inline; }
+.brOverlay .brFaixa .brFaixaImp::before { content: ' · '; }
+.brOverlay .brCritBtn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 0; padding: 0 2px; border: 0; background: none; cursor: pointer;
+  font: 600 var(--br-f-rot)/1.2 var(--fonte-texto); color: var(--br-cinza); text-decoration: underline; text-decoration-color: #555; text-underline-offset: 3px; white-space: nowrap; }
+.brOverlay .brCritBtn:hover { color: #fff; }
+.brOverlay .brCritBtn .brPnIco { width: 16px; height: 16px; flex: 0 0 auto; }
+@media (max-width: 599px) { .brOverlay .brCritBtn span { white-space: normal; max-width: 6.2em; text-align: left; } }
+/* zona 3: o palco usa só o que sobra; o conteúdo encolhe (--k) para caber, ou vira outra página */
+.brOverlay .brCena { position: relative; grid-row: 3; top: auto; bottom: auto; left: auto; right: auto; min-height: 0; padding: 8px var(--br-mx); display: flex; align-items: center; justify-content: center; z-index: 1; }
+.brOverlay .brCena > div { max-width: none; }
+.brOverlay .brRotulos { z-index: 1; }
+.brOverlay .brPontos { z-index: 0; }
+/* zona 4: legenda da voz (2 linhas reservadas; 1 em tela baixa); o trecho é cortado pela largura, nunca pela caixa */
+.brOverlay .brLegenda { position: relative; grid-row: 4; bottom: auto; left: auto; right: auto; min-height: 0; z-index: 2;
+  height: calc(var(--br-leg-linhas) * 1.3 * var(--br-f-tit) + 6px); padding: 0 var(--br-mx); display: flex; align-items: center; justify-content: flex-start; }
+.brOverlay .brLegenda p { max-width: none; width: 100%; text-align: left; font: 500 var(--br-f-tit)/1.3 var(--fonte-texto); display: block; overflow: visible; -webkit-line-clamp: none; text-shadow: none; }
+/* zona 5: controles */
+.brOverlay .brControles { position: relative; grid-row: 5; bottom: auto; left: auto; right: auto; z-index: 2; padding: 4px var(--br-mx) 8px; display: flex; justify-content: center; gap: 8px; }
+.brOverlay .brPnControles .brPnBtn { height: var(--br-btn-h); }
+@media (max-height: 560px) { .brOverlay .brPnControles .brPnBtn { flex-direction: row; width: auto; min-width: 44px; padding: 0 10px; gap: 6px; } }
+@media (max-width: 380px) { .brOverlay .brPnControles .brPnBtn { width: auto; min-width: 0; flex: 1 1 0; max-width: 64px; } .brOverlay .brPnControles { gap: 6px; } }
+@media (max-width: 380px) and (max-height: 560px) { .brOverlay .brPnControles .brPnBtnRot { display: none; } }
+/* zona 6: o pedido (dock) mais baixo em tela baixa */
+@media (max-height: 560px) { .brOverlay .brDock { padding-top: 8px; } .brOverlay .brPergunta { min-height: 48px; } .brOverlay .brPergunta input, .brOverlay .brMic, .brOverlay .brEnviar { height: 40px; } .brOverlay .brMic, .brOverlay .brEnviar { width: 40px; } }
+
+/* ---------------- peças v6 */
+.br6 { --k: 1; width: 100%; height: 100%; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--br-gap); row-gap: 12px; align-content: center; }
+.br6U[hidden] { display: none !important; }
+.br6Item { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.br6Rot { display: block; font: 600 var(--br-f-rot)/1.3 var(--fonte-rotulo); letter-spacing: .06em; text-transform: uppercase; color: var(--br-cinza); max-width: 100%; }
+.br6Nota { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.br6Num { display: block; max-width: 100%; font: 700 calc(var(--br-f-num) * var(--k))/1.08 var(--fonte-numero); font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; margin: 2px 0 0; }
+.br6Var { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font: 600 var(--br-f-rot)/1.3 var(--fonte-texto); font-variant-numeric: tabular-nums; color: #e8e8e8; white-space: nowrap; max-width: 100%; }
+.br6Var svg { width: .8em; height: .8em; flex: 0 0 auto; }
+.br6Cai, .br6Var.br6Cai { color: var(--br-vermelho-texto); }
+.br6Sub { display: block; margin-top: 2px; font: 500 var(--br-f-rot)/1.3 var(--fonte-texto); color: var(--br-cinza); max-width: 100%; }
+/* cena 1: produção | receita | carro (celular: um embaixo do outro, o carro no espaço que sobra) */
+.br6Prod { grid-template-rows: minmax(0, auto); align-items: center; }
+.br6Carro { margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.br6Slot { position: relative; min-height: 0; }
+.br6SlotCarro { width: 100%; aspect-ratio: 1.9 / 1; max-height: 100%; }
+.br6Leg { text-transform: none; letter-spacing: 0; font-weight: 600; color: #d8d8d8; }
+.br6Medidor { position: absolute; left: 6%; right: 6%; top: 50%; height: 14px; margin-top: -7px; border-radius: 7px; background: #262626; overflow: hidden; }
+.br6Medidor i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); background: var(--br-vermelho); }
+.br6Com3d .br6Medidor { display: none; }   /* em 3D, o carro de pontos (cheio até a %); em 2D, a barra */
+/* cena 2 (e ritmo): três colunas iguais, rótulos e números na mesma linha */
+.br6Tres { align-items: start; align-content: center; }
+/* cenas 3 e 4: rótulo | barra | valor, nas 3 colunas da grade; o zero fica onde a maior queda e a maior alta cabem */
+.br6Barras { display: flex; flex-direction: column; justify-content: center; }
+.br6Linhas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--br-gap); row-gap: 10px; align-items: center; width: 100%; }
+.br6Linha, .br6Total { display: contents; }
+.br6RotLinha { text-transform: none; letter-spacing: 0; font-weight: 600; color: #e6e6e6; white-space: nowrap; }
+.br6Trilho { position: relative; height: calc(var(--br-f-val) * 1.15 * max(var(--k), .6)); min-height: 18px; }
+.br6Trilho::before { content: ''; position: absolute; top: -4px; bottom: -4px; left: calc(var(--zero) * 100%); width: 1px; background: #3a3a3a; }
+.br6Barra { position: absolute; top: 18%; bottom: 18%; background: #f2f2f2; border-radius: 2px; }
+.br6Barra.br6Neg { background: var(--br-vermelho); }
+.br6Com3d .br6Barra { background: transparent; }   /* em 3D, as barras são de pontos (mesmo retângulo) */
+.br6Val { display: block; font: 700 calc(var(--br-f-val) * var(--k))/1.15 var(--fonte-numero); font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; max-width: 100%; }
+.br6Val.br6Cai { color: var(--br-vermelho-texto); }
+.br6Dest .br6RotLinha { color: #fff; }
+.br6Total > * { align-self: stretch; display: flex; align-items: center; padding-top: 10px; border-top: 1px solid #3a3a3a; }   /* a linha do total é uma só: as 3 células começam na mesma altura */
+.br6Total .br6RotLinha { color: var(--br-cinza); }
+/* cena 5: a ação sugerida, uma frase grande nas 2 primeiras colunas */
+.br6Acao { align-content: center; }
+.br6Frase { grid-column: 1 / span 2; margin: 0; font: 700 calc(var(--br-f-frase) * var(--k))/1.22 var(--fonte-titulo); color: #fff; overflow-wrap: normal; }
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
+  .br6 { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+  .br6Prod { display: flex; flex-direction: column; align-items: stretch; justify-content: center; }
+  .br6Prod > .br6Item { flex: 0 0 auto; }
+  .br6Carro { flex: 1 1 auto; min-height: 84px; max-height: 220px; }
+  .br6SlotCarro { flex: 1 1 auto; aspect-ratio: auto; min-height: 64px; }
+  .br6Linhas { grid-template-columns: minmax(84px, max-content) minmax(48px, 1fr) max-content; column-gap: 10px; row-gap: 8px; }
+  .br6Frase { grid-column: 1; }
+}
+/* tabela de detalhe: sem rolagem; páginas ‹ › quando não cabe; letra do rótulo (3 tamanhos na cena) */
+.brOverlay .brCena6 .brDet, .brOverlay .brPeca_detalhe .brDet { height: 100%; max-height: 100%; max-width: none; display: flex; flex-direction: column; }
+.brOverlay .brDetCorpo { overflow: visible; flex: 0 1 auto; min-height: 0; }
+.brOverlay .brDet th, .brOverlay .brDet td, .brOverlay .brDet tbody th, .brOverlay .brDet tfoot th, .brOverlay .brDet td::before, .brOverlay .brDetOrd, .brOverlay .brDet thead th:first-child, .brOverlay .brDet td.brND { font-size: var(--br-f-rot) !important; }
+.brOverlay .brDet th, .brOverlay .brDet td { padding-top: 6px; padding-bottom: 6px; overflow-wrap: normal; white-space: nowrap; }
+.brOverlay .brDet thead th { position: static; }
+.brOverlay .brDet tbody tr[hidden] { display: none !important; }
+.brOverlay .brDetBarra { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 0; }
+.brOverlay .brDetBarra:has(> span:first-child:empty):has(> .brDetPag[hidden]) { display: none; }
+.brOverlay .brDetPag { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font: 600 var(--br-f-rot)/1.2 var(--fonte-texto); color: var(--br-cinza); }
+.brOverlay .brDetPg { width: 40px; height: 36px; border: 1px solid var(--pn-borda-forte); border-radius: var(--pn-raio-p); background: #0b0b0b; color: #fff; font: 700 var(--br-f-rot)/1 var(--fonte-texto); cursor: pointer; }
+.brOverlay .brDetPg:disabled { opacity: .35; cursor: default; }
+.brOverlay .brDetNav { margin: 0; font-size: var(--br-f-rot); }
+.brOverlay .brNotaCena { font-size: var(--br-f-rot); }
+@media (max-width: 899px) {
+  .brOverlay .brDet td { white-space: nowrap; }
+  .brOverlay .brDet tbody tr, .brOverlay .brDet tfoot tr { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 6px; padding: 6px 10px; }
+  .brOverlay .brDet thead { display: none; }
+}
+@media (max-width: 599px) {
+  .brOverlay .brDet td { flex-direction: column; align-items: flex-start; }
+}
+/* painel "Critérios e avisos": abre por cima de tudo (é um diálogo), fecha no X ou no Esc */
+.brOverlay .brCrit { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .72); }
+.brOverlay .brCritCaixa { width: min(720px, 100%); max-height: 100%; overflow-y: auto; background: #0b0b0b; border: 1px solid var(--pn-borda-forte); border-radius: var(--pn-raio); padding: 16px 20px 20px; }
+.brOverlay .brCritTopo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brOverlay .brCritTopo h2 { margin: 0; font: 700 var(--br-f-tit)/1.2 var(--fonte-titulo); }
+.brOverlay .brCritFechar { width: 44px; height: 44px; border: 1px solid #333; border-radius: 50%; background: none; color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.brOverlay .brCritCorpo h3 { margin: 16px 0 6px; font: 600 var(--br-f-rot)/1.3 var(--fonte-rotulo); letter-spacing: .06em; text-transform: uppercase; color: var(--br-cinza); }
+.brOverlay .brCritCorpo ul { margin: 0; padding-left: 18px; }
+.brOverlay .brCritCorpo li, .brOverlay .brCritCorpo p { margin: 0 0 6px; font: 400 var(--br-f-rot)/1.45 var(--fonte-texto); color: #e8e8e8; }
+/* fim da resposta: Repetir, Ouvir a análise completa e PowerPoint lado a lado */
+.brOverlay .brPnPar:has(> .brCompleta:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.brOverlay .brDet tfoot[hidden] { display: none !important; }
+/* as zonas que somem em cada estado (as regras de antes perdiam para o display das zonas novas) */
+.brOverlay:is([data-estado="pronto"], [data-estado="buscando"], [data-estado="limite"], [data-estado="atualizando"], [data-estado="erro"], [data-estado="carregando"], [data-estado="fim"], [data-estado="escolha"]) .brPalco .brLegenda { display: none; }
+.brOverlay:is([data-estado="fim"], [data-estado="pronto"], [data-estado="buscando"], [data-estado="limite"], [data-estado="atualizando"], [data-estado="erro"], [data-estado="carregando"], [data-estado="abertura"], [data-estado="escolha"]) .brPalco .brControles { display: none; }
+/* fim da resposta: próximos passos e ações numa linha só (o palco fica com a altura para a tabela) */
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .brOverlay .brPosAcoes:not([hidden]) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .brOverlay .brPosAcoes .brPnProximos, .brOverlay .brPosAcoes .brPnPar { display: contents; }
+  .brOverlay .brPosAcoes .brPnProximos .brPnCtx { display: none; }
+  .brOverlay .brPosAcoes .brPnCartao, .brOverlay .brPosAcoes .brPnAcao { min-height: 56px; }
+  .brOverlay .brPosAcoes:not(:has(.brCompleta:not([hidden]))) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
+  .brOverlay .brPosAcoes .brPnProximos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .brOverlay .brPosAcoes .brPnProximos .brPnCtx, .brOverlay .brPosAcoes .brPnProximos .brPnIco { display: none; }
+  .brOverlay .brPosAcoes .brPnCartao { min-height: 44px; padding: 6px 8px; }
+  .brOverlay .brPosAcoes .brPnTit { font-size: var(--br-f-rot); }
+  .brOverlay .brPosAcoes .brPnPar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .brOverlay .brPosAcoes .brPnPar:not(:has(.brCompleta:not([hidden]))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .brOverlay .brPosAcoes .brPnAcao { min-height: 44px; padding: 4px 6px; font-size: var(--br-f-rot); }
+  .brOverlay .brPnRodape .brPnTudo { min-height: 36px; }
+}
+.brOverlay .brPnRodape .brPnTudo { min-height: 40px; }
+/* as zonas não têm deslocamento nenhum (as regras antigas de top/bottom por estado deslocavam a zona e cruzavam as outras) */
+.brOverlay .brPalco > .brTopo, .brOverlay .brPalco > .brZTit, .brOverlay .brPalco > .brCena, .brOverlay .brPalco > .brLegenda, .brOverlay .brPalco > .brControles { position: relative; inset: auto !important; }
+/* o logo tem 31/250 de margem transparente à esquerda: o B de BRABUS alinha com a margem da grade */
+.brOverlay .brTopo .brLogo { margin-left: calc(var(--br-logo-h, 22px) * -0.62); height: var(--br-logo-h, 22px); }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) { .brOverlay { --br-logo-h: 26px; } }
+@media (max-height: 560px) { .brOverlay { --br-logo-h: 18px; } }
+.brOverlay .brDet th, .brOverlay .brDet td { padding-top: 5px; padding-bottom: 5px; line-height: 1.25; }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .brOverlay .brPosAcoes .brPnProximos .brPnCartao { grid-template-columns: minmax(0, 1fr); }
+  .brOverlay .brPosAcoes .brPnProximos .brPnCartao .brPnIco { display: none; }
+  .brOverlay .brPosAcoes .brPnAcao { flex-direction: row; gap: 8px; padding: 6px 10px; }
+}
+/* tabela que não cabe na largura (zoom, A+, janela estreita): cartões, um por linha, com 4, 3 ou 2 colunas (o JS escolhe) */
+.brOverlay .brDet.brDetCartoes table, .brOverlay .brDet.brDetCartoes tbody, .brOverlay .brDet.brDetCartoes tfoot, .brOverlay .brDet.brDetCartoes tr, .brOverlay .brDet.brDetCartoes th, .brOverlay .brDet.brDetCartoes td { display: block; width: auto; }
+.brOverlay .brDet.brDetCartoes thead { display: none; }
+.brOverlay .brDet.brDetCartoes tbody tr, .brOverlay .brDet.brDetCartoes tfoot tr { display: grid; grid-template-columns: repeat(var(--det-cols, 3), minmax(0, 1fr)); gap: 2px 14px; margin: 0 0 6px; padding: 6px 10px; border: 1px solid #2a2a2a; border-radius: 10px; }
+.brOverlay .brDet.brDetCartoes tfoot tr { border-color: #5a5a5a; }
+.brOverlay .brDet.brDetCartoes tbody th, .brOverlay .brDet.brDetCartoes tfoot th { grid-column: 1 / -1; padding: 0 0 2px; border: 0; }
+.brOverlay .brDet.brDetCartoes td { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; padding: 2px 0; border: 0; text-align: left; }
+.brOverlay .brDet.brDetCartoes td::before { content: attr(data-r); font: 600 var(--br-f-rot)/1.25 var(--fonte-texto); color: var(--br-cinza); text-align: left; }
+/* fim da resposta em tela baixa e estreita (celular com zoom): os próximos passos saem (ficam em "Ver tudo que posso perguntar"),
+   para a tabela ter altura; Repetir, Ouvir e PowerPoint continuam */
+@media (max-width: 899px) and (max-height: 560px) {
+  .brOverlay .brPosAcoes .brPnProximos { display: none; }
+}
+/* o palco nunca desenha por cima da legenda e dos controles: o que não coube fica dentro dele (e a checa acusa o corte) */
+.brOverlay .brPalco > .brCena { overflow: hidden; }
+/* fim da resposta em tela baixa também no computador (1366×600 com zoom de 125%): sem os próximos passos, só Repetir, Ouvir e PowerPoint */
+@media (max-height: 560px) {
+  .brOverlay .brPosAcoes .brPnProximos { display: none; }
+}
+@media (max-height: 560px) and (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .brOverlay .brPosAcoes:not([hidden]), .brOverlay .brPosAcoes:not([hidden]):not(:has(.brCompleta:not([hidden]))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.brOverlay .brDet td[hidden] { display: none !important; }
+/* celular: o rótulo da barra pode quebrar em 2 linhas (no máximo 38% da largura), para a barra ter espaço */
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
+  .brOverlay .br6Linhas { grid-template-columns: minmax(84px, 38%) minmax(0, 1fr) max-content; }
+  .brOverlay .br6RotLinha { white-space: normal; overflow-wrap: normal; }
+}
+/* celular com altura: a legenda da cena (até ~160 caracteres) ganha 3 linhas reservadas, para caber inteira de uma vez */
+@media (max-width: 899px) and (min-height: 600px) { .brOverlay { --br-leg-linhas: 3; } }
+/* layout_v6 (e32): o período usa a largura toda da zona do título; o botão "Critérios e avisos" fica só ao lado do título */
+.brOverlay .brZTit { grid-template-rows: auto auto; }
+.brOverlay .brZTitTxt { display: contents; }
+.brOverlay .brZTitH { grid-column: 1; grid-row: 1; min-width: 0; align-self: center; }
+.brOverlay .brZTit > .brCritBtn { grid-column: 2; grid-row: 1; align-self: start; }
+.brOverlay .brZTit .brFaixa { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+/* número (peça antiga no layout_v6): número | contra | share nas mesmas 3 colunas */
+.br6Numero { align-items: start; }
+/* ação sugerida em frases: uma embaixo da outra, nas 2 primeiras colunas */
+.br6Acao { row-gap: 6px; }
+.br6VarVazio { visibility: hidden; }
+@media (max-width: 899px), (max-aspect-ratio: 1/1) { .br6VarVazio { display: none; } }
+/* ======================================================================================================================
+   layout_v6 · revisão de 25/12 (revisor independente): o que mudou
+   - letra mínima com 1 px de folga (16 no computador, 14 no celular) em todo texto, inclusive rodapé, controles e tabela;
+   - três tamanhos por cena: rótulo (--br-f-rot) | título, variação, legenda do carro e legenda da voz (--br-f-tit) | número;
+   - legenda da voz com as linhas que a legenda da cena precisa (o JS põe --br-leg-linhas); 16 px até os controles;
+   - fim da resposta na zona dos controles (mesma linha da grade, mesma altura); rodapé sempre visível: o campo nunca muda de lugar;
+   - campo de pergunta nas margens da grade; 12 px ou mais até a borda de baixo;
+   - palco começa no alto (todas as cenas abrem na mesma altura); a ação sugerida fica no centro, na largura do palco.
+   ====================================================================================================================== */
+.brOverlay { --br-f-rot: max(14px, .875rem); --br-min: max(14px, .875rem); }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) { .brOverlay { --br-f-rot: max(16px, 1rem); --br-min: max(16px, 1rem); } }
+@media (min-width: 900px) and (max-aspect-ratio: 1/1) { .brOverlay { --br-min: max(14px, .875rem); } }
+/* variação, legenda do carro: o tamanho do título (o 3º tamanho da cena) */
+.br6Var { font-size: var(--br-f-tit); }
+.br6VarTexto { white-space: normal; align-items: baseline; }
+.br6VarTexto svg { align-self: center; }
+.br6Nw { white-space: nowrap; }
+.br6Carro { align-items: center; }
+.br6Carro .br6SlotCarro { align-self: stretch; }
+.br6Leg { font: 600 var(--br-f-tit)/1.3 var(--fonte-texto); text-align: center; align-self: center; max-width: 100%; }
+/* zona da legenda: exatamente as linhas da legenda da cena; 6 px acima, 12 px abaixo (+ 4 px dos controles = 16) */
+.brOverlay .brPalco > .brLegenda { box-sizing: content-box; height: calc(var(--br-leg-linhas) * 1.3 * var(--br-f-tit) + 1px); padding: 6px var(--br-mx) 12px; align-items: flex-start; }
+.brOverlay.brSemLeg .brPalco > .brLegenda { display: none; }
+/* palco: o conteúdo começa no alto, na mesma altura em todas as cenas */
+.br6, .br6Tres, .br6Numero { align-content: start; }
+.br6Prod { align-items: start; }
+.br6Barras { justify-content: flex-start; }
+@media (max-width: 899px), (max-aspect-ratio: 1/1) { .br6Prod { justify-content: flex-start; } }
+/* cena 5: a frase no centro do palco, na largura dele */
+.br6Acao { align-content: center; justify-items: center; }
+.br6Frase { grid-column: 1 / -1; text-align: center; justify-self: stretch; max-width: 100%; }
+/* cenas 3 e 4: a linha do total é um traço só; o rótulo do total com o contraste das outras linhas; barra ≠ 0 com 6 px no mínimo */
+.br6Regra { grid-column: 1 / -1; display: block; height: 1px; margin: 2px 0 0; background: #3a3a3a; }
+.br6Total > * { border-top: 0; padding-top: 0; }
+.br6Total .br6RotLinha { color: #e6e6e6; }
+.br6Barra { min-width: 6px; }
+.br6Barra.br6Zero { min-width: 0; }
+/* período: cada parte (separada por " · ") inteira numa linha; "Critérios e avisos" numa linha só */
+.brOverlay .brFaixaP { white-space: nowrap; }
+@media (max-width: 599px) { .brOverlay .brCritBtn span { white-space: nowrap; max-width: none; } }
+/* controles e fim da resposta: a mesma zona (linha 5 da grade), a mesma altura; letra do rótulo no mínimo */
+.brOverlay .brPnControles .brPnBtnRot { font-size: var(--br-f-rot); }
+.brOverlay .brPalco > .brControles { box-sizing: content-box; height: var(--br-btn-h); padding: 4px var(--br-mx) 8px; }
+.brOverlay .brPalco > .brPosAcoes { grid-row: 5; position: relative; z-index: 2; box-sizing: content-box; height: var(--br-btn-h); padding: 4px var(--br-mx) 8px; margin: 0;
+  display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.brOverlay .brPalco > .brPosAcoes[hidden] { display: none !important; }
+.brOverlay .brPalco > .brPosAcoes .brPnProximos, .brOverlay .brPalco > .brPosAcoes .brPnPar { display: contents; }
+.brOverlay .brPalco > .brPosAcoes .brPnProximos .brPnCtx, .brOverlay .brPalco > .brPosAcoes .brPnProximos .brPnIco { display: none; }
+.brOverlay .brPalco > .brPosAcoes .brPnCartao, .brOverlay .brPalco > .brPosAcoes .brPnAcao { box-sizing: border-box; height: 100%; min-height: 0; margin: 0; padding: 4px 10px;
+  display: flex; flex-direction: row; align-items: center; justify-content: center; text-align: center; gap: 8px; transform: none; font-size: var(--br-f-rot); line-height: 1.2; }
+.brOverlay .brPalco > .brPosAcoes .brPnTit { font-size: var(--br-f-rot); line-height: 1.2; text-align: center; }
+.brOverlay .brPalco > .brPosAcoes .brRotCurto { display: none; }
+@media (max-width: 899px), (max-aspect-ratio: 1/1), (max-height: 560px) {
+  .brOverlay .brPalco > .brPosAcoes .brPnProximos { display: none; }   /* as sugestões ficam em "Ver tudo que posso perguntar" */
+}
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
+  .brOverlay .brPalco > .brPosAcoes .brPnAcao { flex-direction: column; gap: 2px; padding: 4px 6px; }
+  .brOverlay .brPalco > .brPosAcoes .brRotLongo { display: none; }
+  .brOverlay .brPalco > .brPosAcoes .brRotCurto { display: inline; }
+}
+@media (max-height: 560px) {
+  .brOverlay .brPalco > .brPosAcoes .brPnAcao { flex-direction: row; gap: 6px; }
+}
+@media (max-width: 380px) and (max-height: 560px) {
+  .brOverlay .brPalco > .brPosAcoes .brPnAcao .brPnIco { display: none; }
+}
+/* pedido: rodapé sempre visível (o campo fica no mesmo lugar do começo ao fim); margens da grade; folga embaixo */
+.brOverlay:is([data-estado="tocando"], [data-estado="aguardando"], [data-estado="buscando"], [data-estado="carregando"]) .brPnRodape { display: flex; }
+.brOverlay .brDock { padding-left: 0; padding-right: 0; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+.brOverlay .brDock > .brPainel { box-sizing: border-box; max-width: none; padding-left: var(--br-mx); padding-right: var(--br-mx); }
+.brOverlay .brRestam, .brOverlay .brPnTudo, .brOverlay .brPnTudo span { font-size: var(--br-f-rot); }
+/* tabela: nunca cartões; o nome na margem da grade; negativos no mesmo vermelho das cenas; colunas pelo conteúdo */
+.brOverlay .brDet table { table-layout: auto; }
+.brOverlay .brDet th[hidden] { display: none !important; }
+.brOverlay .brDet td.brNeg { color: var(--br-vermelho-texto); }
+.brOverlay .brDet thead th:first-child, .brOverlay .brDet tbody th, .brOverlay .brDet tfoot th { padding-left: 0; }
+.brOverlay .brDetPg:disabled { opacity: .5; }
+@media (max-width: 899px) {
+  .brOverlay .brDet table { display: table; width: 100%; }
+  .brOverlay .brDet thead { display: table-header-group; }
+  .brOverlay .brDet tbody { display: table-row-group; }
+  .brOverlay .brDet tfoot { display: table-footer-group; }
+  .brOverlay .brDet tr, .brOverlay .brDet thead tr, .brOverlay .brDet tbody tr, .brOverlay .brDet tfoot tr { display: table-row; margin: 0; padding: 0; border: 0; border-radius: 0; gap: 0; }
+  .brOverlay .brDet th, .brOverlay .brDet td, .brOverlay .brDet thead th, .brOverlay .brDet tbody th, .brOverlay .brDet tfoot th { display: table-cell; width: auto; padding: 5px 6px; border-bottom: 1px solid #242424; text-align: right; background: none; }
+  .brOverlay .brDet thead th:first-child, .brOverlay .brDet tbody th, .brOverlay .brDet tfoot th { text-align: left; padding-left: 0; }
+  .brOverlay .brDet td::before { content: none; }
+  .brOverlay .brDet tfoot th, .brOverlay .brDet tfoot td { border-top: 2px solid #5a5a5a; border-bottom: 0; }
+  .brOverlay .brDet td { flex-direction: row; }
+}
+/* rodapé numa linha só (no celular "Ver tudo"); controles alinhados à margem esquerda da grade, como o título e a legenda */
+.brOverlay .brPnRodape { flex-wrap: nowrap; }
+.brOverlay .brPnTudo .brRotCurto { display: none; }
+@media (max-width: 599px) { .brOverlay .brPnTudo .brRotLongo { display: none; } .brOverlay .brPnTudo .brRotCurto { display: inline; } }
+.brOverlay .brPalco > .brControles { justify-content: flex-start; }
+/* celular: variação e legenda do carro no tamanho do rótulo (o carro precisa da altura) */
+@media (max-width: 899px), (max-aspect-ratio: 1/1) { .br6Var, .br6Leg { font-size: var(--br-f-rot); } }
+/* celular: tabela em cartões compactos (loja e receita; variação e contratos); tocar abre o resto; a lista rola com o total fixo */
+.brOverlay .brDetCompacto .brDetCorpo { overflow-y: auto; overflow-x: hidden; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+.brOverlay .brDetCompacto table, .brOverlay .brDetCompacto thead, .brOverlay .brDetCompacto tbody, .brOverlay .brDetCompacto tfoot, .brOverlay .brDetCompacto tr { display: block !important; width: auto; }
+.brOverlay .brDetCompacto thead { display: none !important; }
+.brOverlay .brDetCompacto tbody tr, .brOverlay .brDetCompacto tfoot tr { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; margin: 0 0 6px; padding: 6px 10px; border: 1px solid #2a2a2a; border-radius: 10px; cursor: pointer; }
+.brOverlay .brDetCompacto tfoot { position: sticky; bottom: 0; z-index: 2; background: #000; padding-top: 4px; }
+.brOverlay .brDetCompacto tfoot tr { border-color: #5a5a5a; margin: 0; cursor: default; }
+.brOverlay .brDetCompacto th, .brOverlay .brDetCompacto td { display: none !important; padding: 0 !important; border: 0 !important; text-align: left; white-space: nowrap; background: none; }
+.brOverlay .brDetCompacto tr > th { display: block !important; grid-column: 1; grid-row: 1; }
+.brOverlay .brDetCompacto td[data-k="receita"] { display: block !important; grid-column: 2; grid-row: 1; text-align: right; }
+.brOverlay .brDetCompacto td[data-k="var_receita"] { display: block !important; grid-column: 1; grid-row: 2; }
+.brOverlay .brDetCompacto td[data-k="contratos"] { display: block !important; grid-column: 2; grid-row: 2; text-align: right; }
+.brOverlay .brDetCompacto td[data-k="var_receita"]::before, .brOverlay .brDetCompacto td[data-k="contratos"]::before { content: attr(data-r) ' '; font: 600 var(--br-f-rot)/1.25 var(--fonte-texto); color: var(--br-cinza); }
+.brOverlay .brDetCompacto td[data-k="contratos"]::before { content: 'Contratos '; }
+.brOverlay .brDetCompacto .brDetAberto td { display: block !important; grid-column: auto; grid-row: auto; text-align: left; }
+.brOverlay .brDetCompacto .brDetAberto td:not([data-k="receita"]):not([data-k="var_receita"]):not([data-k="contratos"])::before { content: attr(data-r) ' '; font: 600 var(--br-f-rot)/1.25 var(--fonte-texto); color: var(--br-cinza); }
+.brOverlay .brDetCompacto .brDetAberto td[data-k="receita"] { grid-column: 2; grid-row: 1; text-align: right; }
+.brOverlay .brDetCompacto .brDetAberto td[data-k="var_receita"] { grid-column: 1; grid-row: 2; }
+.brOverlay .brDetCompacto .brDetAberto td[data-k="contratos"] { grid-column: 2; grid-row: 2; text-align: right; }
+.brOverlay .brDetCompacto .brDetAberto td.brDetVer { grid-column: 1 / -1; }
+.brOverlay .brDetCompacto .brDetVerBtn { min-height: 40px; margin-top: 4px; padding: 0 12px; border: 1px solid #444; border-radius: 8px; background: none; color: #fff; font: 600 var(--br-f-rot)/1.2 var(--fonte-texto); cursor: pointer; }
+.brOverlay .brDetCompacto tbody tr:focus-visible { outline: 2px solid var(--br-vermelho-texto); outline-offset: 1px; }
+@media (max-width: 899px), (max-aspect-ratio: 1/1) { .br6Prod > .br6Carro { align-self: stretch; } }
+/* 25/12 (ajuste depois da 1ª conferência): 18 px da legenda aos controles; pedido mais baixo; 8 lojas + total numa página no computador */
+.brOverlay .brPalco > .brLegenda { padding-bottom: 14px; }
+.brOverlay .brDock { padding-top: 10px; }
+.brOverlay .brDock > .brPainel { gap: 4px; }
+.brOverlay .brPnRodape .brPnTudo { min-height: 34px; }
+.brOverlay .br6Linhas { row-gap: 6px; }
+.brOverlay .brDet th, .brOverlay .brDet td { padding-top: 4px; padding-bottom: 4px; }
+/* tabela do celular: a lista continua por baixo do total (rola); um degradê acima do total mostra que há mais lojas */
+.brOverlay .brDetCompacto tfoot::before { content: ''; position: absolute; left: 0; right: 0; top: -22px; height: 22px; background: linear-gradient(rgba(0, 0, 0, 0), #000); pointer-events: none; }
+/* 25/12 (v5): 4 px a mais entre o palco e a legenda; linhas da tabela do computador mais baixas (8 lojas + total numa página) */
+.brOverlay .brPalco > .brLegenda { padding-top: 10px; }
+@media (min-width: 900px) {
+  .brOverlay .brDet th, .brOverlay .brDet td { padding-top: 3px; padding-bottom: 3px; line-height: 1.2; }
+  .brOverlay .brDet tbody th > *, .brOverlay .brDet thead th > * { line-height: 1.2; min-height: 0; padding-top: 0; padding-bottom: 0; }
+}
+/* 25/12 (v5): telas baixas (zoom 125% ou A+ em telas de até ~560 px de altura útil) e estreitas (até 339 px):
+   zonas fixas mais enxutas, para o palco ter espaço; nada cortado */
+.brOverlay .brCritBtn .brRotCurto { display: none; }
+.brOverlay .br6Enxuto .br6Sub { display: none; }
+@media (max-width: 339px) {
+  .brOverlay .brCritBtn .brRotLongo { display: none; }
+  .brOverlay .brCritBtn .brRotCurto { display: inline; }
+  .brOverlay .brDetCompacto tbody tr, .brOverlay .brDetCompacto tfoot tr { grid-template-columns: minmax(0, 1fr); }
+  .brOverlay .brDetCompacto td, .brOverlay .brDetCompacto th { justify-self: start; text-align: left; }
+  .brOverlay .brDetCompacto td[data-k], .brOverlay .brDetCompacto .brDetAberto td[data-k] { grid-column: 1 !important; grid-row: auto !important; text-align: left !important; }
+}
+@media (max-height: 559px) {
+  .brOverlay .brPnRodape { display: none !important; }
+  .brOverlay .brDock { padding-top: 8px; }
+}
+@media (min-width: 900px) {
+  .brOverlay .brDet th, .brOverlay .brDet td { padding-top: 2px; padding-bottom: 2px; line-height: 1.15; }
+  .brOverlay .brDetOrd, .brOverlay .brDetSeta { line-height: 1.15 !important; }
+}
+/* 25/12: só quando nem uma página por bloco cabe, o parêntese do rótulo da barra sai */
+.brOverlay .br6SemPar .br6Par { display: none; }
+/* revisão 2 (25/12): a estimativa embaixo da ação, na letra do título */
+.brOverlay .br6Estim { grid-column: 1 / -1; margin: 12px 0 0; text-align: center; justify-self: stretch; max-width: 100%; font: 500 var(--br-f-tit)/1.3 var(--fonte-texto); color: var(--br-cinza-claro, #d6d6d6); }
+/* revisão 2 (25/12): cena 2 no computador: rótulo em 2 linhas numa coluna não desce o número; rótulos, números e variações na mesma linha nas 3 colunas */
+@media (min-width: 900px) { .brOverlay .brPeca_fin_retorno .br6Tres > .br6Item { display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); grid-row: span 3; justify-items: stretch; align-content: start; min-width: 0; } .brOverlay .brPeca_fin_retorno .br6Tres > .br6Item > .br6Rot { align-self: end; } }
