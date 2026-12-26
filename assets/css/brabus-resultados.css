@@ -1185,10 +1185,14 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
 /* celular: a largura de cada coluna de valor vem da medida do maior valor dela (colunasRx6, no JS), e cresce/encolhe com --k */
 .brCelular .rxCab .rxV { overflow-wrap: normal; }
 /* celular baixo (zoom de 125%, A+): no número do raio-x a variação fica ao lado do valor, para os números falados caberem juntos */
+/* (26/12, coordenador) o rótulo fica à esquerda, em até duas linhas, e o número com a variação embaixo dele à direita: os números
+   falados da cena ("Comparação com o grupo", "Perfil do negócio") cabem juntos, sem revezar */
 @media (max-height: 560px) {
-  .brCelular .rxNumeros .br6Item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; }
-  .brCelular .rxNumeros .br6Item > .br6Rot, .brCelular .rxNumeros .br6Item > .br6Sub { grid-column: 1 / -1; }
-  .brCelular .rxNumeros .br6Item > .br6Var { margin: 0; }
+  .brCelular .rxNumeros .br6Item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 0; align-items: baseline; }
+  .brCelular .rxNumeros .br6Item > .br6Rot { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+  .brCelular .rxNumeros .br6Item > .br6Num { grid-column: 2; grid-row: 1; justify-self: end; }
+  .brCelular .rxNumeros .br6Item > .br6Var { grid-column: 2; grid-row: 2; justify-self: end; margin: 0; }
+  .brCelular .rxNumeros .br6Item > .br6Sub { grid-column: 1 / -1; }
 }
 .rxTotal { border-top: 1px solid #3a3a3a; border-bottom: 0; }
 .rxRot { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; }
@@ -1199,7 +1203,7 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
 .rxMarcas { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .rxMarca { display: inline-block; padding: 0 6px; border: 1px solid #555; border-radius: 4px; font: 600 var(--br-f-rot)/1.25 var(--fonte-texto); color: #e8e8e8; white-space: nowrap; }
 .rxMarca_destaque, .rxMarca_mais_vende, .rxMarca_rende_mais, .rxMarca_mais_financia, .rxMarca_alta { border-color: #fff; color: #fff; }
-.rxMarca_preocupa, .rxMarca_parou, .rxMarca_caiu, .rxMarca_nao_vende, .rxMarca_queda, .rxMarca_menos_vende, .rxMarca_plano_unico { border-color: var(--br-vermelho-texto); color: var(--br-vermelho-texto); }
+.rxMarca_preocupa, .rxMarca_parou, .rxMarca_caiu, .rxMarca_nao_vende, .rxMarca_nao_financia, .rxMarca_queda, .rxMarca_menos_vende, .rxMarca_plano_unico { border-color: var(--br-vermelho-texto); color: var(--br-vermelho-texto); }
 /* o valor da lista encolhe com o encaixe (--k), nunca abaixo da letra mínima (piso6) */
 .rxV { font: 700 calc(var(--br-f-tit) * var(--k, 1))/1.25 var(--fonte-numero); font-variant-numeric: tabular-nums; color: #fff; text-align: right; white-space: nowrap; min-width: 0; }
 .rxV.br6Cai { color: var(--br-vermelho-texto); }
@@ -1209,7 +1213,9 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
 .rxF { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
 .rxF > .rxNota { grid-column: 2; margin-top: 2px; }
 .rxNum { min-width: 1.4em; color: var(--br-vermelho-texto); }
-.rxFTx { margin: 0; font: 600 var(--br-f-tit)/1.35 var(--fonte-texto); color: #fff; overflow-wrap: normal; }
+/* a frase da leitura também encolhe com o encaixe (--k), até a letra mínima (piso6): em 312×531 (zoom de 125%) a 1ª frase não cabia
+   nem sozinha e saía cortada desde o 1º quadro da cena */
+.rxFTx { margin: 0; font: 600 calc(var(--br-f-tit) * var(--k, 1))/1.35 var(--fonte-texto); color: #fff; overflow-wrap: normal; }
 .rxAcao .rxF { grid-template-columns: minmax(0, 1fr); }
 .rxAcao .rxF > .rxNota { grid-column: 1; }
 .rxAcao .rxFTx { font: 700 calc(var(--br-f-frase) * var(--k))/1.22 var(--fonte-titulo); }

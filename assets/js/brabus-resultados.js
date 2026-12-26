@@ -1555,7 +1555,7 @@
   }
   PECAS6.rx_veredito = function (d, o) {
     var nomes = o && o.sessao && o.sessao.nomes, curto = o && o.curto;
-    var rotS = { bem: 'Está bem', mal: 'Está mal', estavel: 'Estável' }[d.sinal] || '';
+    var rotS = d.rotulo || { bem: 'Está bem', mal: 'Está mal', estavel: 'Estável' }[d.sinal] || '';   /* rx2: a palavra pronta do banco (veredito.rotulo) */
     return { html: '<div class="br6 rx rxVeredito">' + (rotS ? '<p class="br6Rot rxSinal rxSinal_' + esc(d.sinal) + '">' + esc(rotS) + '</p>' : '') +
       '<p class="rxFrase br6U">' + nw6(esc(trocaMarcadores(d.frase || '', nomes, curto))) + '</p>' +
       ((d.itens || []).length ? '<div class="rxChaves">' + d.itens.map(function (it) {
@@ -1611,7 +1611,7 @@
   }
   function piso6(raiz) {   // o menor --k em que número, valor e frase ainda ficam na letra mínima
     var ov = raiz.closest('.brOverlay'), min = ov && !ov.classList.contains('brCelular') && innerWidth >= 900 ? 16 : 14, p = 0.42;
-    [].forEach.call(raiz.querySelectorAll('.br6Num, .br6Val, .br6Frase, .rxFrase, .rxAcao .rxFTx, .rxLinha:not(.rxCab) .rxV'), function (e) { var f = parseFloat(getComputedStyle(e).fontSize); if (f > 0) p = Math.max(p, min / f + 0.002); });
+    [].forEach.call(raiz.querySelectorAll('.br6Num, .br6Val, .br6Frase, .rxFrase, .rxFTx, .rxLinha:not(.rxCab) .rxV'), function (e) { var f = parseFloat(getComputedStyle(e).fontSize); if (f > 0) p = Math.max(p, min / f + 0.002); });
     return Math.min(1, p);
   }
   function encaixar6(raiz) {
@@ -1671,7 +1671,13 @@
     if (raiz.classList.contains('rxLista')) raiz.setAttribute('data-fala', String(fala || ''));
     var toks = toksFala6(fala);
     if (!toks.length) return;
-    [].forEach.call(raiz.querySelectorAll('.br6U'), function (u) { var tx = u.textContent.replace(/[\s\u00a0]/g, ''); if (toks.some(function (k) { return tx.indexOf(k) >= 0; })) u.classList.add('br6Fixo'); });
+    /* 26/12 (lojas, 360×600): o mesmo número em dois blocos (receita e financiadas, as duas −25,5%) prendia os dois e a cena virava
+       páginas, tirando a receita da tela enquanto a voz a dizia. Agora fica preso só o necessário para cobrir os números falados:
+       primeiro o bloco que tem mais deles; outro bloco só se tiver um número que ainda não está preso */
+    var cand = [].map.call(raiz.querySelectorAll('.br6U'), function (u, i) { var tx = u.textContent.replace(/[\s\u00a0]/g, ''); return { u: u, i: i, ks: toks.filter(function (k) { return tx.indexOf(k) >= 0; }) }; })
+      .filter(function (c) { return c.ks.length; }).sort(function (a, b) { return (b.ks.length - a.ks.length) || (a.i - b.i); });
+    var cobre = {};
+    cand.forEach(function (c) { if (c.ks.some(function (k) { return !cobre[k]; })) { c.u.classList.add('br6Fixo'); c.ks.forEach(function (k) { cobre[k] = 1; }); } });
   }
   function paginar6(raiz) {   // quantas unidades (linha, número, carro) por página cabem; devolve as páginas [[i0, i1), ...] (sobre as soltas)
     [].forEach.call(raiz.querySelectorAll('.br6U'), function (l) { l.hidden = false; });
@@ -2988,7 +2994,7 @@
       return y0 + Math.ceil(itens.length / n) * alt;
     };
     if (c.peca === 'rx_veredito') {
-      var rotS = { bem: 'ESTÁ BEM', mal: 'ESTÁ MAL', estavel: 'ESTÁVEL' }[d.sinal] || '';
+      var rotS = (d.rotulo || { bem: 'Está bem', mal: 'Está mal', estavel: 'Estável' }[d.sinal] || '').toUpperCase();
       if (rotS) { sl.addText(rotS, { x: A.x, y: y, w: A.w, h: 0.35, fontFace: K.TXT, fontSize: 14, bold: true, color: d.sinal === 'mal' ? 'FF4052' : K.BRANCO }); y += 0.4; }
       sl.addText(tx(d.frase), { x: A.x, y: y, w: A.w, h: 1.5, fontFace: K.TIT, fontSize: 28, bold: true, color: K.BRANCO, valign: 'top' }); y += 1.6;
       if ((d.itens || []).length) y = grade(d.itens, y, 3);
