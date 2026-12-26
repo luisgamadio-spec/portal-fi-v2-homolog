@@ -1576,7 +1576,7 @@
     var marca = function (m) { return '<span class="rxMarca rxMarca_' + esc(m.tipo || '') + '">' + esc(m.texto || '') + '</span>'; };
     var linha = function (l, i) {
       var tag = l.toque ? 'button type="button"' : 'div', fim = l.toque ? 'button' : 'div';
-      return '<' + tag + ' class="rxLinha br6U' + (l.toque ? ' rxToque' : '') + (l.total ? ' rxTotal' : '') + '" data-rx="' + i + '"' + (l.toque ? ' aria-label="Abrir o raio-x de ' + esc(trocaMarcadores(l.rotulo, nomes, false)) + '"' : '') + '>' +
+      return '<' + tag + ' class="rxLinha br6U' + (l.toque ? ' rxToque' : '') + (l.total ? ' rxTotal' : '') + '" data-rx="' + i + '"' + (l.total ? '' : ' data-rot="' + esc(l.rotulo || '') + '"') + (l.toque ? ' aria-label="Abrir o raio-x de ' + esc(trocaMarcadores(l.rotulo, nomes, false)) + '"' : '') + '>' +
         '<span class="rxRot"><span class="rxNome"' + (/\[V\d+\]/.test(l.rotulo || '') ? ' data-nome="1"' : '') + '>' + esc(trocaMarcadores(l.rotulo, nomes, curto)) + (l.toque ? '<span class="rxSeta" aria-hidden="true">›</span>' : '') + '</span>' +
           ((l.marcas || []).length ? '<span class="rxMarcas">' + l.marcas.map(marca).join('') + '</span>' : '') + '</span>' +
         cols.map(function (c) { var v = (l.valores || {})[c.chave], s = (l.sinais || {})[c.chave]; return '<span class="rxV' + (s === 'cai' ? ' br6Cai' : '') + '" data-r="' + esc(c.rotulo) + '">' + esc(v == null ? '—' : v) + '</span>'; }).join('') +
@@ -1669,6 +1669,14 @@
   }
   function fixarFalados6(raiz, fala) {   // número dito pela voz nesta cena: o bloco dele nunca sai da tela enquanto a cena dura
     if (raiz.classList.contains('rxLista')) raiz.setAttribute('data-fala', String(fala || ''));
+    /* juiz R2 (a03): a voz fala de uma loja, pessoa, plano ou versão da lista ("Nações é quem mais vende", "Destaque: Europa"): a linha
+       dela fica presa na tela a cena inteira, em todas as páginas (antes ela podia estar numa página que só entrava depois da fala) */
+    var fl = String(fala || '');
+    [].forEach.call(raiz.querySelectorAll('.rxLinha.br6U[data-rot]'), function (l) {
+      var r = l.getAttribute('data-rot'); if (!r || r.length < 2) return;
+      var re = new RegExp('(^|[^\\p{L}\\d])' + r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}\\d])', 'u');
+      if (re.test(fl)) l.classList.add('br6Fixo');
+    });
     var toks = toksFala6(fala);
     if (!toks.length) return;
     /* 26/12 (lojas, 360×600): o mesmo número em dois blocos (receita e financiadas, as duas −25,5%) prendia os dois e a cena virava
@@ -2102,7 +2110,9 @@
   };
   Tela.prototype.faixa = function (txt, importacao) {
     // linha 1: título · período; linha 2 (no celular) ou continuação (no computador): de qual importação são os números
-    this.faixaEl.innerHTML = '<span class="brFaixaTxt">' + String(txt || '').split(' · ').map(function (p) { return '<span class="brFaixaP">' + escT(p) + '</span>'; }).join(' · ') + '</span>' +
+    // juiz R2 (a04): o raio-x de vendedor chega com o marcador ("Raio-x · [V1] · Novos"); a faixa mostra o nome, como as outras partes da tela
+    var nomesF = (this.sessao && this.sessao.nomes) || {};
+    this.faixaEl.innerHTML = '<span class="brFaixaTxt">' + String(txt || '').split(' · ').map(function (p) { return '<span class="brFaixaP">' + escT(trocaMarcadores(p, nomesF, false)) + '</span>'; }).join(' · ') + '</span>' +
       (importacao ? '<span class="brFaixaImp">números da importação de ' + esc(importacao) + '</span>' : '');
     this.raiz.classList.toggle('brComImp', !!importacao);
     this.ajustarFaixa();
