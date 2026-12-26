@@ -953,7 +953,7 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
   .brOverlay .brPosAcoes .brPnProximos { display: none; }
 }
 @media (max-height: 560px) and (min-width: 900px) and (min-aspect-ratio: 1/1) {
-  .brOverlay .brPosAcoes:not([hidden]), .brOverlay .brPosAcoes:not([hidden]):not(:has(.brCompleta:not([hidden]))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .brOverlay .brPosAcoes:not([hidden]), .brOverlay .brPosAcoes:not([hidden]):not(:has(.brCompleta:not([hidden]))) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 }
 .brOverlay .brDet td[hidden] { display: none !important; }
 /* celular: o rótulo da barra pode quebrar em 2 linhas (no máximo 38% da largura), para a barra ter espaço */
@@ -1134,3 +1134,90 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
 .brOverlay .br6Estim { grid-column: 1 / -1; margin: 12px 0 0; text-align: center; justify-self: stretch; max-width: 100%; font: 500 var(--br-f-tit)/1.3 var(--fonte-texto); color: var(--br-cinza-claro, #d6d6d6); }
 /* revisão 2 (25/12): cena 2 no computador: rótulo em 2 linhas numa coluna não desce o número; rótulos, números e variações na mesma linha nas 3 colunas */
 @media (min-width: 900px) { .brOverlay .brPeca_fin_retorno .br6Tres > .br6Item { display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); grid-row: span 3; justify-items: stretch; align-content: start; min-width: 0; } .brOverlay .brPeca_fin_retorno .br6Tres > .br6Item > .br6Rot { align-self: end; } }
+
+/* ======================================================================================================================
+   raio-x (26/12, pedido do Luis): as cenas do raio-x nas mesmas zonas e na mesma grade do layout_v6.
+   Três tamanhos por cena: rótulo (--br-f-rot) | título, valor da lista e frase da leitura (--br-f-tit) | número ou frase grande.
+   ====================================================================================================================== */
+.brOverlay .brZTit > .brZTitBtns { grid-column: 2; grid-row: 1; align-self: start; display: flex; align-items: center; gap: 14px; }
+.brOverlay .brZTitBtns > [hidden] { display: none !important; }
+.brOverlay .brIdxBtn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 0; padding: 0 2px; border: 0; background: none; cursor: pointer;
+  font: 600 var(--br-f-rot)/1.2 var(--fonte-texto); color: #fff; text-decoration: underline; text-decoration-color: var(--br-vermelho-texto); text-underline-offset: 3px; white-space: nowrap; }
+.brOverlay .brIdxBtn .brPnIco { width: 16px; height: 16px; flex: 0 0 auto; }
+.brOverlay .brIdx { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .72); }
+.brOverlay .brIdx[hidden] { display: none; }
+.brOverlay .brIdxLista { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 599px) { .brOverlay .brIdxLista { grid-template-columns: minmax(0, 1fr); } }
+.brOverlay .brIdxItem { width: 100%; min-height: 48px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 12px; margin: 0;
+  border: 1px solid var(--pn-borda-forte, #333); border-radius: var(--pn-raio-p, 8px); background: #0b0b0b; color: #fff; text-align: left; cursor: pointer; }
+.brOverlay .brIdxItem:hover, .brOverlay .brIdxItem:focus-visible { border-color: #fff; background: #121212; }
+.brOverlay .brIdxAtual { border-color: var(--br-vermelho-texto); }
+.brOverlay .brIdxRot { font: 700 var(--br-f-rot)/1.2 var(--fonte-texto); text-transform: uppercase; letter-spacing: .06em; }
+.brOverlay .brIdxRes { font: 500 var(--br-f-rot)/1.3 var(--fonte-texto); color: var(--br-cinza); }
+/* veredito: a frase grande + 3 números-chave em linha */
+.rx { align-content: start; }
+.rxVeredito { grid-template-columns: minmax(0, 1fr); align-content: center; row-gap: 14px; }
+.rxSinal { margin: 0; }
+.rxSinal_mal { color: var(--br-vermelho-texto); }
+.rxSinal_bem { color: #fff; }
+.rxFrase { margin: 0; font: 700 calc(var(--br-f-frase) * var(--k))/1.22 var(--fonte-titulo); color: #fff; overflow-wrap: normal; }
+.rxChaves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--br-gap); row-gap: 8px; }
+.rxChave { display: flex; flex-direction: column; min-width: 0; }
+.rxValor { display: block; font: 700 var(--br-f-tit)/1.25 var(--fonte-numero); font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; max-width: 100%; }
+.rxChave .br6Var { margin-top: 2px; }
+/* o apoio do veredito (contra … · média 3 meses … (1,3% abaixo)) fica visível mesmo no modo enxuto: a voz fala esse % */
+.rxChave .rxApoio { display: block; margin-top: 2px; font: 500 var(--br-f-rot)/1.3 var(--fonte-texto); color: var(--br-cinza); max-width: 100%; }
+.rxNota { grid-column: 1 / -1; margin: 4px 0 0; font: 500 var(--br-f-rot)/1.35 var(--fonte-texto); color: var(--br-cinza); max-width: 100%; }
+/* números: a grade de 3 colunas do v6, em quantas linhas precisar (o encaixe vira páginas quando não cabe) */
+.rxNumeros { align-content: start; row-gap: 14px; }
+/* lista: rótulo | valores (as colunas vêm da função); a linha com toque é um botão que abre o raio-x dela */
+.rxLista { display: flex; flex-direction: column; justify-content: flex-start; gap: 0; }
+/* a linha nunca encolhe na coluna flex (encolher sobrepõe as linhas): o que não cabe vira página */
+.rxLinha { flex: 0 0 auto; display: grid; grid-template-columns: var(--rx-cols); column-gap: 12px; align-items: center; width: 100%; min-height: 34px; margin: 0; padding: 3px 0;
+  border: 0; border-bottom: 1px solid #222; background: none; color: #fff; text-align: left; font: inherit; }
+.rxLinha.rxToque { cursor: pointer; }
+.rxLinha.rxToque:hover, .rxLinha.rxToque:focus-visible { background: #121212; outline: none; }
+.rxLinha.rxToque:focus-visible { box-shadow: inset 0 0 0 1px #fff; }
+.rxCab { min-height: 0; padding: 0 0 4px; border-bottom: 1px solid #3a3a3a; }
+.rxCab .rxRot, .rxCab .rxV { font: 600 var(--br-f-rot)/1.25 var(--fonte-rotulo); letter-spacing: .06em; text-transform: uppercase; color: var(--br-cinza); }
+/* o cabeçalho da lista quebra em duas linhas quando a coluna é estreita (360 px: "VAR. RECEITA") */
+.rxCab .rxV { white-space: normal; overflow-wrap: anywhere; }
+/* celular: a largura de cada coluna de valor vem da medida do maior valor dela (colunasRx6, no JS), e cresce/encolhe com --k */
+.brCelular .rxCab .rxV { overflow-wrap: normal; }
+/* celular baixo (zoom de 125%, A+): no número do raio-x a variação fica ao lado do valor, para os números falados caberem juntos */
+@media (max-height: 560px) {
+  .brCelular .rxNumeros .br6Item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; }
+  .brCelular .rxNumeros .br6Item > .br6Rot, .brCelular .rxNumeros .br6Item > .br6Sub { grid-column: 1 / -1; }
+  .brCelular .rxNumeros .br6Item > .br6Var { margin: 0; }
+}
+.rxTotal { border-top: 1px solid #3a3a3a; border-bottom: 0; }
+.rxRot { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; }
+.rxNome { font: 600 var(--br-f-rot)/1.25 var(--fonte-texto); color: #e6e6e6; white-space: nowrap; max-width: 100%; }
+/* rótulo que não é nome de pessoa ("Retorno médio por contrato", loja, versão) pode quebrar em linhas; nome de pessoa nunca */
+.rxNome:not([data-nome]) { white-space: normal; overflow-wrap: normal; }
+.rxSeta { margin-left: 6px; color: var(--br-cinza); }
+.rxMarcas { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.rxMarca { display: inline-block; padding: 0 6px; border: 1px solid #555; border-radius: 4px; font: 600 var(--br-f-rot)/1.25 var(--fonte-texto); color: #e8e8e8; white-space: nowrap; }
+.rxMarca_destaque, .rxMarca_mais_vende, .rxMarca_rende_mais, .rxMarca_mais_financia, .rxMarca_alta { border-color: #fff; color: #fff; }
+.rxMarca_preocupa, .rxMarca_parou, .rxMarca_caiu, .rxMarca_nao_vende, .rxMarca_queda, .rxMarca_menos_vende, .rxMarca_plano_unico { border-color: var(--br-vermelho-texto); color: var(--br-vermelho-texto); }
+/* o valor da lista encolhe com o encaixe (--k), nunca abaixo da letra mínima (piso6) */
+.rxV { font: 700 calc(var(--br-f-tit) * var(--k, 1))/1.25 var(--fonte-numero); font-variant-numeric: tabular-nums; color: #fff; text-align: right; white-space: nowrap; min-width: 0; }
+.rxV.br6Cai { color: var(--br-vermelho-texto); }
+.rxTotal .rxNome { color: #fff; }
+/* leitura e ação: frases numeradas (leitura) ou grandes (ação) */
+.rxFrases { grid-template-columns: minmax(0, 1fr); align-content: center; row-gap: 14px; }
+.rxF { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
+.rxF > .rxNota { grid-column: 2; margin-top: 2px; }
+.rxNum { min-width: 1.4em; color: var(--br-vermelho-texto); }
+.rxFTx { margin: 0; font: 600 var(--br-f-tit)/1.35 var(--fonte-texto); color: #fff; overflow-wrap: normal; }
+.rxAcao .rxF { grid-template-columns: minmax(0, 1fr); }
+.rxAcao .rxF > .rxNota { grid-column: 1; }
+.rxAcao .rxFTx { font: 700 calc(var(--br-f-frase) * var(--k))/1.22 var(--fonte-titulo); }
+.rxAvisoBloco .rxNum { color: var(--br-cinza); }
+@media (max-width: 899px), (max-aspect-ratio: 1/1) {
+  .rxChaves { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  .rxChave { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; }
+  .rxChave .br6Var, .rxChave .rxApoio { grid-column: 1 / -1; margin-top: 0; }
+  .rxLinha { column-gap: 8px; min-height: 40px; }
+  .rxNumeros { row-gap: 10px; }
+}

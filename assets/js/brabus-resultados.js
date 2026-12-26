@@ -1515,7 +1515,7 @@
   };
   function peca6(spec, s) {   // a cena vai para o layout_v6? (as fin_*, o número; barras só em R$ por loja)
     if (!spec) return false;
-    if (FIN6.test(spec.peca) || spec.peca === 'numero') return true;
+    if (FIN6.test(spec.peca) || spec.peca === 'numero' || RX.test(spec.peca)) return true;   /* raio-x */
     if (spec.peca === 'barras') { var d = spec.dados || {}, sr = resolver((s && s.conj) || {}, d.serie); return Array.isArray(sr) && sr.length > 0 && /seguro|receita|retorno|producao/.test(String(d.medida || '')); }
     return false;
   }
@@ -1534,18 +1534,84 @@
     return { porFrase: porFrase && fr.length > 1, html: '<div class="br6 br6Acao">' + fr.map(function (x) { return '<p class="br6Frase br6U">' + nw6(esc(x)) + '</p>'; }).join('') + '</div>' };
   };
 
+  /* raio-x início (26/12, pedido do Luis): uma cena por bloco (veredito, volume, dinheiro, planos, perfil, versões, lojas e vendedores,
+     leitura, ação, tabela no fim) nas mesmas zonas e na mesma grade do layout_v6. Todo texto e todo número vêm prontos da função
+     (montados dos números do banco e conferidos lá): a tela só desenha. Tocar numa linha com "toque" (versão, plano, loja, vendedor)
+     abre o raio-x dela dentro do recorte. Três tamanhos por cena, como no v6: rótulo (--br-f-rot), título/valor (--br-f-tit) e
+     número ou frase grande (--br-f-num / --br-f-frase). */
+  var RX = /^rx_(veredito|numeros|lista|frases|aviso)$/;
+  function varRx(t, sinal) {   // a variação pronta da função ("+5 (+12,2%)", "−R$ 4.501 (−8,1%)", "+1,2 p.p."), com a seta e a cor do v6
+    if (!t) return '';
+    var cai = sinal === 'cai', sobe = sinal === 'sobe';
+    return '<span class="br6Var' + (cai ? ' br6Cai' : (sobe ? ' br6Sobe' : '')) + '">' + (cai ? window.NX_ICONE('desce') : (sobe ? window.NX_ICONE('sobe') : '')) + '<span>' + nw6(esc(t)) + '</span></span>';
+  }
+  function itemRx(it, nomes, curto) {   // o item6 do v6, com o apoio ("contra R$ 187.500 · média 3 meses R$ 186.000") sem quebrar valor
+    var sub = it.apoio ? trocaMarcadores(it.apoio, nomes, curto) : '', vh = varRx(it.var_txt, it.sinal);
+    return '<div class="br6Item br6U"><span class="br6Rot">' + esc(trocaMarcadores(it.rotulo, nomes, curto)) + '</span><b class="br6Num">' + esc(String(it.valor_txt == null ? '—' : it.valor_txt)) + '</b>' +
+      (vh || (sub ? '<span class="br6Var br6VarVazio" aria-hidden="true">\u00a0</span>' : '')) + (sub ? '<span class="br6Sub">' + nw6(esc(sub)) + '</span>' : '') + '</div>';
+  }
+  function notaRx(d, nomes, curto) {   // a frase de honestidade da cena ("entrada estimada…", "em 38 de 46 contratos", "dezembro ainda não tem…") fica NA cena
+    return (d.notas || []).filter(Boolean).map(function (n) { return '<p class="rxNota br6U">' + nw6(esc(trocaMarcadores(n, nomes, curto))) + '</p>'; }).join('');
+  }
+  PECAS6.rx_veredito = function (d, o) {
+    var nomes = o && o.sessao && o.sessao.nomes, curto = o && o.curto;
+    var rotS = { bem: 'Está bem', mal: 'Está mal', estavel: 'Estável' }[d.sinal] || '';
+    return { html: '<div class="br6 rx rxVeredito">' + (rotS ? '<p class="br6Rot rxSinal rxSinal_' + esc(d.sinal) + '">' + esc(rotS) + '</p>' : '') +
+      '<p class="rxFrase br6U">' + nw6(esc(trocaMarcadores(d.frase || '', nomes, curto))) + '</p>' +
+      ((d.itens || []).length ? '<div class="rxChaves">' + d.itens.map(function (it) {
+        return '<div class="rxChave br6U"><span class="br6Rot">' + esc(trocaMarcadores(it.rotulo, nomes, curto)) + '</span><b class="rxValor">' + esc(it.valor_txt) + '</b>' + varRx(it.var_txt, it.sinal) +
+          (it.apoio ? '<span class="rxApoio">' + nw6(esc(trocaMarcadores(it.apoio, nomes, curto))) + '</span>' : '') + '</div>'; }).join('') + '</div>' : '') +
+      notaRx(d, nomes, curto) + '</div>' };
+  };
+  PECAS6.rx_numeros = function (d, o) {
+    var nomes = o && o.sessao && o.sessao.nomes, curto = o && o.curto;
+    return { html: '<div class="br6 br6Tres rx rxNumeros">' + (d.itens || []).map(function (it) { return itemRx(it, nomes, curto); }).join('') + notaRx(d, nomes, curto) + '</div>' };
+  };
+  PECAS6.rx_lista = function (d, o) {
+    var nomes = o && o.sessao && o.sessao.nomes, curto = o && o.curto, cel = o && o.celular;
+    var cols = (d.colunas || []).filter(function (c) { return cel ? c.celular !== false : c.so_celular !== true; }).slice(0, cel ? 3 : 6);
+    // celular: a grade começa igual à de antes; colunasRx6 (no encaixe) troca pela largura medida de cada coluna (em 312 px úteis, zoom de
+    // 125%, três colunas iguais cortavam "−R$ 53.644")
+    var gt = 'minmax(0, ' + (cel ? '1.3' : '1.7') + 'fr)' + cols.map(function () { return ' minmax(0, 1fr)'; }).join('');
+    var marca = function (m) { return '<span class="rxMarca rxMarca_' + esc(m.tipo || '') + '">' + esc(m.texto || '') + '</span>'; };
+    var linha = function (l, i) {
+      var tag = l.toque ? 'button type="button"' : 'div', fim = l.toque ? 'button' : 'div';
+      return '<' + tag + ' class="rxLinha br6U' + (l.toque ? ' rxToque' : '') + (l.total ? ' rxTotal' : '') + '" data-rx="' + i + '"' + (l.toque ? ' aria-label="Abrir o raio-x de ' + esc(trocaMarcadores(l.rotulo, nomes, false)) + '"' : '') + '>' +
+        '<span class="rxRot"><span class="rxNome"' + (/\[V\d+\]/.test(l.rotulo || '') ? ' data-nome="1"' : '') + '>' + esc(trocaMarcadores(l.rotulo, nomes, curto)) + (l.toque ? '<span class="rxSeta" aria-hidden="true">›</span>' : '') + '</span>' +
+          ((l.marcas || []).length ? '<span class="rxMarcas">' + l.marcas.map(marca).join('') + '</span>' : '') + '</span>' +
+        cols.map(function (c) { var v = (l.valores || {})[c.chave], s = (l.sinais || {})[c.chave]; return '<span class="rxV' + (s === 'cai' ? ' br6Cai' : '') + '" data-r="' + esc(c.rotulo) + '">' + esc(v == null ? '—' : v) + '</span>'; }).join('') +
+        '</' + fim + '>';
+    };
+    var linhas = (d.linhas || []).map(linha).join('');
+    var tot = d.total ? linha(Object.assign({ total: true }, d.total), -1) : '';
+    return { html: '<div class="br6 rx rxLista" style="--rx-cols:' + esc(gt) + '">' +
+      '<div class="rxLinha rxCab" aria-hidden="true"><span class="rxRot">' + esc(d.coluna_nome || '') + '</span>' + cols.map(function (c) { return '<span class="rxV">' + esc(c.rotulo) + '</span>'; }).join('') + '</div>' +
+      (linhas || (d.vazio ? '<p class="rxNota br6U">' + esc(d.vazio) + '</p>' : '')) + tot + notaRx(d, nomes, curto) + '</div>' };
+  };
+  PECAS6.rx_frases = function (d, o) {
+    var nomes = o && o.sessao && o.sessao.nomes, curto = o && o.curto, grande = d.estilo === 'acao';
+    return { html: '<div class="br6 rx rxFrases' + (grande ? ' rxAcao' : '') + '">' + (d.frases || []).map(function (f, i) {
+      return '<div class="rxF br6U">' + (grande ? '' : '<span class="br6Rot rxNum">' + (i + 1) + '</span>') + '<p class="rxFTx">' + nw6(esc(trocaMarcadores(f.texto || '', nomes, curto))) + '</p>' +
+        (f.apoio ? '<p class="rxNota">' + nw6(esc(trocaMarcadores(f.apoio, nomes, curto))) + '</p>' : '') + '</div>'; }).join('') + notaRx(d, nomes, curto) + '</div>' };
+  };
+  PECAS6.rx_aviso = function (d, o) {
+    var nomes = o && o.sessao && o.sessao.nomes;
+    return { html: '<div class="br6 rx rxFrases rxAvisoBloco"><div class="rxF br6U"><span class="br6Rot rxNum">' + esc(d.rotulo || 'Não disponível') + '</span><p class="rxFTx">' + nw6(esc(trocaMarcadores(d.texto || '', nomes))) + '</p></div></div>' };
+  };
+  /* raio-x fim (peças) */
+
   /* encaixe: o conteúdo do palco cabe inteiro (sem rolar, sem cortar). Primeiro encolhe o número (--k até 0,5);
      se ainda não couber e for lista, divide em páginas (a mesma cena mostra uma página de cada vez) */
   function excede6(raiz, folga) {
     folga = folga || 1;   // scrollHeight é inteiro: 1 px de arredondamento não é corte
     if (raiz.scrollHeight > raiz.clientHeight + folga || raiz.scrollWidth > raiz.clientWidth + folga) return true;
-    var els = raiz.querySelectorAll('.br6Num, .br6Val, .br6Frase, .br6Rot, .br6Var, .br6Sub');
+    var els = raiz.querySelectorAll('.br6Num, .br6Val, .br6Frase, .br6Rot, .br6Var, .br6Sub, .rxV, .rxValor, .rxNome, .rxMarca');   /* raio-x: valores e nomes da lista */
     for (var i = 0; i < els.length; i++) { var e = els[i]; if (e.offsetParent && e.scrollWidth > e.clientWidth + folga) return true; }
     return false;
   }
   function piso6(raiz) {   // o menor --k em que número, valor e frase ainda ficam na letra mínima
     var ov = raiz.closest('.brOverlay'), min = ov && !ov.classList.contains('brCelular') && innerWidth >= 900 ? 16 : 14, p = 0.42;
-    [].forEach.call(raiz.querySelectorAll('.br6Num, .br6Val, .br6Frase'), function (e) { var f = parseFloat(getComputedStyle(e).fontSize); if (f > 0) p = Math.max(p, min / f + 0.002); });
+    [].forEach.call(raiz.querySelectorAll('.br6Num, .br6Val, .br6Frase, .rxFrase, .rxAcao .rxFTx, .rxLinha:not(.rxCab) .rxV'), function (e) { var f = parseFloat(getComputedStyle(e).fontSize); if (f > 0) p = Math.max(p, min / f + 0.002); });
     return Math.min(1, p);
   }
   function encaixar6(raiz) {
@@ -1559,13 +1625,57 @@
     return lo;
   }
   function soltas6(raiz) { return [].filter.call(raiz.querySelectorAll('.br6U'), function (l) { return !l.classList.contains('br6Fixo'); }); }
+  function toksFala6(fala) { return (String(fala || '').replace(/\u00a0/g, ' ').match(/R\$\s?\d[\d.]*(?:,\d+)?|\d[\d.]*(?:,\d+)?\s?%/g) || []).map(function (x) { return x.replace(/\s/g, '').replace(/\.+$/, ''); }); }   /* "R$ 128.972." no fim da frase: o ponto final não é do número */
+  /* raio-x no celular estreito (312 px úteis com zoom de 125%): se a lista não cabe na largura nem na letra mínima, sai a coluna da
+     direita para a esquerda cujo valor a voz NÃO fala nesta cena, até caber (a coluna falada nunca sai) */
+  function colunasRx6(raiz, linhas, n) {   // largura de cada coluna de valor: o maior valor (em --k = 1, escala com --k) e a maior palavra do cabeçalho
+    var vis = linhas.map(function (l) { var h = l.hidden; l.hidden = false; return h; });
+    raiz.style.setProperty('--k', '1');
+    var mede = function (c, w) { var a = c.style.width, b = c.style.justifySelf; c.style.width = w; c.style.justifySelf = 'start'; var r = c.getBoundingClientRect().width; c.style.width = a; c.style.justifySelf = b; return Math.ceil(r) + 1; };
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var wv = 0, wh = 0;
+      linhas.forEach(function (l) { var c = l.querySelectorAll('.rxV')[i]; if (!c || c.style.display === 'none') return; if (l.classList.contains('rxCab')) wh = Math.max(wh, mede(c, 'min-content')); else wv = Math.max(wv, mede(c, 'max-content')); });
+      out.push('max(calc(var(--k, 1) * ' + wv + 'px), ' + wh + 'px)');
+    }
+    linhas.forEach(function (l, j) { l.hidden = vis[j]; });
+    return out;
+  }
+  function estreitarRx6(raiz) {
+    if (!raiz.classList.contains('rxLista') || !raiz.closest('.brCelular') || raiz.getAttribute('data-estreita')) return;
+    raiz.setAttribute('data-estreita', '1');
+    var cab = raiz.querySelector('.rxCab'), n = cab ? cab.querySelectorAll('.rxV').length : 0;
+    if (n < 2) return;
+    var linhas = [].slice.call(raiz.querySelectorAll('.rxLinha')), fora = [], larg = colunasRx6(raiz, linhas, n);
+    var grade = function () { var g = 'minmax(0, 1fr)'; for (var j = 0; j < n; j++) if (fora.indexOf(j) < 0) g += ' ' + larg[j]; raiz.style.setProperty('--rx-cols', g); };
+    grade();
+    var largo = function () {
+      var vis = linhas.map(function (l) { var h = l.hidden; l.hidden = false; return h; });   // mede todas as linhas (as de outras páginas também)
+      raiz.style.setProperty('--k', String(piso6(raiz)));
+      var r = raiz.scrollWidth > raiz.clientWidth + 1 || [].some.call(raiz.querySelectorAll('.rxV, .rxNome, .rxMarca, .rxRot'), function (e) { return e.offsetParent && e.scrollWidth > e.clientWidth + 1; });
+      raiz.style.setProperty('--k', '1'); linhas.forEach(function (l, i) { l.hidden = vis[i]; });
+      return r;
+    };
+    if (!largo()) return;
+    var toks = toksFala6(raiz.getAttribute('data-fala'));
+    var falada = function (i) { return linhas.some(function (l) { var c = l.querySelectorAll('.rxV')[i]; var tx = c ? c.textContent.replace(/[\s\u00a0]/g, '') : ''; return tx && toks.some(function (k) { return tx.indexOf(k) >= 0; }); }); };
+    for (var i = n - 1; i >= 0; i--) {
+      if (falada(i)) continue;
+      fora.push(i);
+      linhas.forEach(function (l) { var c = l.querySelectorAll('.rxV')[i]; if (c) { c.style.display = 'none'; c.setAttribute('data-fora', '1'); } });
+      grade();
+      if (!largo()) return;
+    }
+  }
   function fixarFalados6(raiz, fala) {   // número dito pela voz nesta cena: o bloco dele nunca sai da tela enquanto a cena dura
-    var toks = (String(fala || '').replace(/\u00a0/g, ' ').match(/R\$\s?\d[\d.]*(?:,\d+)?|\d[\d.]*(?:,\d+)?\s?%/g) || []).map(function (x) { return x.replace(/\s/g, ''); });
+    if (raiz.classList.contains('rxLista')) raiz.setAttribute('data-fala', String(fala || ''));
+    var toks = toksFala6(fala);
     if (!toks.length) return;
     [].forEach.call(raiz.querySelectorAll('.br6U'), function (u) { var tx = u.textContent.replace(/[\s\u00a0]/g, ''); if (toks.some(function (k) { return tx.indexOf(k) >= 0; })) u.classList.add('br6Fixo'); });
   }
   function paginar6(raiz) {   // quantas unidades (linha, número, carro) por página cabem; devolve as páginas [[i0, i1), ...] (sobre as soltas)
     [].forEach.call(raiz.querySelectorAll('.br6U'), function (l) { l.hidden = false; });
+    estreitarRx6(raiz);
     var ls = soltas6(raiz), n = ls.length;
     // 25/12: o carro encolhe ANTES dos números (número grande primeiro; o carro, inteiro, fica menor)
     var opc0 = raiz.querySelector('.br6Opc'), so0 = opc0 && opc0.querySelector('[data-slot]');
@@ -1613,6 +1723,13 @@
       ls.forEach(function (l) { l.hidden = true; });
       encaixar6(raiz);
       if (!excede6(raiz)) { ls.forEach(function (l) { l.classList.remove('br6U'); l.style.display = 'none'; l.setAttribute('data-fora', '1'); }); return [[0, 0]]; }
+      // raio-x em tela muito baixa (312×531, zoom de 125%): nem os falados cabem juntos. Os não falados saem e os falados viram
+      // páginas da mesma cena, na ordem da fala (antes a cena ficava passando da legenda o tempo todo)
+      if (raiz.classList.contains('rx') && raiz.classList.contains('br6Enxuto') && raiz.querySelectorAll('.br6U.br6Fixo').length >= 2) {
+        ls.forEach(function (l) { l.hidden = false; l.classList.remove('br6U'); l.style.display = 'none'; l.setAttribute('data-fora', '1'); });
+        [].forEach.call(raiz.querySelectorAll('.br6U.br6Fixo'), function (l) { l.classList.remove('br6Fixo'); });
+        return paginar6(raiz);
+      }
       ls.forEach(function (l) { l.hidden = false; });
     }
     if (!raiz.classList.contains('br6Enxuto')) { ls.forEach(function (l) { l.hidden = false; }); raiz.classList.add('br6Enxuto'); return paginar6(raiz); }
@@ -1751,7 +1868,8 @@
           '<button type="button" class="brFechar" data-a="fechar" aria-label="Fechar o Brabus Resultados"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>' +
         /* layout_v6: zona do título e do período (nunca dentro do palco) + o botão discreto dos critérios e avisos */
         '<div class="brZTit"><div class="brZTitTxt"><h2 class="brZTitH"></h2><p class="brFaixa" aria-live="polite"></p></div>' +
-          '<button type="button" class="brCritBtn" data-a="criterios" aria-haspopup="dialog" hidden>' + iconePainel('info') + '<span class="brRotLongo">Critérios e avisos</span><span class="brRotCurto">Critérios</span></button></div>' +
+          '<div class="brZTitBtns"><button type="button" class="brCritBtn" data-a="criterios" aria-haspopup="dialog" hidden>' + iconePainel('info') + '<span class="brRotLongo">Critérios e avisos</span><span class="brRotCurto">Critérios</span></button>' +
+          '<button type="button" class="brIdxBtn" data-a="indice" aria-haspopup="dialog" hidden>' + iconePainel('lista') + '<span>Índice</span></button></div></div>' +   /* raio-x: índice dos blocos */
         '<div class="brCena"></div>' +
         '<div class="brRotulos" aria-hidden="true"></div>' +
         '<div class="brLegenda" aria-live="off"><p></p></div>' +
@@ -1770,6 +1888,7 @@
         '<div class="brPosAcoes" hidden>' +
           '<div class="brPnGrade brPnProximos" role="group" aria-label="Próximos passos"></div>' +
           '<div class="brPnPar">' +
+            '<button type="button" class="brPnAcao brVerRaiox" data-a="raiox" hidden>' + iconePainel('lupa') + '<span class="brRotLongo">Ver o raio-x</span><span class="brRotCurto">Raio-x</span></button>' +   /* raio-x */
             '<button type="button" class="brPnAcao brRepetir" data-a="repetir">' + iconePainel('repetir') + '<span>Repetir</span></button>' +
             '<button type="button" class="brPnAcao brCompleta" data-a="completa" hidden>' + iconePainel('som') + '<span class="brRotLongo">Ouvir a análise completa</span><span class="brRotCurto">Ouvir tudo</span></button>' +   /* layout_v6 */
             '<button type="button" class="brPnAcao brPpt" data-a="ppt">' + iconePainel('baixar') + '<span class="brRotLongo">Baixar em PowerPoint</span><span class="brRotCurto">PowerPoint</span></button>' +
@@ -1794,7 +1913,11 @@
       /* layout_v6: critérios e avisos saem da cena e ficam neste painel */
       '<div class="brCrit" role="dialog" aria-modal="true" aria-labelledby="brCritTitulo" hidden><div class="brCritCaixa">' +
         '<div class="brCritTopo"><h2 id="brCritTitulo">Critérios e avisos</h2><button type="button" class="brCritFechar" data-a="fecharCriterios" aria-label="Fechar critérios e avisos">' + iconePainel('fechar') + '</button></div>' +
-        '<div class="brCritCorpo"></div></div></div>';
+        '<div class="brCritCorpo"></div></div></div>' +
+      /* raio-x: índice clicável dos blocos (pula para a cena) */
+      '<div class="brIdx" role="dialog" aria-modal="true" aria-labelledby="brIdxTitulo" hidden><div class="brCritCaixa">' +
+        '<div class="brCritTopo"><h2 id="brIdxTitulo">Índice do raio-x</h2><button type="button" class="brCritFechar" data-a="fecharIndice" aria-label="Fechar o índice">' + iconePainel('fechar') + '</button></div>' +
+        '<div class="brIdxCorpo"></div></div></div>';
       /* painel_v1 fim */
     this.palco = this.raiz.querySelector('.brPalco');
     this.palco.appendChild(this.raiz.querySelector('.brPosAcoes'));   /* layout_v6 (25/12): fim da resposta na zona dos controles */
@@ -1802,6 +1925,7 @@
     this.rotEl = this.raiz.querySelector('.brRotulos');
     this.legEl = this.raiz.querySelector('.brLegenda p');
     this.titEl = this.raiz.querySelector('.brZTitH'); this.critBtn = this.raiz.querySelector('.brCritBtn');   /* layout_v6 */
+    this.idxBtn = this.raiz.querySelector('.brIdxBtn');   /* raio-x */
     this.faixaEl = this.raiz.querySelector('.brFaixa');
     this.canvas = this.raiz.querySelector('.brCanvas');
     this.input = this.raiz.querySelector('#brTexto');
@@ -1999,6 +2123,7 @@
   // ---------------- pedido (fluxo NDJSON)
   Tela.prototype.pedir = function (dados, textoMostrado) {
     if (this.critBtn) this.critBtn.hidden = true; var bC0 = this.raiz.querySelector('.brCompleta'); if (bC0) bC0.hidden = true;   /* layout_v6 */
+    if (this.idxBtn) this.idxBtn.hidden = true; var bR0 = this.raiz.querySelector('.brVerRaiox'); if (bR0) bR0.hidden = true; this.fecharIndice(true);   /* raio-x */
     var self = this;
     if (this.restam != null && this.restam <= 0 && !dados.audio_base64 && !dados.forcar) { /* o servidor confere o limite; a tela só avisa */ }
     if (this.sessao && this.sessao.ctrl) { try { this.sessao.ctrl.abort(); } catch (e) {} }
@@ -2012,7 +2137,7 @@
     this.raiz.querySelector('.brPosAcoes').hidden = true;
     this.fecharCatalogo(true);   /* painel_v1 */
     this.mostrarBuscando(s);
-    var corpo = Object.assign({ anterior: this.anterior }, dados);
+    var corpo = Object.assign({ anterior: this.anterior, raiox_tela: true }, dados);
     provider.pedir(corpo, function (ev) { if (self.sessao === s) self.evento(s, ev); }, s.ctrl ? s.ctrl.signal : undefined).then(function () {
       if (self.sessao !== s) return;
       if (!s.terminou) { s.fluxoFim = true; self.talvezTerminar(); }
@@ -2084,7 +2209,8 @@
       if (s.pedido) this.anterior = s.pedido;   // a próxima pergunta completa este recorte
     } else if (t === 'apresentacao') {
       s.apresentacao = ev.apresentacao || null; s.origem = ev.origem;
-      if (s.apresentacao) { this.faixa([s.apresentacao.titulo, s.apresentacao.periodo, s.apresentacao.contra].filter(Boolean).join(' · '), ''); if (this.critBtn) this.critBtn.hidden = false; }   /* layout_v6 */
+      if (s.apresentacao) { this.faixa(trocaMarcadores([s.apresentacao.titulo, s.apresentacao.periodo, s.apresentacao.contra].filter(Boolean).join(' · '), s.nomes, false), '');   /* raio-x de vendedor: "[V1]" vira o nome */ if (this.critBtn) this.critBtn.hidden = false; }   /* layout_v6 */
+      if (this.idxBtn) this.idxBtn.hidden = !(s.apresentacao && Array.isArray(s.apresentacao.indice) && s.apresentacao.indice.length);   /* raio-x */
     } else if (t === 'frase' || t === 'preambulo') {
       if (t === 'preambulo' && s.frases.some(function (f) { return !f.abertura; })) return;   // chegou depois da frase 0: não toca
       var pal = Array.isArray(ev.palavras) && ev.palavras.length ? ev.palavras : palavrasEstimadas(ev.texto, ev.duracao_ms || 3000);
@@ -2104,6 +2230,7 @@
     } else if (t === 'fim') {
       s.pedidoId = ev.pedido_id; s.fluxoFim = true; s.reaproveitado = ev.reaproveitado;
       if (Array.isArray(ev.proximos)) s.proximos = ev.proximos;   /* painel_v1: os 3 próximos passos */
+      if (ev.raiox && ev.raiox.raiox) s.ofertaRaiox = ev.raiox;   /* raio-x: pergunta direta oferece o raio-x do mesmo recorte */
       if (ev.perguntas_restantes != null) this.atualizarRestam(ev.perguntas_restantes);
       if (s.apresentacao && s.frases) { var nAntes = s.frases.length; this.cenasMudas(s, 1e9); if (s.frases.length > nAntes && this.estado === 'aguardando') { this.avancar(); return; } }   /* layout_v6 */
       this.talvezTerminar();
@@ -2150,7 +2277,7 @@
     var self = this, box = this.raiz.querySelector('.brPnProximos');
     var lista = Array.isArray(s.proximos) && s.proximos.length ? s.proximos : (this.exemplos || []).filter(function (ex) {
       return String(ex.texto || ex.titulo || ex.rotulo || '').toLowerCase() !== String(s.texto || '').toLowerCase(); });
-    lista = lista.slice(0, 3); this.proximos = lista;
+    lista = lista.slice(0, s.ofertaRaiox ? 2 : 3); this.proximos = lista;   /* raio-x: com o botão "Ver o raio-x", 2 sugestões (a fileira dos botões do fim não aperta) */
     box.innerHTML = lista.map(function (x, k) { return cartaoPainel(x, 'data-prox="' + k + '"'); }).join('');
     box.setAttribute('data-n', lista.length);
     box.querySelectorAll('[data-prox]').forEach(function (b) {
@@ -2440,6 +2567,12 @@
     };
     var ok6 = tenta({});
     if (!ok6 && temNome6) ok6 = tenta({ curto: true });
+    if (RX.test(spec.peca)) {   /* raio-x: as linhas com toque abrem o raio-x delas (delegado: vale para a página que estiver na tela) */
+      el.onclick = function (e) {
+        var b = e.target.closest && e.target.closest('.rxToque'); if (!b || !el.contains(b)) return;
+        var l = ((spec.dados || {}).linhas || [])[+b.getAttribute('data-rx')]; if (l && l.toque) self.pedirRaiox(l.toque);
+      };
+    } else el.onclick = null;
     if (!ok6 && spec.peca === 'fin_acao') ok6 = tenta({ curto: temNome6, partir: true });
     mostrarPagina6(raiz, pags[0]); encaixar6(raiz);
     // cena sem voz que virou páginas: cada página fica pelo menos 3,5 s (sem voz, esticar não atrasa nada)
@@ -2584,6 +2717,42 @@
     if (this.critBtn) this.critBtn.focus();
     if (this.critPausou) { this.critPausou = false; this.continuar(); }
   };
+  /* raio-x: índice clicável (Volume, Dinheiro, Planos, Perfil, Versões, Lojas, Leitura): pula para a 1ª frase da cena do bloco */
+  Tela.prototype.abrirIndice = function () {
+    var self = this, s = this.sessao || {}, ap = s.apresentacao || {}, box = this.raiz.querySelector('.brIdx'), corpo = box && box.querySelector('.brIdxCorpo');
+    if (!box || !Array.isArray(ap.indice) || !ap.indice.length) return;
+    var atual = this.segs[this.i] && this.segs[this.i].cena;
+    corpo.innerHTML = '<ol class="brIdxLista">' + ap.indice.map(function (x, k) {
+      return '<li><button type="button" class="brIdxItem' + (x.cena === atual ? ' brIdxAtual' : '') + '" data-idx="' + k + '"' + (x.cena === atual ? ' aria-current="true"' : '') + '>' +
+        '<span class="brIdxRot">' + esc(x.rotulo) + '</span>' + (x.resumo ? '<span class="brIdxRes">' + esc(trocaMarcadores(x.resumo, s.nomes, true)) + '</span>' : '') + '</button></li>'; }).join('') + '</ol>';
+    corpo.querySelectorAll('[data-idx]').forEach(function (b) { b.addEventListener('click', function () { self.irParaCena(ap.indice[+b.getAttribute('data-idx')].cena); }); });
+    if (this.tocando) { this.pausar(); this.idxPausou = true; }
+    box.hidden = false; var f = corpo.querySelector('.brIdxAtual') || corpo.querySelector('button'); if (f) f.focus();
+    this.aoTeclaIdx = function (e) { if ((e.key === 'Escape' || e.key === 'Esc') && !box.hidden) { e.preventDefault(); e.stopPropagation(); self.fecharIndice(); } };
+    document.addEventListener('keydown', this.aoTeclaIdx, true);
+  };
+  Tela.prototype.fecharIndice = function (silencioso) {
+    var box = this.raiz && this.raiz.querySelector('.brIdx'); if (!box || box.hidden) return;
+    box.hidden = true;
+    if (this.aoTeclaIdx) document.removeEventListener('keydown', this.aoTeclaIdx, true);
+    if (silencioso) { this.idxPausou = false; return; }
+    if (this.idxBtn) this.idxBtn.focus();
+    if (this.idxPausou) { this.idxPausou = false; this.continuar(); }
+  };
+  Tela.prototype.irParaCena = function (cena) {
+    var k = -1; for (var j = 0; j < this.segs.length; j++) if (this.segs[j].cena === cena && !this.segs[j].abertura) { k = j; break; }
+    var s = this.sessao;
+    if (k < 0 && s && s.segsResposta) { this.segs = s.segsResposta; s.segsResposta = null; for (var j2 = 0; j2 < this.segs.length; j2++) if (this.segs[j2].cena === cena) { k = j2; break; } }
+    if (k < 0) return;   // a cena ainda não chegou (a resposta ainda está vindo)
+    this.idxPausou = false; this.fecharIndice(true);
+    this.irPara(k);
+  };
+  /* raio-x: tocar numa versão, plano, loja ou vendedor (ou no botão "Ver o raio-x") faz um pedido novo, com o filtro a mais e ref_pedido */
+  Tela.prototype.pedirRaiox = function (x) {
+    if (!x || !x.raiox) return;
+    var t = String(x.texto || x.titulo || 'raio-x');
+    this.pedir({ texto: t, raiox: x.raiox }, t);
+  };
   /* layout_v6: "Ouvir a análise completa": a função grava a fala_completa só quando a pessoa toca ({pedido_id} → {audio_url, legendas}) */
   Tela.prototype.ouvirCompleta = function (b) {
     var self = this, s = this.sessao; if (!s || !s.pedidoId || this.completaOcupada) return;
@@ -2618,6 +2787,7 @@
     if (s && s.apresentacao && s.conj) { this.montarProximos(s); this.raiz.querySelector('.brPosAcoes').hidden = false; }   /* painel_v1 */
     var bC = this.raiz.querySelector('.brCompleta'); if (bC) bC.hidden = !(s && s.apresentacao && s.apresentacao.fala_completa && s.pedidoId);   /* layout_v6 */
     var bPpt = this.raiz.querySelector('.brPpt'); if (bPpt) bPpt.hidden = !!(s && s.conj && s.conj.tipo === 'salario');   /* brn: salário nunca vai para o PowerPoint */
+    var bRx = this.raiz.querySelector('.brVerRaiox'); if (bRx) bRx.hidden = !(s && s.ofertaRaiox);   /* raio-x */
     if (s) s.marcas.fim_tela = performance.now() - s.inicio;
   };
   Tela.prototype.setIcone = function (tocando) {
@@ -2669,6 +2839,9 @@
     else if (a === 'criterios') this.abrirCriterios();   /* layout_v6 */
     else if (a === 'fecharCriterios') this.fecharCriterios();
     else if (a === 'completa') this.ouvirCompleta(b);
+    else if (a === 'indice') this.abrirIndice();   /* raio-x */
+    else if (a === 'fecharIndice') this.fecharIndice();
+    else if (a === 'raiox') { var of = this.sessao && this.sessao.ofertaRaiox; if (of) this.pedirRaiox(of); }
     /* painel_v1 fim */
   };
 
@@ -2742,7 +2915,7 @@
   // 1 cena = 1 slide 16:9; gráficos nativos editáveis; fala nas anotações; nomes só os que vieram em "nomes"
   function montarPpt(PptxGenJS, logo, s, ctx) {
     var ap = s.apresentacao, conj = s.conj, nomes = s.nomes;
-    var P = new PptxGenJS(); P.layout = 'LAYOUT_WIDE'; P.author = 'Portal F&I'; P.company = 'Grupo Brabus'; P.title = 'Brabus Resultados — ' + (ap.titulo || '');
+    var P = new PptxGenJS(); P.layout = 'LAYOUT_WIDE'; P.author = 'Portal F&I'; P.company = 'Grupo Brabus'; P.title = 'Brabus Resultados — ' + trocaMarcadores(ap.titulo || '', nomes, false);
     // todo texto do arquivo em português do Brasil (idioma de revisão e de números)
     var addSlideOrig = P.addSlide.bind(P);
     P.addSlide = function (o) {
@@ -2772,7 +2945,7 @@
     capa.addText('BRABUS RESULTADOS', { x: 0.5, y: 2.1, w: W - 1, h: 1.0, fontFace: TIT, fontSize: 54, bold: true, color: BRANCO, charSpacing: 2 });
     capa.addShape(P.ShapeType.rect, { x: 0.55, y: 3.15, w: 2.6, h: 0.06, fill: { color: VERM }, line: { color: VERM } });
     capa.addText('“' + (ap.pedido || s.texto || '') + '”', { x: 0.5, y: 3.45, w: W - 1, h: 0.9, fontFace: TXT, fontSize: 24, color: BRANCO });
-    capa.addText([ap.titulo, ap.periodo].filter(Boolean).join(' · '), { x: 0.5, y: 4.35, w: W - 1, h: 0.5, fontFace: TXT, fontSize: 16, color: CINZA });
+    capa.addText(trocaMarcadores([ap.titulo, ap.periodo].filter(Boolean).join(' · '), nomes, false), { x: 0.5, y: 4.35, w: W - 1, h: 0.5, fontFace: TXT, fontSize: 16, color: CINZA });
     capa.addText('Gerado em ' + hojeBR(), { x: 0.5, y: 4.85, w: W - 1, h: 0.4, fontFace: TXT, fontSize: 14, color: CINZA });
     capa.addNotes('Pedido: ' + (ap.pedido || s.texto || '') + '\n' + fonte);
     (ap.cenas || []).forEach(function (c) {
@@ -2784,7 +2957,7 @@
         if (emp.length >= 2) titulo = 'Empate em ' + fmt(d.medida || 'financiadas', emp[0][d.medida || 'financiadas']) + ' ' + (MEDIDA_NOME[d.medida || 'financiadas'] || '');
       }
       sl.addText(String(titulo).toUpperCase(), { x: 0.5, y: 0.95, w: W - 1, h: 0.75, fontFace: TIT, fontSize: 34, bold: true, color: BRANCO });
-      sl.addText([ap.titulo, ap.periodo].filter(Boolean).join(' · '), { x: 0.5, y: 1.62, w: W - 1, h: 0.4, fontFace: TXT, fontSize: 14, color: CINZA });
+      sl.addText(trocaMarcadores([ap.titulo, ap.periodo].filter(Boolean).join(' · '), nomes, false), { x: 0.5, y: 1.62, w: W - 1, h: 0.4, fontFace: TXT, fontSize: 14, color: CINZA });
       sl.addShape(P.ShapeType.rect, { x: 0.55, y: 2.05, w: 1.2, h: 0.05, fill: { color: VERM }, line: { color: VERM } });
       var area = { x: 0.6, y: 2.35, w: W - 1.2, h: 4.45 };
       pptPeca(P, sl, c, conj, nomes, area, { PRETO: PRETO, BRANCO: BRANCO, VERM: VERM, CINZA: CINZA, ESCURO: ESCURO, TIT: TIT, TXT: TXT });
@@ -2799,9 +2972,56 @@
   // próprio código ("1.211" em qualquer idioma do Office).
   var FMT_INT = '[>=1000000]#"."###"."##0;[>=1000]#"."##0;0', FMT_PCT = '0.0"%"', FMT_PCT_EIXO = '0"%"';
   function fmtCod(m) { var u = unidadeDe(m) || (FIN_RS.test(m) ? 'R$' : null); return m === 'share' || u === '%' ? FMT_PCT : (u === 'R$' ? '[>=1000000]"R$ "#"."###"."##0.00;[>=1000]"R$ "#"."##0.00;"R$ "0.00' : FMT_INT); }   /* brn */
+  /* raio-x no PowerPoint: os mesmos textos prontos da tela (valores com o formato da função), um slide por cena */
+  function pptRx(P, sl, c, nomes, A, K) {
+    var d = c.dados || {}, tx = function (t) { return trocaMarcadores(String(t == null ? '' : t), nomes); };
+    var y = A.y, notas = (d.notas || []).filter(Boolean).map(tx);
+    var grade = function (itens, y0, colN) {
+      var n = Math.min(colN, Math.max(1, itens.length)), lw = A.w / n, alt = 1.45;
+      itens.forEach(function (it, i) {
+        var x = A.x + (i % n) * lw, yy = y0 + Math.floor(i / n) * alt;
+        sl.addText(tx(it.rotulo).toUpperCase(), { x: x, y: yy, w: lw - 0.2, h: 0.32, fontFace: K.TXT, fontSize: 12, color: K.CINZA });
+        sl.addText(String(it.valor_txt == null ? '—' : it.valor_txt), { x: x, y: yy + 0.3, w: lw - 0.2, h: 0.55, fontFace: K.TIT, fontSize: 28, bold: true, color: K.BRANCO });
+        var lin = [it.var_txt, tx(it.apoio)].filter(Boolean).join(' · ');
+        if (lin) sl.addText(lin, { x: x, y: yy + 0.85, w: lw - 0.2, h: 0.45, fontFace: K.TXT, fontSize: 11, color: it.sinal === 'cai' ? 'FF4052' : K.CINZA, valign: 'top' });
+      });
+      return y0 + Math.ceil(itens.length / n) * alt;
+    };
+    if (c.peca === 'rx_veredito') {
+      var rotS = { bem: 'ESTÁ BEM', mal: 'ESTÁ MAL', estavel: 'ESTÁVEL' }[d.sinal] || '';
+      if (rotS) { sl.addText(rotS, { x: A.x, y: y, w: A.w, h: 0.35, fontFace: K.TXT, fontSize: 14, bold: true, color: d.sinal === 'mal' ? 'FF4052' : K.BRANCO }); y += 0.4; }
+      sl.addText(tx(d.frase), { x: A.x, y: y, w: A.w, h: 1.5, fontFace: K.TIT, fontSize: 28, bold: true, color: K.BRANCO, valign: 'top' }); y += 1.6;
+      if ((d.itens || []).length) y = grade(d.itens, y, 3);
+    } else if (c.peca === 'rx_numeros') {
+      y = grade(d.itens || [], y, (d.itens || []).length > 6 ? 4 : 3);
+    } else if (c.peca === 'rx_lista') {
+      var cols = (d.colunas || []).filter(function (k) { return k.so_celular !== true; }).slice(0, 6), cab = { fill: { color: K.ESCURO }, color: K.CINZA, fontFace: K.TXT, fontSize: 11, bold: true };
+      var rows = [[{ text: tx(d.coluna_nome || ''), options: cab }].concat(cols.map(function (k) { return { text: k.rotulo, options: Object.assign({ align: 'right' }, cab) }; }))];
+      var lins = (d.linhas || []).slice(0, 14), mais = Math.max(0, (d.linhas || []).length - 14);
+      var lin = function (l, tot) {
+        var op = { fontFace: K.TXT, fontSize: 11, color: K.BRANCO, bold: !!tot, fill: { color: tot ? K.ESCURO : K.PRETO } };
+        var mk = (l.marcas || []).map(function (m) { return m.texto; }).join(', ');
+        rows.push([{ text: tx(l.rotulo) + (mk ? '  (' + mk + ')' : ''), options: op }].concat(cols.map(function (k) { var v = (l.valores || {})[k.chave], si = (l.sinais || {})[k.chave];
+          return { text: v == null ? '—' : String(v), options: Object.assign({}, op, { align: 'right', color: si === 'cai' ? 'FF4052' : op.color }) }; })));
+      };
+      lins.forEach(function (l) { lin(l, false); }); if (d.total) lin(d.total, true);
+      if (lins.length || d.total) { var wN = 3.2, wC = (A.w - wN) / Math.max(1, cols.length);
+        sl.addTable(rows, { x: A.x, y: y - 0.2, w: A.w, colW: [wN].concat(cols.map(function () { return wC; })), border: { type: 'solid', pt: 0.5, color: '333333' }, rowH: 0.27, autoPage: false });
+        y += 0.27 * rows.length; }
+      else if (d.vazio) { sl.addText(tx(d.vazio), { x: A.x, y: y, w: A.w, h: 0.5, fontFace: K.TXT, fontSize: 16, color: K.BRANCO }); y += 0.6; }
+      if (mais) notas.unshift('E mais ' + inteiro(mais) + ' linhas na tela do Portal.');
+    } else if (c.peca === 'rx_frases' || c.peca === 'rx_aviso') {
+      var fs = c.peca === 'rx_aviso' ? [{ texto: (d.rotulo ? d.rotulo + ': ' : '') + (d.texto || '') }] : (d.frases || []);
+      var runs = []; fs.forEach(function (f, i) { runs.push({ text: (d.estilo === 'acao' || fs.length === 1 ? '' : (i + 1) + '. ') + tx(f.texto), options: { fontSize: d.estilo === 'acao' ? 24 : 20, bold: d.estilo === 'acao', color: K.BRANCO, breakLine: true, paraSpaceAfter: 10 } });
+        if (f.apoio) runs.push({ text: tx(f.apoio), options: { fontSize: 12, color: K.CINZA, breakLine: true, paraSpaceAfter: 14 } }); });
+      sl.addText(runs, { x: A.x, y: y, w: A.w, h: A.h - 0.6, fontFace: K.TXT, valign: 'top' }); y = A.y + A.h - 0.6;
+    }
+    if (notas.length) sl.addText(notas.join('  ·  '), { x: A.x, y: Math.min(y + 0.1, A.y + A.h - 0.45), w: A.w, h: 0.45, fontFace: K.TXT, fontSize: 11, color: K.CINZA, valign: 'top' });
+  }
   function pptPeca(P, sl, c, conj, nomes, A, K) {
     var d = c.dados || {};
     if (c.peca === 'salario') return;   /* brn: salário nunca vai para o PowerPoint */
+    if (RX.test(c.peca)) { pptRx(P, sl, c, nomes, A, K); return; }   /* raio-x: um slide por bloco, com os mesmos textos da tela */
     if (c.peca === 'resumo') {   /* fin: produção e receita grandes; retorno, seguro e retorno médio com a variação */
       var itR = resolver(conj, d.base) || {}, ndR = {}; (d.indisponivel || []).forEach(function (k) { ndR[k] = 1; });
       var vT = function (k) { return ndR[k] || itR[k] == null ? 'não disponível' : finFmt(k, itR[k], true); };
