@@ -1588,11 +1588,27 @@
       '<div class="rxLinha rxCab" aria-hidden="true"><span class="rxRot">' + esc(d.coluna_nome || '') + '</span>' + cols.map(function (c) { return '<span class="rxV">' + esc(c.rotulo) + '</span>'; }).join('') + '</div>' +
       (linhas || (d.vazio ? '<p class="rxNota br6U">' + esc(d.vazio) + '</p>' : '')) + tot + notaRx(d, nomes, curto) + '</div>' };
   };
+  /* R3 (Eclipse, 390×664 com zoom de 125%): uma frase longa (o fechamento da comissão) não cabia no palco e, sendo um bloco só, não
+     virava página. Quando a cena não cabe, cada frase se divide nas orações (";" fora dos parênteses e ponto final) e cada pedaço vira
+     um bloco: a cena passa a ter páginas, como a lista */
+  function partesRx6(t) {
+    var out = [], cur = '', nv = 0, s = String(t || '');
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i); if (ch === '(') nv++; else if (ch === ')') nv = Math.max(0, nv - 1);
+      cur += ch;
+      if (nv === 0 && (ch === ';' || (ch === '.' && !/\d/.test(s.charAt(i - 1) || '') )) && /\s/.test(s.charAt(i + 1) || '') && cur.trim().length > 40) { out.push(cur.trim()); cur = ''; }
+    }
+    if (cur.trim()) { if (out.length && cur.trim().length <= 40) out[out.length - 1] += ' ' + cur.trim(); else out.push(cur.trim()); }
+    return out;
+  }
   PECAS6.rx_frases = function (d, o) {
-    var nomes = o && o.sessao && o.sessao.nomes, curto = o && o.curto, grande = d.estilo === 'acao';
+    var nomes = o && o.sessao && o.sessao.nomes, curto = o && o.curto, grande = d.estilo === 'acao', partir = o && o.partir;
     return { html: '<div class="br6 rx rxFrases' + (grande ? ' rxAcao' : '') + '">' + (d.frases || []).map(function (f, i) {
-      return '<div class="rxF br6U">' + (grande ? '' : '<span class="br6Rot rxNum">' + (i + 1) + '</span>') + '<p class="rxFTx">' + nw6(esc(trocaMarcadores(f.texto || '', nomes, curto))) + '</p>' +
-        (f.apoio ? '<p class="rxNota">' + nw6(esc(trocaMarcadores(f.apoio, nomes, curto))) + '</p>' : '') + '</div>'; }).join('') + notaRx(d, nomes, curto) + '</div>' };
+      var ps = partir ? partesRx6(f.texto || '') : [f.texto || ''];
+      return ps.map(function (pt, j) {
+        return '<div class="rxF br6U' + (j ? ' rxFCont' : '') + '">' + (grande ? '' : '<span class="br6Rot rxNum"' + (j ? ' aria-hidden="true" style="visibility:hidden"' : '') + '>' + (i + 1) + '</span>') + '<p class="rxFTx">' + nw6(esc(trocaMarcadores(pt, nomes, curto))) + '</p>' +
+          (f.apoio && j === ps.length - 1 ? '<p class="rxNota">' + nw6(esc(trocaMarcadores(f.apoio, nomes, curto))) + '</p>' : '') + '</div>';
+      }).join(''); }).join('') + notaRx(d, nomes, curto) + '</div>' };
   };
   PECAS6.rx_aviso = function (d, o) {
     var nomes = o && o.sessao && o.sessao.nomes;
@@ -1737,6 +1753,14 @@
       ls.forEach(function (l) { l.hidden = true; });
       encaixar6(raiz);
       if (!excede6(raiz)) { ls.forEach(function (l) { l.classList.remove('br6U'); l.style.display = 'none'; l.setAttribute('data-fora', '1'); }); return [[0, 0]]; }
+      /* R3 (lojas, 390×664 com zoom de 125%): as 2 linhas faladas (destaque e preocupação) não cabiam junto com o cabeçalho das colunas
+         e viravam páginas, tirando da tela a loja que a voz dizia. Antes de virar página, sai o cabeçalho (a legenda diz o que é o número) */
+      var cabF = raiz.querySelector('.rxLinha.rxCab');
+      if (cabF && raiz.classList.contains('rx') && raiz.querySelectorAll('.br6U.br6Fixo').length >= 2) {
+        cabF.style.display = 'none'; cabF.setAttribute('data-fora', '1'); encaixar6(raiz);
+        if (!excede6(raiz)) { ls.forEach(function (l) { l.classList.remove('br6U'); l.style.display = 'none'; l.setAttribute('data-fora', '1'); }); return [[0, 0]]; }
+        cabF.style.display = ''; cabF.removeAttribute('data-fora');
+      }
       // raio-x em tela muito baixa (312×531, zoom de 125%): nem os falados cabem juntos. Os não falados saem e os falados viram
       // páginas da mesma cena, na ordem da fala (antes a cena ficava passando da legenda o tempo todo)
       if (raiz.classList.contains('rx') && raiz.classList.contains('br6Enxuto') && raiz.querySelectorAll('.br6U.br6Fixo').length >= 2) {
@@ -1751,7 +1775,13 @@
     if (!raiz.classList.contains('br6SemPar') && raiz.querySelector('.br6Par') && um.some(function (pg) { mostrarPagina6(raiz, pg); encaixar6(raiz); return excede6(raiz); })) raiz.classList.add('br6SemPar');
     mostrarPagina6(raiz, um[0]); return um;
   }
-  function mostrarPagina6(raiz, pag) { soltas6(raiz).forEach(function (l, i) { l.hidden = i < pag[0] || i >= pag[1]; }); }
+  function mostrarPagina6(raiz, pag) {
+    soltas6(raiz).forEach(function (l, i) { l.hidden = i < pag[0] || i >= pag[1]; });
+    /* R3 (Bandeirantes, 390×664 com zoom de 125%): a página só com a nota da lista mostrava o cabeçalho sem nenhuma linha, e as colunas
+       do cabeçalho se encavalavam ("Modelo" × "Vendas"). Página sem linha da lista: o cabeçalho sai junto */
+    var cab = raiz.querySelector('.rxLinha.rxCab');
+    if (cab) cab.hidden = ![].some.call(raiz.querySelectorAll('.rxLinha:not(.rxCab)'), function (l) { return !l.hidden && l.style.display !== 'none'; });
+  }
 
   /* legenda: cada trecho cabe em 2 linhas na largura da zona, medido com a letra da própria legenda (negrito, o mais largo) */
   var MEDIDOR6 = null;
@@ -2590,6 +2620,7 @@
       };
     } else el.onclick = null;
     if (!ok6 && spec.peca === 'fin_acao') ok6 = tenta({ curto: temNome6, partir: true });
+    if (!ok6 && spec.peca === 'rx_frases') ok6 = tenta({ curto: temNome6, partir: true });   // R3: frase longa vira pedaços (e páginas)
     mostrarPagina6(raiz, pags[0]); encaixar6(raiz);
     // cena sem voz que virou páginas: cada página fica pelo menos 3,5 s (sem voz, esticar não atrasa nada)
     if (pags.length > 1 && seg.muda) seg.dur = Math.max(seg.dur, pags.length * 3500);
