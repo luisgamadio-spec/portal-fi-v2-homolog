@@ -172,9 +172,11 @@
     return sob.length ? ps[0] + ' ' + sob[sob.length - 1].charAt(0).toUpperCase() + '.' : ps[0];
   }
   function trocaMarcadores(texto, nomes, curto) {
-    return String(texto == null ? '' : texto).replace(/\[V(\d+)\]/g, function (m, n) {
+    /* R7 (juiz R6, d04): "é William S.." — o ponto da inicial e o do fim da frase viram um só */
+    return String(texto == null ? '' : texto).replace(/\[V(\d+)\](\.?)/g, function (m, n, p) {
       var nome = nomes && nomes['V' + n];
-      return nome ? (curto ? nomeInicial(nome) : nomeCurto(nome)) : 'Vendedor ' + n;
+      var r = nome ? (curto ? nomeInicial(nome) : nomeCurto(nome)) : 'Vendedor ' + n;
+      return p && /\.$/.test(r) ? r : r + p;
     });
   }
   function nomeItem(item, nomes) {
