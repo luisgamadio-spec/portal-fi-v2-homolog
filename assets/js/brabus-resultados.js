@@ -2255,7 +2255,8 @@
       if (s.pedido) this.anterior = s.pedido;   // a próxima pergunta completa este recorte
     } else if (t === 'apresentacao') {
       s.apresentacao = ev.apresentacao || null; s.origem = ev.origem;
-      if (s.apresentacao) { this.faixa(trocaMarcadores([s.apresentacao.titulo, s.apresentacao.periodo, s.apresentacao.contra].filter(Boolean).join(' · '), s.nomes, false), '');   /* raio-x de vendedor: "[V1]" vira o nome */ if (this.critBtn) this.critBtn.hidden = false; }   /* layout_v6 */
+      /* R4: o aviso do dia vazio (aviso_periodo) fica no subtítulo, uma vez só */
+      if (s.apresentacao) { this.faixa(trocaMarcadores([s.apresentacao.titulo, s.apresentacao.periodo, s.apresentacao.contra, avisoFaixa6(s.apresentacao.aviso_periodo)].filter(Boolean).join(' · '), s.nomes, false), '');   /* raio-x de vendedor: "[V1]" vira o nome */ if (this.critBtn) this.critBtn.hidden = false; }   /* layout_v6 */
       if (this.idxBtn) this.idxBtn.hidden = !(s.apresentacao && Array.isArray(s.apresentacao.indice) && s.apresentacao.indice.length);   /* raio-x */
     } else if (t === 'frase' || t === 'preambulo') {
       if (t === 'preambulo' && s.frases.some(function (f) { return !f.abertura; })) return;   // chegou depois da frase 0: não toca
@@ -2606,7 +2607,8 @@
       r = PECAS6[spec.peca](spec.dados || {}, { celular: cel6, sessao: s, spec: spec, curto: !!op.curto, partir: !!op.partir });
       el.innerHTML = r.html; raiz = el.firstElementChild; slot = raiz.querySelector('[data-slot]'); raiz.classList.toggle('br6Com3d', !!p3);
       raiz.setAttribute('data-nomes', temNome6 ? (op.curto ? 'curto' : 'completo') : '');
-      if (!seg.muda) fixarFalados6(raiz, (((s.apresentacao && s.apresentacao.cenas) || [])[seg.cena] || {}).fala || seg.texto);
+      /* R4: cena sem voz com legenda (resposta sem áudio): a linha que a legenda cita também fica presa na tela */
+      if (!seg.muda || String(seg.texto || '').trim()) fixarFalados6(raiz, (((s.apresentacao && s.apresentacao.cenas) || [])[seg.cena] || {}).fala || seg.texto);
       pags = paginar6(raiz);
       if (r.porFrase && pags.length < soltas6(raiz).length) { pags = soltas6(raiz).map(function (u, i) { return [i, i + 1]; }); }
       return pags.length === 1 && !excede6(raiz);
@@ -2690,8 +2692,8 @@
       seg.trechosW = lw + '|' + legLinhas(this.legEl);
       var temNome = seg.palavras.some(function (p) { return /\[V\d+\]/.test(p.texto); }), le = this.legEl;
       var monta = function (curto) { return trechosPorLargura(seg.palavras.map(function (p) { return { texto: trocaMarcadores(p.texto, nomes, curto), inicio_ms: p.inicio_ms, fim_ms: p.fim_ms }; }), le); };
-      seg.trechos = monta(false); seg.nomesCurtos = false;
-      if (temNome && seg.trechos.length > 1) { seg.trechos = monta(true); seg.nomesCurtos = true; }
+      /* R4 (juiz R3): na legenda, o vendedor sai sempre pelo primeiro nome e a inicial do sobrenome, como na voz */
+      seg.trechos = monta(true); seg.nomesCurtos = temNome;
       seg.temNome = temNome; this.legChave = null;
     }
     this.legEl.setAttribute('data-trechos', String(seg.trechos.length)); this.legEl.setAttribute('data-nomes', seg.temNome ? (seg.nomesCurtos ? 'curto' : 'completo') : '');
@@ -2713,6 +2715,9 @@
      o que a legenda tiver a mais entra depois, no ritmo de leitura (300 ms por palavra), e a cena espera. Cena muda: a legenda inteira
      no tempo da cena. Ação sugerida: a frase já está no palco, a legenda não repete */
   var AVISO6 = /sobrep[õo]e|não soma|crit[ée]rio|aviso|SPF simb[óo]lico|R\$\s?1,00|ainda pode receber carga/i;
+  /* R4: no subtítulo, o aviso do dia vazio na forma curta ("24/12 ainda sem venda"): a faixa fica numa linha em 1366×600 (com 2 linhas,
+     o veredito não cabe no palco); o texto inteiro está em Critérios e avisos */
+  function avisoFaixa6(a) { var t = String(a || '').trim().replace(/\.$/, ''); var m = /^O dia (\d{1,2}\/\d{1,2}) ainda não tem venda/.exec(t); return m ? m[1] + ' ainda sem venda' : t; }
   function frases6(t) { return String(t || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú0-9"“(])/).filter(Boolean); }
   function semAvisos6(t) { return frases6(t).filter(function (f) { return !AVISO6.test(f); }).join(' '); }
   function avisosDaLegenda6(t) { return frases6(t).filter(function (f) { return AVISO6.test(f); }); }
@@ -2992,7 +2997,7 @@
     capa.addText('BRABUS RESULTADOS', { x: 0.5, y: 2.1, w: W - 1, h: 1.0, fontFace: TIT, fontSize: 54, bold: true, color: BRANCO, charSpacing: 2 });
     capa.addShape(P.ShapeType.rect, { x: 0.55, y: 3.15, w: 2.6, h: 0.06, fill: { color: VERM }, line: { color: VERM } });
     capa.addText('“' + (ap.pedido || s.texto || '') + '”', { x: 0.5, y: 3.45, w: W - 1, h: 0.9, fontFace: TXT, fontSize: 24, color: BRANCO });
-    capa.addText(trocaMarcadores([ap.titulo, ap.periodo].filter(Boolean).join(' · '), nomes, false), { x: 0.5, y: 4.35, w: W - 1, h: 0.5, fontFace: TXT, fontSize: 16, color: CINZA });
+    capa.addText(trocaMarcadores([ap.titulo, ap.periodo, String(ap.aviso_periodo || '').replace(/\.$/, '')].filter(Boolean).join(' · '), nomes, false), { x: 0.5, y: 4.35, w: W - 1, h: 0.5, fontFace: TXT, fontSize: 16, color: CINZA });
     capa.addText('Gerado em ' + hojeBR(), { x: 0.5, y: 4.85, w: W - 1, h: 0.4, fontFace: TXT, fontSize: 14, color: CINZA });
     capa.addNotes('Pedido: ' + (ap.pedido || s.texto || '') + '\n' + fonte);
     (ap.cenas || []).forEach(function (c) {
