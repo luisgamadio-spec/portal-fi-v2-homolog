@@ -1186,8 +1186,9 @@ html:not(.brSemTanque) .brComPontos .brCompTanque > .brTitulo { position: absolu
 .brCelular .rxCab .rxV { overflow-wrap: normal; }
 /* celular baixo (zoom de 125%, A+): no número do raio-x a variação fica ao lado do valor, para os números falados caberem juntos */
 /* (26/12, coordenador) o rótulo fica à esquerda, em até duas linhas, e o número com a variação embaixo dele à direita: os números
-   falados da cena ("Comparação com o grupo", "Perfil do negócio") cabem juntos, sem revezar */
-@media (max-height: 560px) {
+   falados da cena ("Comparação com o grupo", "Perfil do negócio") cabem juntos, sem revezar
+   R6 (Luis, item 6): vale também em 360×600 — a faixa de 5 linhas deixava o retorno e o seguro do Dinheiro revezando (o valor só na legenda) */
+@media (max-height: 620px) {
   .brCelular .rxNumeros .br6Item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 0; align-items: baseline; }
   .brCelular .rxNumeros .br6Item > .br6Rot { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
   .brCelular .rxNumeros .br6Item > .br6Num { grid-column: 2; grid-row: 1; justify-self: end; }
