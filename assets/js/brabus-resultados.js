@@ -2518,9 +2518,9 @@
   /* layout_v6: o título da cena fica na zona do título (nunca dentro do palco) */
   Tela.prototype.tituloCena = function (txt) {
     if (!this.titEl) return;
-    txt = String(txt || '');
+    txt = trocaMarcadores(String(txt || ''), this.sessao && this.sessao.nomes, false);   /* R5 (juiz R4, a04): "[V1]" nunca sai cru */
     var ap = this.sessao && this.sessao.apresentacao;
-    if (ap && ap.contra) txt = txt.replace(/\s*·?\s*contra\s+[^·]*$/i, '');   // a faixa já diz "contra ..."
+    if (ap && ap.contra) txt = txt.replace(/(\S)\s*·?\s*\bcontra\s+[^·]*$/i, '$1');   // a faixa já diz "contra ..."; R5: título que começa com "Contra" fica (a04)
     if (this.titEl.textContent !== txt) this.titEl.textContent = txt;
     this.raiz.classList.toggle('brSemTitulo', !txt && !this.faixaEl.textContent.trim());
   };
@@ -2753,7 +2753,7 @@
   /* layout_v6: painel "Critérios e avisos" (critérios, avisos sem repetir, notas das cenas, importação) */
   Tela.prototype.abrirCriterios = function () {
     var s = this.sessao || {}, ap = s.apresentacao || {}, box = this.raiz.querySelector('.brCrit'), corpo = box.querySelector('.brCritCorpo');
-    var notas = [], avs = [].concat(ap.avisos || []), crit = [].concat(ap.criterios || []);
+    var notas = [], avs = [].concat(ap.avisos || []), crit = [].concat(ap.criterios || []).map(function (x) { return trocaMarcadores(x, s.nomes); });
     (ap.cenas || []).forEach(function (c) { if (c.nota) notas.push(trocaMarcadores(c.nota, s.nomes)); ((c.dados && c.dados.colunas) || []).forEach(function (k) { if (k && k.simbolico) avs.push((k.rotulo || finNome(k.chave)) + ': só SPF simbólico de R$ 1,00 no período.'); }); avs = avs.concat(c.aviso ? [c.aviso] : [], c.avisos || [], avisosDaLegenda6(c.legenda)); });
     avs = avisosUnicos(avs.map(function (a) { return trocaMarcadores(a, s.nomes); }));
     var imp = importacaoDe(s), fonte = ap.fonte || '';
@@ -3010,14 +3010,14 @@
         var its = resolver(conj, d.serie) || [], emp = its.filter(function (i) { return i.empatado; });
         if (emp.length >= 2) titulo = 'Empate em ' + fmt(d.medida || 'financiadas', emp[0][d.medida || 'financiadas']) + ' ' + (MEDIDA_NOME[d.medida || 'financiadas'] || '');
       }
-      sl.addText(String(titulo).toUpperCase(), { x: 0.5, y: 0.95, w: W - 1, h: 0.75, fontFace: TIT, fontSize: 34, bold: true, color: BRANCO });
+      sl.addText(String(trocaMarcadores(titulo, nomes, false)).toUpperCase(), { x: 0.5, y: 0.95, w: W - 1, h: 0.75, fontFace: TIT, fontSize: 34, bold: true, color: BRANCO });
       sl.addText(trocaMarcadores([ap.titulo, ap.periodo].filter(Boolean).join(' · '), nomes, false), { x: 0.5, y: 1.62, w: W - 1, h: 0.4, fontFace: TXT, fontSize: 14, color: CINZA });
       sl.addShape(P.ShapeType.rect, { x: 0.55, y: 2.05, w: 1.2, h: 0.05, fill: { color: VERM }, line: { color: VERM } });
       var area = { x: 0.6, y: 2.35, w: W - 1.2, h: 4.45 };
       pptPeca(P, sl, c, conj, nomes, area, { PRETO: PRETO, BRANCO: BRANCO, VERM: VERM, CINZA: CINZA, ESCURO: ESCURO, TIT: TIT, TXT: TXT });
       sl.addNotes(trocaMarcadores(c.fala || '', nomes));
     });
-    var base = String(ap.titulo || 'apresentacao').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+    var base = String(trocaMarcadores(ap.titulo || 'apresentacao', nomes, false)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
     var d0 = new Date(), nome = 'brabus-resultados-' + base + '-' + d0.getFullYear() + ('0' + (d0.getMonth() + 1)).slice(-2) + ('0' + d0.getDate()).slice(-2) + '.pptx';
     return { pptx: P, slides: slides, nome: nome };
   }
