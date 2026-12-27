@@ -1520,7 +1520,8 @@
     return false;
   }
   function nw6(h) {   // h já escapado: valores, porcentagens e datas inteiros numa linha
-    return String(h).replace(/(?:[\u2212-]\s?)?R\$\s?\d[\d.]*(?:,\d+)?|[\u2212+-]?\d[\d.]*(?:,\d+)?\s?(?:%|p\.p\.)|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/g, function (m) { return '<span class="br6Nw">' + m + '</span>'; });
+    /* R4: a data por extenso ("1 a 23 de dezembro de 2026", agora no texto da ação) também fica inteira numa linha */
+    return String(h).replace(/\d{1,2}(?:\s?(?:a|–|-)\s?\d{1,2})?\s+de\s+(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+\d{4})?|(?:[\u2212-]\s?)?R\$\s?\d[\d.]*(?:,\d+)?|[\u2212+-]?\d[\d.]*(?:,\d+)?\s?(?:%|p\.p\.)|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/g, function (m) { return '<span class="br6Nw">' + m + '</span>'; });
   }
   PECAS6.fin_acao = function (d, o) {   // o título já diz "Ação sugerida": a frase começa no verbo
     var f = trocaMarcadores(String(d.frase || ''), o && o.sessao && o.sessao.nomes, o && o.curto).replace(/^A[çc][ãa]o sugerida:\s*/i, '');
@@ -1596,7 +1597,8 @@
     for (var i = 0; i < s.length; i++) {
       var ch = s.charAt(i); if (ch === '(') nv++; else if (ch === ')') nv = Math.max(0, nv - 1);
       cur += ch;
-      if (nv === 0 && (ch === ';' || (ch === '.' && !/\d/.test(s.charAt(i - 1) || '') )) && /\s/.test(s.charAt(i + 1) || '') && cur.trim().length > 40) { out.push(cur.trim()); cur = ''; }
+      /* R4 (Bandeirantes, 390×664 com zoom de 125%): a ação rx4 é uma frase só, sem ";" nem ponto: os dois-pontos também dividem */
+      if (nv === 0 && (ch === ';' || ch === ':' || (ch === '.' && !/\d/.test(s.charAt(i - 1) || '') )) && /\s/.test(s.charAt(i + 1) || '') && cur.trim().length > 40) { out.push(cur.trim()); cur = ''; }
     }
     if (cur.trim()) { if (out.length && cur.trim().length <= 40) out[out.length - 1] += ' ' + cur.trim(); else out.push(cur.trim()); }
     return out;
