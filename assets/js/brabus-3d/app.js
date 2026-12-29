@@ -91,7 +91,7 @@ async function loadCarCloud(targetCount) {
   const parts = targetCount > 28000 ? [1, 2] : [1];
   const bufs = await Promise.all(
     parts.map(async k => {
-      const res = await fetch(`assets/js/br-pontos/carros/picape-${k}.bin`);
+      const res = await fetch(new URL(`../br-pontos/carros/picape-${k}.bin`, import.meta.url));
       if (!res.ok) throw new Error(`Failed to load picape-${k}.bin`);
       return res.arrayBuffer();
     })

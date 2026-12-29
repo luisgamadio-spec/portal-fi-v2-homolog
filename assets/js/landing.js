@@ -37,7 +37,6 @@
     'analise-faturamentos': '<path d="M5 2.8h7l3 3v11.4H5z"/><circle cx="10" cy="11.5" r="3"/><path d="M10 10v1.6l1 .8"/>',
     prospeccao: '<circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/><path d="M9 6.5v2.7l1.8 1.1"/>',
     'resultado-mes': '<rect x="3" y="4" width="14" height="10" rx="1.5"/><path d="M8.5 7.2v3.6l3-1.8z"/><path d="M7 17h6"/>',
-    'como-foi-o-mes': '<rect x="3" y="4" width="14" height="10" rx="1.5"/><path d="M8.5 7.2v3.6l3-1.8z"/><path d="M7 17h6"/>',
     'shell-admin': '<path d="M10 3.2l5.5 1.8v4.4c0 3.6-2.3 5.9-5.5 6.4-3.2-.5-5.5-2.8-5.5-6.4V5l5.5-1.8z"/><path d="M7.4 10l1.8 1.8L13 7.8"/>'
   };
   function navIconHtml(id) {
@@ -55,7 +54,7 @@
      see docs). brabus-intelligence is not part of the approved groups
      for this Wave and is intentionally omitted from the sidebar. */
   var NAV_GROUPS = [
-    { label: 'Visão Geral', moduleIds: ['resultado-mes', 'como-foi-o-mes', 'dashbi', 'gestao', 'analise-faturamentos', 'prospeccao'] },
+    { label: 'Visão Geral', moduleIds: ['resultado-mes', 'dashbi', 'gestao', 'analise-faturamentos', 'prospeccao'] },
     { label: 'Remuneração', moduleIds: ['score', 'coparticipado', 'salarios-comissoes'] },
     { label: 'Simuladores', moduleIds: ['simulador-novos', 'simulador-seminovos'] },
     { label: 'Seminovos', moduleIds: ['avaliacoes'] },
@@ -304,7 +303,6 @@
         '<div class="fNavEyebrow">Categorias</div>' +
         '<nav class="fNav" id="landingNav" role="tablist" aria-label="Categorias do Portal">' + navItems + '</nav>' +
         (podeVerResultadoMes() ? resultadoMesCtaHtml() : '') +
-        (podeVerComoFoiOMes() ? comoFoiOMesCtaHtml() : '') +
         (podeVerSimulador() ? analystCtaHtml('portal_home') : '') +
       '</div>' +
       '<section class="fCanvas"><div class="ambientLayer" id="landingAmbientLayer" aria-hidden="true"></div><div class="motionProtectFull"></div><div class="fCanvasInner">' +
@@ -345,20 +343,6 @@
       '<a class="fResultadoMesBtn" id="landingResultadoMesBtn" href="#/resultado-mes">' +
         '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3.2v9.6L13 8z" fill="currentColor"/></svg>' +
         'Brabus Resultados' +
-      '</a>' +
-    '</div>';
-  }
-
-  function podeVerComoFoiOMes() {
-    var m = window.NX_REGISTRY && window.NX_REGISTRY.byId('como-foi-o-mes');
-    return !!m && !isAuthDenied(m);
-  }
-
-  function comoFoiOMesCtaHtml() {
-    return '<div class="fResultadoMesCta">' +
-      '<a class="fResultadoMesBtn" id="landingComoFoiOMesBtn" href="#/como-foi-o-mes">' +
-        '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3.2v9.6L13 8z" fill="currentColor"/></svg>' +
-        'Como foi o mês?' +
       '</a>' +
     '</div>';
   }

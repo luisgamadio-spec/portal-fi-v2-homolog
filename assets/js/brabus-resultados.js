@@ -2901,8 +2901,23 @@
     /* painel_v1 fim */
   };
 
-  // ---------------- "Resultado do mês até agora": a apresentação do Resultado do Mês, por cima, e volta
+  // ---------------- "Como foi o mês?": a apresentação 3D ao vivo, por cima do Brabus Resultados, e volta.
+  // Substitui a edição antiga do Resultado do Mês neste atalho. Só MASTER. Sem salário.
   Tela.prototype.tocarResultadoMes = function () {
+    var self = this;
+    var ctx = window.NX_AUTH_CORE && window.NX_AUTH_CORE.getContext();
+    if (!ctx || ctx.isMaster !== true) { this.mostrarErro('Esta apresentação é exclusiva do perfil MASTER.'); return; }
+    if (!window.NX_BRABUS_3D || typeof window.NX_BRABUS_3D.abrir !== 'function') { this.mostrarErro('A apresentação do mês não está disponível agora.'); return; }
+    this.pausar(); this.pararAudio();
+    this.camadaRm = { sair: function () { if (window.NX_BRABUS_3D) window.NX_BRABUS_3D.fechar(); } };
+    window.NX_BRABUS_3D.abrir({ aoFechar: function () { self.camadaRm = null; self.pronto(); } }).catch(function (e) {
+      self.camadaRm = null;
+      self.mostrarErro((e && e.message) || 'Não foi possível abrir a apresentação do mês.');
+    });
+  };
+
+  // Edição antiga do Resultado do Mês, mantida no arquivo e fora do atalho do mês.
+  Tela.prototype.tocarResultadoMesAntigo = function () {
     var self = this, N = window.NX_RM_NUCLEO;
     if (!N || !N.Apresentacao) { this.mostrarErro('O resultado do mês não está disponível agora.'); return; }
     this.pausar(); this.pararAudio();
@@ -3382,6 +3397,10 @@
       raiz.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !(aberta && aberta.tela && aberta.tela.voz && aberta.tela.voz.estado === 'ouvindo')) fecharTudo(true); });
       var tela = new Tela(raiz, Object.assign({ aoFechar: function () { fecharTudo(true); } }, opcoes || {}));
       aberta.tela = tela; tela.montar();
+      if (window.NX_BR_ABRIR_MES) {
+        window.NX_BR_ABRIR_MES = false;
+        tela.tocarResultadoMes();
+      }
       window.NX_BR_ATUAL = tela;   // inspeção (tempos, fps) — sem dados além do que a tela já mostra
       return Promise.resolve();
     },
