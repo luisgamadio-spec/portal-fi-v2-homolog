@@ -407,6 +407,27 @@
       "landingTitle": "Brabus Resultados",
       "landingDesc": "Peça qualquer resultado dos últimos 12 meses e veja a apresentação na hora; baixe em PowerPoint.",
       "notes": "Visão do grupo, igual para todos os perfis liberados. Sem retorno, rentabilidade ou nome de cliente. Ranking de vendedores só nas perguntas e só para quem pode."
+    },
+    {
+      "id": "como-foi-o-mes",
+      "permissionId": null,
+      "authMode": "MASTER_ONLY",
+      "name": "Como foi o mês?",
+      "route": "/como-foi-o-mes",
+      "title": "Como foi o mês?",
+      "density": "LOW (apresentação 3D em tela cheia, cinco cenas, números ao vivo)",
+      "authRequirement": "session + perfil MASTER. A rota some para os demais perfis; a página confere isMaster de novo ao abrir.",
+      "designPattern": "protótipo cinematográfico aprovado (partículas, cartões de vidro), three.js local",
+      "entryPoint": "assets/js/brabus-3d-page.js (NX_BRABUS_3D_PAGE) + assets/js/brabus-3d/dados.js + assets/js/brabus-3d/app.js + assets/css/brabus-3d.css",
+      "businessSource": "operational_metrics, mesmo view-model da Análise Geral; seguro real via master_operational_spf_audit_period, só MASTER, sem exibir chassi",
+      "functionalSource": null,
+      "approvedReference": null,
+      "migrationWave": null,
+      "risk": "LOW",
+      "migrationStatus": "TECH_READY_HUMAN_UAT_PENDING",
+      "landingTitle": "Como foi o mês?",
+      "landingDesc": "Apresentação 3D do mês civil, com os números ao vivo da Análise Geral.",
+      "notes": "Somente MASTER. Sem salário. Legenda ao vivo; a voz gravada do protótipo não entra porque os números mudam com a base."
     }
   ]
 }
