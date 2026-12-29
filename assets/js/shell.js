@@ -129,7 +129,8 @@
     avaliacoes: 'NX_AVALIACOES_PAGE',
     'analise-faturamentos': 'NX_ANALISE_FATURAMENTOS_PAGE',
     prospeccao: 'NX_PROSPECCAO_PAGE',
-    'resultado-mes': 'NX_BRABUS_RESULTADOS_PAGE'
+    'resultado-mes': 'NX_BRABUS_RESULTADOS_PAGE',
+    'como-foi-o-mes': 'NX_BRABUS_3D_PAGE'
   };
 
   var hasRenderedOnce = false;
