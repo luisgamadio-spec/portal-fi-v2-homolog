@@ -6,8 +6,13 @@
   'use strict';
 
   var CSS_HREF = 'assets/css/brabus-3d.css';
-  var APP_URL = 'assets/js/brabus-3d/app.js';
   var aberta = null;
+
+  // import() exige URL, não um especificador solto. A base é a pasta do portal
+  // (GitHub Pages serve em /portal-fi-v2-homolog/), nunca a raiz do domínio.
+  function urlDoApp() {
+    return new URL('assets/js/brabus-3d/app.js', document.baseURI).href;
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -179,6 +184,7 @@
   }
 
   function fecharTudo(navegar) {
+    var aoFechar = aberta && aberta.aoFechar;
     if (aberta) {
       if (aberta.raiz && aberta.raiz.parentNode) aberta.raiz.parentNode.removeChild(aberta.raiz);
       aberta = null;
@@ -186,11 +192,12 @@
     document.body.classList.remove('b3dAberto');
     window.removeEventListener('hashchange', aoTrocarRota);
     window.NX_BRABUS_3D_STORY = null;
-    if (navegar && window.NX_ROUTER) window.NX_ROUTER.navigate('landing');
+    if (typeof aoFechar === 'function') aoFechar();
+    else if (navegar && window.NX_ROUTER) window.NX_ROUTER.navigate('resultado-mes');
   }
 
   function aoTrocarRota() {
-    if (!/^#\/como-foi-o-mes/.test(location.hash)) fecharTudo(false);
+    if (!/^#\/resultado-mes/.test(location.hash)) fecharTudo(false);
   }
 
   function mostrarErro(raiz, msg) {
@@ -203,13 +210,13 @@
     window.NX_BRABUS_3D_STORY = historia;
     raiz.innerHTML = cascaHtml(historia);
     var fechar = raiz.querySelector('#b3d-fechar');
-    if (fechar) fechar.addEventListener('click', function () { fecharTudo(true); });
+    if (fechar) fechar.addEventListener('click', function () { fecharTudo(false); });
     var sel = raiz.querySelector('#b3d-mes');
     if (sel) sel.addEventListener('change', function () {
       var parts = sel.value.split('-');
       abrirMes(raiz, Number(parts[0]), Number(parts[1]));
     });
-    return import(APP_URL + '?t=' + Date.now()).then(function (mod) {
+    return import(urlDoApp()).then(function (mod) {
       if (mod && typeof mod.iniciar === 'function') return mod.iniciar();
     });
   }
@@ -219,32 +226,31 @@
     return window.NX_BRABUS_3D_DADOS.carregar(ano, mesIndex).then(function (historia) {
       return montarCena(raiz, historia);
     }).catch(function (err) {
-      mostrarErro(raiz, (err && err.message) || 'Não foi possível montar a apresentação agora.');
+        mostrarErro(raiz, (err && err.message) || 'Não foi possível montar a apresentação agora.');
     });
   }
 
-  window.NX_BRABUS_3D_PAGE = {
-    render: function (outlet) {
-      fecharTudo(false);
-      if (!ehMaster()) {
-        if (outlet) outlet.innerHTML = '<div class="nxPlaceholder"><p>Esta apresentação é exclusiva do perfil MASTER.</p><a class="nxDeferredHome" href="#/landing">Voltar para o início</a></div>';
-        return Promise.resolve();
-      }
-      garantirCss();
-      if (outlet) outlet.innerHTML = '<div class="nxPlaceholder"><p>Como foi o mês aberto em tela cheia.</p><a class="nxDeferredHome" href="#/landing">Voltar para o início</a></div>';
-      var raiz = document.createElement('div');
-      raiz.className = 'b3dOverlay';
-      raiz.setAttribute('role', 'dialog');
-      raiz.setAttribute('aria-modal', 'true');
-      raiz.setAttribute('aria-label', 'Como foi o mês');
-      document.body.appendChild(raiz);
-      document.body.classList.add('b3dAberto');
-      aberta = { raiz: raiz };
-      window.addEventListener('hashchange', aoTrocarRota);
-      raiz.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharTudo(true); });
-      var hoje = new Date();
-      return abrirMes(raiz, hoje.getFullYear(), hoje.getMonth());
-    },
+  function abrir(opcoes) {
+    opcoes = opcoes || {};
+    fecharTudo(false);
+    if (!ehMaster()) return Promise.reject({ message: 'Esta apresentação é exclusiva do perfil MASTER.' });
+    garantirCss();
+    var raiz = document.createElement('div');
+    raiz.className = 'b3dOverlay';
+    raiz.setAttribute('role', 'dialog');
+    raiz.setAttribute('aria-modal', 'true');
+    raiz.setAttribute('aria-label', 'Como foi o mês');
+    document.body.appendChild(raiz);
+    document.body.classList.add('b3dAberto');
+    aberta = { raiz: raiz, aoFechar: opcoes.aoFechar || null };
+    window.addEventListener('hashchange', aoTrocarRota);
+    raiz.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharTudo(false); });
+    var hoje = new Date();
+    return abrirMes(raiz, hoje.getFullYear(), hoje.getMonth());
+  }
+
+  window.NX_BRABUS_3D = {
+    abrir: abrir,
     fechar: function () { fecharTudo(false); }
   };
 })();

@@ -129,8 +129,7 @@
     avaliacoes: 'NX_AVALIACOES_PAGE',
     'analise-faturamentos': 'NX_ANALISE_FATURAMENTOS_PAGE',
     prospeccao: 'NX_PROSPECCAO_PAGE',
-    'resultado-mes': 'NX_BRABUS_RESULTADOS_PAGE',
-    'como-foi-o-mes': 'NX_BRABUS_3D_PAGE'
+    'resultado-mes': 'NX_BRABUS_RESULTADOS_PAGE'
   };
 
   var hasRenderedOnce = false;
@@ -192,6 +191,13 @@
       // requested while not AUTHORIZED renders Login, never the
       // requested module -- a direct hash/URL cannot bypass this.
       window.NX_LOGIN.render();
+      return;
+    }
+    if (routeId === 'como-foi-o-mes') {
+      // Endereço antigo: a apresentação do mês abre dentro do Brabus Resultados, só para MASTER.
+      var ctxMes = window.NX_AUTH_CORE.getContext();
+      window.NX_BR_ABRIR_MES = !!(ctxMes && ctxMes.isMaster === true);
+      window.NX_ROUTER.navigate('resultado-mes');
       return;
     }
     if (entry && entry.authMode && !isRouteAuthorized(entry)) {
