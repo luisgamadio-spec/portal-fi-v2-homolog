@@ -55,17 +55,21 @@
         { rotulo: 'Share', valor: pct(a.share), cru: a.share },
         { rotulo: 'Produção', valor: cent(a.producao), cru: a.producao }
       ], leg),
-      cenaResumo(tituloBase, 'Contra o período anterior', sinalPct(a.receitaTotal, b.receitaTotal), a.receitaTotal - b.receitaTotal, [
-        { rotulo: 'Receita', valor: cent(a.receita), cru: a.receita },
-        { rotulo: 'Receita SPF', valor: cent(a.receitaSPF), cru: a.receitaSPF },
-        { rotulo: 'Financiamentos', valor: inteiro(a.fins), cru: a.fins }
-      ], 'Receita ' + cent(a.receita) + ' mais seguro líquido ' + cent(a.receitaSPF) + ' fecham a receita total. Retorno médio ' + pct(a.retorno) + '.', 'ponte')
-    ];
-    cenas[1].ponte = [
-      { nome: 'Anterior', valor: b.receitaTotal },
-      { nome: 'Receita', valor: a.receita - b.receita },
-      { nome: 'Seguro', valor: a.receitaSPF - b.receitaSPF },
-      { nome: 'Atual', valor: a.receitaTotal }
+      {
+        forma: 'torres',
+        titulo: tituloBase,
+        hero: { rotulo: 'Contra o período anterior', valor: sinalPct(a.receitaTotal, b.receitaTotal), cru: a.receitaTotal - b.receitaTotal },
+        apoios: [
+          { rotulo: 'Receita', valor: cent(a.receita), cru: a.receita },
+          { rotulo: 'Receita SPF', valor: cent(a.receitaSPF), cru: a.receitaSPF },
+          { rotulo: 'Financiamentos', valor: inteiro(a.fins), cru: a.fins }
+        ],
+        torres: [
+          { nome: 'Anterior', valor: b.receitaTotal, texto: cent(b.receitaTotal) },
+          { nome: 'Atual', valor: a.receitaTotal, texto: cent(a.receitaTotal) }
+        ],
+        legenda: 'Receita ' + cent(a.receita) + ' mais seguro líquido ' + cent(a.receitaSPF) + ' fecham a receita total. Retorno médio ' + pct(a.retorno) + '.'
+      }
     ];
     return cenas;
   }
@@ -85,11 +89,24 @@
         { rotulo: 'Penetração', valor: pct(a.penetracao), cru: a.penetracao }
       ], nome + ' em ' + p.rotuloPeriodo + ': ' + inteiro(a.volume) + ' vendidos, ' + inteiro(a.financiada) +
         ' financiados, receita total ' + cent(a.receitaTotal) + ', ' + sinalPct(a.receitaTotal, b.receitaTotal) + ' contra o período anterior.'),
-      cenaResumo(nome, 'Ticket médio', cent(a.ticket), a.ticket, [
-        { rotulo: 'Produção', valor: cent(a.producao), cru: a.producao },
-        { rotulo: 'Receita', valor: cent(a.receita), cru: a.receita },
-        { rotulo: 'Receita SPF', valor: cent(a.receitaSPF), cru: a.receitaSPF }
-      ], 'Ticket médio ' + cent(a.ticket) + '. Produção ' + cent(a.producao) + '. Receita ' + cent(a.receita) + ' e seguro ' + cent(a.receitaSPF) + '. Retorno médio ' + pct(a.retornoMedio) + '.'),
+      (function () {
+        var mods = (dados.atual.familia.modelos || []).filter(function (m) { return m.volume > 0; }).slice(0, 6);
+        if (p.modelo || !mods.length) {
+          return cenaResumo(nome, 'Ticket médio', cent(a.ticket), a.ticket, [
+            { rotulo: 'Produção', valor: cent(a.producao), cru: a.producao },
+            { rotulo: 'Receita', valor: cent(a.receita), cru: a.receita },
+            { rotulo: 'Receita SPF', valor: cent(a.receitaSPF), cru: a.receitaSPF }
+          ], 'Ticket médio ' + cent(a.ticket) + '. Produção ' + cent(a.producao) + '. Receita ' + cent(a.receita) + ' e seguro ' + cent(a.receitaSPF) + '. Retorno médio ' + pct(a.retornoMedio) + '.');
+        }
+        return {
+          forma: 'torres',
+          titulo: nome + ' · modelos',
+          hero: { rotulo: 'Ticket médio', valor: cent(a.ticket), cru: a.ticket },
+          apoios: mods.slice(0, 3).map(function (m) { return { rotulo: m.Modelo.replace(p.familia + ' ', ''), valor: inteiro(m.volume), cru: m.volume }; }),
+          torres: mods.map(function (m) { return { nome: m.Modelo.replace(p.familia + ' ', ''), valor: m.volume, texto: inteiro(m.volume) }; }),
+          legenda: 'Volume por modelo de ' + nome + '. Ticket médio ' + cent(a.ticket) + ', produção ' + cent(a.producao) + '.'
+        };
+      })(),
       cenaResumo(nome, 'Parcela média', cent(a.pmtMed), a.pmtMed, [
         { rotulo: 'Prazo médio', valor: n1(a.prazoMedio) + 'x', cru: a.prazoMedio },
         { rotulo: 'Entrada média', valor: cent(a.entradaMed), cru: a.entradaMed },
@@ -112,7 +129,7 @@
       forma: 'composicao',
       titulo: nome + ' · planos',
       hero: { rotulo: 'Plano em destaque', valor: destaque && destaque.valor ? destaque.nome : '—', cru: destaque ? destaque.valor : 0 },
-      apoios: planos.slice(0, 3).map(function (x) { return { rotulo: x.nome, valor: inteiro(x.valor), cru: x.valor }; }),
+      apoios: planos.filter(function (x) { return x.valor > 0 && x.nome !== (destaque && destaque.nome); }).slice(0, 3).map(function (x) { return { rotulo: x.nome, valor: inteiro(x.valor), cru: x.valor }; }),
       fatias: planos,
       legenda: 'Planos de ' + nome + ': destaque ' + (destaque ? destaque.nome : '—') + '.'
     });
@@ -205,7 +222,7 @@
       forma: 'composicao',
       titulo: 'Planos de Novos' + (p.familia ? ' · ' + p.familia : ''),
       hero: { rotulo: 'Mais vendido', valor: dest.nome, cru: dest.valor },
-      apoios: fatias.filter(function (f) { return f.nome !== dest.nome; }).slice(0, 3).map(function (f) { return { rotulo: f.nome, valor: inteiro(f.valor), cru: f.valor }; }),
+      apoios: fatias.filter(function (f) { return f.nome !== dest.nome && f.valor > 0; }).slice(0, 3).map(function (f) { return { rotulo: f.nome, valor: inteiro(f.valor), cru: f.valor }; }),
       fatias: fatias,
       legenda: 'O plano mais vendido de Novos em ' + p.rotuloPeriodo + ' é ' + dest.nome + ', com ' + inteiro(dest.valor) + ' contratos.'
     }];
