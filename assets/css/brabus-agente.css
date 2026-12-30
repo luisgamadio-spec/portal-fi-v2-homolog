@@ -1,0 +1,33 @@
+.baOverlay{position:fixed;inset:0;z-index:80;background:#05070d;color:#f4f1ea;font-family:"Titillium Web",sans-serif}
+.baApp{height:100%;display:flex;flex-direction:column;padding:12px 16px 10px;box-sizing:border-box}
+.baTopo{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.baMarca{letter-spacing:.14em;font-size:13px}
+.baOnde{display:block;color:#c8c2b6;font-size:13px;margin-top:2px}
+.baFechar,.baPergunta button,.baCenas button{background:transparent;color:#f4f1ea;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 12px}
+.baPalco{position:relative;flex:1;min-height:240px;margin-top:8px}
+.baPalco canvas{width:100%;height:100%;display:block}
+.baHud{position:absolute;left:0;right:0;bottom:8px;pointer-events:none}
+.baKicker{margin:0;color:#c8c2b6;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.baHeroRot{margin:4px 0 0;color:#c8c2b6}
+.baHero{margin:0;font-size:clamp(28px,6vw,64px);line-height:1;font-weight:600}
+.baApoios{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.baApoio{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 10px;min-width:110px}
+.baApoio span{display:block;color:#c8c2b6;font-size:12px}
+.baApoio strong{font-size:16px}
+.baLegenda{min-height:2.6em;margin:8px 0;font-size:16px}
+.baCenas{display:flex;gap:6px;margin-bottom:6px}
+.baCenas button.ativa{border-color:#e0182d}
+.baRaio{margin-bottom:8px;color:#c8c2b6;max-height:28vh;overflow:auto}
+.baRaioGrade{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 14px;margin-top:6px}
+.baRaioGrade div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(255,255,255,.08);padding:4px 0}
+.baRaioGrade span{color:#c8c2b6}
+.baRaioGrade strong{color:#f4f1ea;font-weight:600}
+.baModelos{margin:6px 0 0;padding-left:18px;color:#f4f1ea}
+.baPergunta{display:flex;gap:8px}
+.baPergunta input{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);color:#f4f1ea;border-radius:12px;padding:10px 12px}
+body.baAberto{overflow:hidden}
+@media (max-width:700px){
+  .baHero{font-size:34px}
+  .baLegenda{font-size:14px}
+  .baPalco{min-height:200px}
+}
