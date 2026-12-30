@@ -1,0 +1,89 @@
+@font-face{font-family:"Titillium Web";src:url("./vendor/fontes-lab/titillium-web-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Titillium Web";src:url("./vendor/fontes-lab/titillium-web-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Titillium Web";src:url("./vendor/fontes-lab/titillium-web-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url("./vendor/fontes-lab/space-grotesk-var.woff2") format("woff2");font-weight:300 700;font-display:swap}
+
+.bcOverlay,.bcOverlay *,.bcOverlay *::before,.bcOverlay *::after{box-sizing:border-box}
+.bcOverlay{position:fixed;inset:0;z-index:9400;background:#05070d;color:#f7f9fc;font-family:"Titillium Web","Space Grotesk",sans-serif;-webkit-font-smoothing:antialiased}
+.bcApp{position:relative;width:100%;height:100%;overflow:hidden}
+.bcStage{position:absolute;inset:0}
+.bcStage canvas{width:100%;height:100%;display:block}
+.bcVignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 62% at 64% 46%,rgba(120,18,42,.16),transparent 58%),radial-gradient(ellipse 88% 78% at 62% 48%,transparent 42%,rgba(3,5,11,.62) 100%),linear-gradient(180deg,rgba(4,6,12,.38),transparent 16%,transparent 68%,rgba(4,6,12,.84))}
+.bcLabels{position:absolute;inset:0;pointer-events:none;z-index:2}
+.bcFios{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bcFios line{stroke:rgba(214,226,245,.42);stroke-width:1.15}
+.bcFios line.is-hero{stroke:rgba(255,92,108,.72)}
+.bcLabel{position:absolute;transform:translate(-50%,-118%);min-width:92px;text-align:center;padding:7px 12px 8px;border-radius:12px;border:1px solid transparent;background:linear-gradient(180deg,rgba(18,24,38,.86),rgba(8,11,18,.74)) padding-box,linear-gradient(135deg,rgba(255,255,255,.46),rgba(255,86,104,.42),rgba(255,255,255,.1)) border-box;backdrop-filter:blur(14px);box-shadow:0 10px 28px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.12)}
+.bcLabel span{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#b8c6db;white-space:nowrap}
+.bcLabel strong{display:block;margin-top:2px;font-family:"Space Grotesk",sans-serif;font-size:16px;font-weight:600;white-space:nowrap}
+.bcLabel.is-hero{box-shadow:0 0 24px rgba(224,24,45,.32),inset 0 1px 0 rgba(255,255,255,.14);background:linear-gradient(180deg,rgba(42,10,18,.9),rgba(16,8,14,.78)) padding-box,linear-gradient(135deg,rgba(255,120,132,.9),rgba(255,46,68,.7),rgba(255,255,255,.16)) border-box}
+.bcTop{position:absolute;top:0;left:0;right:0;z-index:4;display:flex;justify-content:space-between;align-items:center;padding:max(18px,env(safe-area-inset-top)) 28px 0}
+.bcBrand{display:flex;align-items:center;gap:10px;letter-spacing:.16em;font-size:13px;font-weight:700;text-transform:uppercase;color:#d4dce8}
+.bcBrand i{width:9px;height:9px;border-radius:50%;background:#ff2e44;box-shadow:0 0 16px rgba(255,40,62,.7)}
+.bcBrand em{opacity:.38;font-style:normal}
+.bcBrand strong{color:#fff;letter-spacing:.1em}
+.bcGhost{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:8px 16px;font:inherit;backdrop-filter:blur(12px)}
+.bcHud{position:absolute;left:32px;top:78px;z-index:3;max-width:min(420px,34vw);pointer-events:none}
+.bcAssunto{margin:0;color:#b8c5da;letter-spacing:.14em;text-transform:uppercase;font-size:13px}
+.bcHeroRot{margin:10px 0 0;color:#d4dce8;font-size:18px}
+.bcHero{margin:2px 0 0;font-family:"Space Grotesk",sans-serif;font-size:clamp(34px,4.3vw,60px);line-height:.92;font-weight:700;letter-spacing:-.03em;text-shadow:0 10px 32px rgba(0,0,0,.72);white-space:nowrap}
+.bcGrafico .bcCards{display:none}
+.bcCards{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.bcCard{min-width:112px;padding:9px 13px;border-radius:14px;border:1px solid transparent;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)) padding-box,linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,78,96,.28),rgba(255,255,255,.08)) border-box;backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.bcCard span{display:block;color:#b8c6db;font-size:12px;letter-spacing:.04em}
+.bcCard strong{font-family:"Space Grotesk",sans-serif;font-size:18px}
+.bcLegenda{position:absolute;left:32px;right:210px;bottom:148px;z-index:3;margin:0;max-width:760px;padding:8px 12px;border-radius:12px;font-size:16px;line-height:1.4;color:#e7edf6;border:1px solid rgba(255,255,255,.1);background:linear-gradient(180deg,rgba(8,11,18,.72),rgba(8,11,18,.42));backdrop-filter:blur(12px);text-shadow:0 2px 14px rgba(0,0,0,.85)}
+.bcCenas{position:absolute;left:32px;bottom:108px;z-index:4;display:flex;gap:6px}
+.bcCenas button{width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;font:inherit}
+.bcCenas button.ativa{border-color:#ff2e44;box-shadow:0 0 14px rgba(255,40,62,.45)}
+.bcRaioBtn{position:absolute;right:28px;bottom:104px;z-index:4}
+.bcDock{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:10px 22px max(14px,env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(5,7,13,.55) 18%,rgba(5,7,13,.94) 46%)}
+.bcChips{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+.bcChips::-webkit-scrollbar{display:none}
+.bcChips button{flex:0 0 auto;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#f7f9fc;padding:7px 13px;font:inherit;backdrop-filter:blur(12px)}
+.bcPergunta{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(18px);box-shadow:0 12px 32px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.bcPergunta input{flex:1;min-width:0;background:transparent;border:0;color:#fff;font:inherit;font-size:16px;padding:10px 12px;outline:none}
+.bcPergunta input::placeholder{color:#9aabc2}
+.bcPergunta button{border:0;border-radius:14px;background:rgba(255,255,255,.1);color:#fff;padding:10px 14px;font:inherit}
+.bcMic{width:42px;height:42px;padding:0;display:grid;place-items:center}
+.bcMic svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:1.8}
+.bcPergunta button[type=submit]{background:linear-gradient(180deg,#ff3a4e,#d4142a);min-width:84px;font-weight:700}
+.bcRaio{position:absolute;top:0;right:0;bottom:0;width:min(420px,92vw);z-index:6;padding:24px 18px 28px;background:linear-gradient(180deg,rgba(16,20,32,.82),rgba(6,8,14,.78));border-left:1px solid rgba(255,255,255,.16);backdrop-filter:blur(22px);overflow:auto;box-shadow:-24px 0 48px rgba(0,0,0,.42),inset 1px 0 0 rgba(255,255,255,.08)}
+.bcRaioTopo{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.bcRaioTopo strong{letter-spacing:.12em;text-transform:uppercase;font-size:13px}
+.bcRaioGrade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bcRaioGrade div,.bcModelos li{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 12px 11px;border-radius:14px;border:1px solid transparent;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03)) padding-box,linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,78,96,.28),rgba(255,255,255,.08)) border-box;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.bcRaioHero{grid-column:1 / -1}
+.bcRaioHero strong{font-size:28px;letter-spacing:-.03em}
+.bcRaioGrade span,.bcModelos span{color:#b8c6db;font-size:12px;letter-spacing:.04em}
+.bcRaioGrade strong,.bcModelos strong{font-family:"Space Grotesk",sans-serif;font-size:16px}
+.bcRaioSub{margin:16px 0 8px}
+.bcModelos{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.bcModelos li{flex-direction:row;justify-content:space-between;align-items:center}
+body.bcAberto{overflow:hidden}
+.bcBuscando .bcHud,.bcBuscando .bcLegenda{opacity:.92}
+.bcBuscando .bcCenas,.bcBuscando .bcRaioBtn{opacity:0;pointer-events:none}
+@media (max-width:760px){
+  .bcTop{padding:max(12px,env(safe-area-inset-top)) 14px 0}
+  .bcBrand{font-size:10px;letter-spacing:.08em;gap:6px;min-width:0;flex:1;flex-wrap:wrap}
+  .bcBrand strong{max-width:100%;overflow:visible;white-space:normal;line-height:1.15}
+  .bcHud{left:16px;right:16px;top:52px;max-width:none}
+  .bcHeroRot{margin-top:6px;font-size:15px}
+  .bcHero{font-size:32px;text-decoration:none}
+  .bcCards{margin-top:8px}
+  .bcCard{min-width:0;flex:1;padding:7px 8px}
+  .bcCard strong{font-size:14px}
+  .bcGrafico .bcCards{display:none}
+  .bcLabel{min-width:0;max-width:96px;padding:3px 5px 4px;border-radius:8px}
+  .bcLabel span{font-size:7px;letter-spacing:.01em;white-space:nowrap}
+  .bcLabel strong{font-size:10px}
+  .bcLabel.is-step{max-width:112px}
+  .bcLegenda{left:16px;right:16px;bottom:236px;font-size:13px;max-width:none;padding:7px 9px;background:linear-gradient(180deg,rgba(5,7,13,.86),rgba(5,7,13,.62))}
+  .bcCenas{left:16px;bottom:186px}
+  .bcRaioBtn{right:16px;bottom:182px;padding:7px 12px}
+  .bcChips{flex-wrap:wrap;overflow:visible}
+  .bcChips button{font-size:13px;padding:6px 10px}
+  .bcPergunta input{font-size:14px;padding:10px 8px}
+  .bcDock{padding:8px 12px max(10px,env(safe-area-inset-bottom))}
+  .bcRaio{top:auto;height:64%;width:100%;border-left:0;border-top:1px solid rgba(255,255,255,.14);border-radius:20px 20px 0 0}
+}

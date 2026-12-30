@@ -3388,6 +3388,17 @@
     // opcoes.modo: '3d' | '2d' (escolha explícita; sem ela, a tela decide pelo aparelho)
     render: function (outlet, opcoes) {
       fecharTudo(false);
+      var ctxAbrir = window.NX_AUTH_CORE && window.NX_AUTH_CORE.getContext();
+      if (ctxAbrir && ctxAbrir.isMaster === true && window.NX_BRABUS_AGENTE && !(opcoes && opcoes.classico)) {
+        if (outlet) outlet.innerHTML = '<div class="nxPlaceholder"><p>Brabus Resultados aberto em tela cheia.</p><a class="nxDeferredHome" href="#/landing">Voltar para o início</a></div>';
+        return window.NX_BRABUS_AGENTE.abrir({
+          aoFechar: function () { if (window.NX_ROUTER) window.NX_ROUTER.navigate('landing'); },
+          aoOutro: function (texto) {
+            window.NX_BRABUS_AGENTE.fechar();
+            window.NX_BRABUS_RESULTADOS_PAGE.render(outlet, { classico: true, pedido: texto });
+          }
+        });
+      }
       if (outlet) outlet.innerHTML = '<div class="nxPlaceholder"><p>Brabus Resultados aberto em tela cheia.</p><a class="nxDeferredHome" href="#/landing">Voltar para o início</a></div>';
       var raiz = document.createElement('div');
       raiz.className = 'brOverlay'; raiz.setAttribute('role', 'dialog'); raiz.setAttribute('aria-modal', 'true'); raiz.setAttribute('aria-label', 'Brabus Resultados');
@@ -3396,10 +3407,10 @@
       window.addEventListener('hashchange', aoTrocarRota);
       raiz.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !(aberta && aberta.tela && aberta.tela.voz && aberta.tela.voz.estado === 'ouvindo')) fecharTudo(true); });
       var tela = new Tela(raiz, Object.assign({ aoFechar: function () { fecharTudo(true); } }, opcoes || {}));
-      aberta.tela = tela; tela.montar();
+      aberta.tela = tela;       tela.montar();
+      if (opcoes && opcoes.pedido) tela.pedir({ texto: opcoes.pedido }, opcoes.pedido);
       if (window.NX_BR_ABRIR_MES) {
         window.NX_BR_ABRIR_MES = false;
-        tela.tocarResultadoMes();
       }
       window.NX_BR_ATUAL = tela;   // inspeção (tempos, fps) — sem dados além do que a tela já mostra
       return Promise.resolve();

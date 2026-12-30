@@ -194,9 +194,7 @@
       return;
     }
     if (routeId === 'como-foi-o-mes') {
-      // Endereço antigo: a apresentação do mês abre dentro do Brabus Resultados, só para MASTER.
-      var ctxMes = window.NX_AUTH_CORE.getContext();
-      window.NX_BR_ABRIR_MES = !!(ctxMes && ctxMes.isMaster === true);
+      // Endereço antigo: entra direto no Brabus Resultados.
       window.NX_ROUTER.navigate('resultado-mes');
       return;
     }

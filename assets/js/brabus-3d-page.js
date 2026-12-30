@@ -1,7 +1,7 @@
 /* Brabus Resultados 3D — "Como foi o mês?"
    Rota #/como-foi-o-mes, só MASTER. Os números vêm de NX_BRABUS_3D_DADOS
    (mesma base da Análise Geral). A cena 3D é o protótipo aprovado, em
-   assets/js/brabus-3d/app.js, carregado só quando a tela abre. */
+   assets/js/brabus-3d/filme.js, carregado só quando a tela abre. */
 (function () {
   'use strict';
 
@@ -11,7 +11,7 @@
   // import() exige URL, não um especificador solto. A base é a pasta do portal
   // (GitHub Pages serve em /portal-fi-v2-homolog/), nunca a raiz do domínio.
   function urlDoApp() {
-    return new URL('assets/js/brabus-3d/app.js', document.baseURI).href;
+    return new URL('assets/js/brabus-3d/filme.js', document.baseURI).href;
   }
 
   function esc(s) {
