@@ -255,10 +255,10 @@ export async function criarPalco(canvas, opcoes) {
     fCar[3 * i + 1] = FLOOR_Y + (car.pos[3 * i + 1] - FLOOR_Y) * CAR_SCALE;
     fCar[3 * i + 2] = car.pos[3 * i + 2] * CAR_SCALE;
     const arm = i % 3;
-    const radius = 0.8 + Math.pow(rng(), 0.7) * 10.4;
-    const angle = (arm * Math.PI * 2) / 3 + radius * 0.62 + (rng() - 0.5) * 0.7;
+    const radius = 0.28 + Math.pow(rng(), 0.52) * 6.4;
+    const angle = (arm * Math.PI * 2) / 3 + radius * 1.05 + (rng() - 0.5) * 0.38;
     fGalaxy[3 * i] = Math.cos(angle) * radius;
-    fGalaxy[3 * i + 1] = 0.9 + (rng() - 0.5) * (2.4 * Math.exp(-radius * 0.13) + 0.4);
+    fGalaxy[3 * i + 1] = 1.15 + (rng() - 0.5) * (2.8 * Math.exp(-radius * 0.22) + 0.7);
     fGalaxy[3 * i + 2] = Math.sin(angle) * radius;
     fChart[3 * i] = fCar[3 * i];
     fChart[3 * i + 1] = fCar[3 * i + 1];
@@ -292,7 +292,13 @@ export async function criarPalco(canvas, opcoes) {
     uniform float uPointScale; uniform float uReflect;
     varying vec3 vColor; varying float vAlpha; varying float vGlow;
     vec3 stagePos(float st){
-      if (st < 0.5) { float a = uTime * 0.34; float c = cos(a), s = sin(a); return vec3(aGalaxy.x*c - aGalaxy.z*s, aGalaxy.y, aGalaxy.x*s + aGalaxy.z*c); }
+      if (st < 0.5) {
+        float r = length(aGalaxy.xz);
+        float a = uTime * (0.78 + 0.95 / max(r, 0.35));
+        float c = cos(a), s = sin(a);
+        float y = aGalaxy.y + sin(uTime * 2.1 + aRand * 18.0) * 0.16;
+        return vec3(aGalaxy.x*c - aGalaxy.z*s, y, aGalaxy.x*s + aGalaxy.z*c);
+      }
       if (st < 1.5) return position;
       return aChart;
     }
@@ -325,16 +331,18 @@ export async function criarPalco(canvas, opcoes) {
       else if (aMeta.x > 5.5 && aMeta.x < 6.5) { carCol = vec3(0.48, 0.54, 0.64) * shade; glow = 0.35; }
       else if (aMeta.x > 6.5 && aMeta.x < 7.5) { carCol = vec3(1.00, 0.44, 0.50) * shade; glow = 0.86; }
       else if (aMeta.x > 7.5) { carCol = vec3(0.22, 0.26, 0.34); glow = 0.20; }
-      vec3 galCol = mix(vec3(0.64, 0.78, 1.0), vec3(1.0, 0.22, 0.32), step(0.64, aRand));
+      vec3 galCol = mix(vec3(0.72, 0.86, 1.0), vec3(1.0, 0.28, 0.38), step(0.58, aRand));
       vec3 cFrom = uFrom < 0.5 ? galCol : (uFrom < 1.5 ? carCol : aChartCol);
       vec3 cTo = uTo < 0.5 ? galCol : (uTo < 1.5 ? carCol : aChartCol);
-      vColor = mix(cFrom, cTo, eT) + vec3(0.28, 0.10, 0.12) * arc;
-      vGlow = mix(uFrom < 1.5 ? glow : 0.84, uTo < 1.5 ? glow : 0.88, eT) + arc * 0.42;
+      float gal = (uFrom < 0.5 && uTo < 0.5) ? 1.0 : 0.0;
+      vColor = mix(cFrom, cTo, eT) + vec3(0.28, 0.10, 0.12) * arc + vec3(0.18, 0.08, 0.10) * gal;
+      vGlow = mix(uFrom < 1.5 ? glow : 0.84, uTo < 1.5 ? glow : 0.88, eT) + arc * 0.42 + gal * 0.85;
       vec4 mv = modelViewMatrix * vec4(pos, 1.0);
       gl_Position = projectionMatrix * mv;
       float chartBoost = (uTo > 1.5 || uFrom > 1.5) ? 1.12 : 1.0;
-      float base = (1.30 + aMeta.y * 0.40) * uPointScale * chartBoost;
-      gl_PointSize = clamp(base * uPixelRatio * (17.4 / max(1.6, -mv.z)), 1.2, 12.5);
+      float galBoost = gal > 0.5 ? 2.05 : ((uTo < 0.5 || uFrom < 0.5) ? 1.45 : 1.0);
+      float base = (1.30 + aMeta.y * 0.40) * uPointScale * chartBoost * galBoost;
+      gl_PointSize = clamp(base * uPixelRatio * (17.4 / max(1.6, -mv.z)), 1.2, gal > 0.5 ? 16.0 : 12.5);
       vAlpha = uReflect > 0.5 ? 0.22 : 0.94;
     }`;
   const frag = `
@@ -390,7 +398,8 @@ export async function criarPalco(canvas, opcoes) {
     compMat.uniforms.uBloom.value = portrait() ? 0.56 : 0.78;
     if (cenaAtual) {
       cameraDaCena((cenaAtual && cenaAtual.forma) || 'resumo');
-      if ((cenaAtual.forma || 'resumo') !== 'resumo') montarGrafico(cenaAtual);
+      const formaAgora = cenaAtual.forma || 'resumo';
+      if (formaAgora !== 'resumo' && formaAgora !== 'galaxia') montarGrafico(cenaAtual);
     }
   }
   tamanho();
@@ -422,7 +431,7 @@ export async function criarPalco(canvas, opcoes) {
     const p = portrait();
     const n = itens.length;
     const max = Math.max.apply(null, itens.map((t) => Math.abs(Number(t.valor) || 0))) || 1;
-    const maxH = p ? 3.05 : 4.85;
+    const maxH = p ? 3.05 : (n > 4 ? 3.85 : 4.85);
     const minH = p ? 1.62 : 1.78;
     const span = p ? (n > 4 ? 3.15 : n > 2 ? 2.85 : 2.15) : (n > 4 ? 6.55 : n > 2 ? 5.75 : 3.35);
     const gap = n === 1 ? 0 : span / (n - 1);
@@ -621,7 +630,7 @@ export async function criarPalco(canvas, opcoes) {
       (leg ? leg.top - canvasBox.top : h) - 12,
       (cenas ? cenas.top - canvasBox.top : h) - 10
     );
-    const leftSafe = p ? 10 : Math.max(16, (hud ? hud.right : (hero ? hero.right : 320)) - canvasBox.left + 16);
+    const leftSafe = p ? 10 : Math.max(16, Math.max(hud ? hud.right : 0, hero ? hero.right : 0) - canvasBox.left + 18);
     const rightSafe = p ? w - 10 : w - 14;
     const heroBox = hero ? {
       left: hero.left - canvasBox.left,
@@ -641,6 +650,9 @@ export async function criarPalco(canvas, opcoes) {
         el,
         sx: (v.x * 0.5 + 0.5) * w,
         sy: (-v.y * 0.5 + 0.5) * h,
+        tx: (v.x * 0.5 + 0.5) * w,
+        ty: (-v.y * 0.5 + 0.5) * h,
+        hero: !!lb.hero,
         ponte: !!lb.ponte,
         degrau: !!lb.degrau
       });
@@ -652,7 +664,10 @@ export async function criarPalco(canvas, opcoes) {
       rw: n.el.offsetWidth || 84,
       rh: n.el.offsetHeight || 42,
       ponte: n.ponte,
-      degrau: n.degrau
+      degrau: n.degrau,
+      tx: n.tx,
+      ty: n.ty,
+      hero: n.hero
     }));
     placed.sort((a, b) => a.sx - b.sx);
     const minSy = (n) => topSafe + n.rh * 1.18;
@@ -679,29 +694,56 @@ export async function criarPalco(canvas, opcoes) {
       cabe(n);
     });
     placed.forEach((n) => { n.ax = n.sx; n.ay = n.sy; });
-    if (p && placed.length >= 3) {
-      const rowH = Math.max.apply(null, placed.map((n) => n.rh)) + 8;
+    if (placed.length >= 4) {
+      const rowH = Math.max.apply(null, placed.map((n) => n.rh)) + 7;
       placed.forEach((n, i) => {
-        n.sy = n.ay - (i % 2) * rowH;
-        n.sx = n.ax;
+        n.sx = clamp(n.tx, leftSafe + n.rw / 2, rightSafe - n.rw / 2);
+        n.sy = n.ty - 6 - (i % 2) * rowH;
         cabe(n);
       });
-      for (let pass = 0; pass < 8; pass++) {
+      for (let pass = 0; pass < 10; pass++) {
+        let moved = false;
         for (let i = 0; i < placed.length; i++) {
           for (let j = i + 1; j < placed.length; j++) {
             const a = placed[i], b = placed[j];
-            const gapX = (a.rw + b.rw) / 2 + 6 - Math.abs(b.sx - a.sx);
-            const gapY = (a.rh + b.rh) / 2 + 6 - Math.abs(b.sy - a.sy);
+            const gapX = (a.rw + b.rw) / 2 + 5 - Math.abs(b.sx - a.sx);
+            const gapY = (a.rh + b.rh) / 2 + 5 - Math.abs(b.sy - a.sy);
             if (gapX <= 0 || gapY <= 0) continue;
             const upper = a.sy <= b.sy ? a : b;
-            upper.sy -= gapY + 2;
+            const floorSy = upper.ty - 6 - rowH * 2.05;
+            const next = Math.max(upper.sy - (gapY + 2), floorSy);
+            if (next < upper.sy - 0.4) { upper.sy = next; moved = true; }
+            else if (gapX > 0) {
+              const dir = a.tx <= b.tx ? -1 : 1;
+              a.sx = clamp(a.sx + dir * gapX * 0.35, leftSafe + a.rw / 2, rightSafe - a.rw / 2);
+              b.sx = clamp(b.sx - dir * gapX * 0.35, leftSafe + b.rw / 2, rightSafe - b.rw / 2);
+              moved = true;
+            }
           }
         }
-        placed.forEach((n) => {
-          n.sx = clamp(n.ax, leftSafe + n.rw / 2, rightSafe - n.rw / 2);
-          n.sy = Math.max(n.sy, n.ay - rowH * 2.15);
-          cabe(n);
-        });
+        placed.forEach(cabe);
+        if (!moved) break;
+      }
+      for (let pass = 0; pass < 8; pass++) {
+        let hit = false;
+        for (let i = 0; i < placed.length; i++) {
+          for (let j = i + 1; j < placed.length; j++) {
+            const a = placed[i], b = placed[j];
+            const gapX = (a.rw + b.rw) / 2 + 8 - Math.abs(b.sx - a.sx);
+            const gapY = (a.rh + b.rh) / 2 + 8 - Math.abs(b.sy - a.sy);
+            if (gapX <= 0 || gapY <= 0) continue;
+            hit = true;
+            const dir = a.tx <= b.tx ? -1 : 1;
+            a.sx = clamp(a.sx + dir * (gapX / 2 + 1), leftSafe + a.rw / 2, rightSafe - a.rw / 2);
+            b.sx = clamp(b.sx - dir * (gapX / 2 + 1), leftSafe + b.rw / 2, rightSafe - b.rw / 2);
+            if (Math.abs(b.sx - a.sx) < (a.rw + b.rw) / 2 + 6) {
+              const upper = a.sy <= b.sy ? a : b;
+              upper.sy -= gapY + 4;
+            }
+          }
+        }
+        placed.forEach(cabe);
+        if (!hit) break;
       }
     } else {
       for (let pass = 0; pass < 22; pass++) {
@@ -723,6 +765,21 @@ export async function criarPalco(canvas, opcoes) {
         }
         placed.forEach(cabe);
       }
+    }
+    if (placed.length >= 4) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'bcFios');
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      placed.forEach((n) => {
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', n.sx.toFixed(1));
+        line.setAttribute('y1', (n.sy - n.rh * 0.18).toFixed(1));
+        line.setAttribute('x2', n.tx.toFixed(1));
+        line.setAttribute('y2', n.ty.toFixed(1));
+        if (n.hero) line.setAttribute('class', 'is-hero');
+        svg.appendChild(line);
+      });
+      labelsEl.insertBefore(svg, labelsEl.firstChild);
     }
     placed.forEach((n) => {
       n.el.style.left = n.sx.toFixed(1) + 'px';
@@ -767,7 +824,8 @@ export async function criarPalco(canvas, opcoes) {
     renderer.setRenderTarget(rtBlurV);
     renderer.render(postScene, postCam);
     const bloomBase = portrait() ? 0.54 : 0.72;
-    compMat.uniforms.uBloom.value = bloomBase * (morph < 0.98 && to !== from ? 0.78 : 1);
+    const loading = to < 0.5 && from < 0.5;
+    compMat.uniforms.uBloom.value = loading ? bloomBase * 1.28 : bloomBase * (morph < 0.98 && to !== from ? 0.78 : 1);
     quad.material = compMat;
     compMat.uniforms.tScene.value = rtScene.texture;
     compMat.uniforms.tBloom.value = rtBlurV.texture;
@@ -782,8 +840,8 @@ export async function criarPalco(canvas, opcoes) {
     wantFov = p ? 48 : 40;
     if (forma === 'torres' || forma === 'composicao') {
       wantFov = p ? 40 : 38;
-      wantPos.set(p ? 0 : 0.55, p ? 2.35 : 2.55, p ? 16.4 : 10.4);
-      wantTgt.set(p ? 0 : 2.28, p ? 0.72 : 1.72, 0);
+      wantPos.set(p ? 0 : 0.55, p ? 2.35 : 2.35, p ? 16.4 : 11.2);
+      wantTgt.set(p ? 0 : 2.28, p ? 0.72 : 1.42, 0);
     } else if (forma === 'ponte') {
       wantFov = p ? 40 : 38;
       wantPos.set(p ? 0 : 0.45, p ? 2.35 : 2.65, p ? 16.8 : 11.4);
@@ -791,6 +849,10 @@ export async function criarPalco(canvas, opcoes) {
     } else if (forma === 'esferas') {
       wantPos.set(0.15, p ? 1.7 : 1.95, p ? 13.8 : 8.4);
       wantTgt.set(0, p ? 0.85 : 1.15, 0);
+    } else if (forma === 'galaxia') {
+      wantFov = p ? 46 : 44;
+      wantPos.set(0.08, p ? 2.55 : 2.85, p ? 10.6 : 8.2);
+      wantTgt.set(0, 1.18, 0);
     } else {
       wantFov = p ? 40 : 40;
       wantPos.set(p ? 0.02 : -0.55, p ? 1.72 : 1.58, p ? 17.6 : 8.2);
@@ -800,11 +862,11 @@ export async function criarPalco(canvas, opcoes) {
 
   return {
     carregando() {
-      cenaAtual = { forma: 'resumo' };
+      cenaAtual = { forma: 'galaxia' };
       labels = [];
       orbit.visible = false;
       floor.material.uniforms.uCity.value = 0;
-      cameraDaCena('resumo');
+      cameraDaCena('galaxia');
       irPara(0);
     },
     carro() {
