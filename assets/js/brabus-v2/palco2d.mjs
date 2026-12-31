@@ -269,8 +269,8 @@ export function criarPalco(canvas, opcoes) {
   function misturar(p) {
     for (let i = 0; i < TOTAL_PONTOS; i++) {
       const t = suave(limitar((p - atraso[i]) / 0.78, 0, 1));
-      // de carro para carro a origem e o destino são iguais: os pontos se abrem e voltam
-      const abre = rajada ? rajada * Math.sin(Math.PI * t) * (0.4 + 2.7 * atraso[i]) : 0, angulo = atraso[i] * 285;
+      // todo ponto faz um arco: quando a origem e o destino são iguais, a nuvem se abre e volta
+      const abre = rajada * Math.sin(Math.PI * t) * (0.4 + 2.7 * atraso[i]), angulo = atraso[i] * 285;
       atual.x[i] = de.x[i] + (para.x[i] - de.x[i]) * t + abre * Math.cos(angulo);
       atual.y[i] = de.y[i] + (para.y[i] - de.y[i]) * t + abre * Math.sin(angulo);
       atual.s[i] = de.s[i] + (para.s[i] - de.s[i]) * t;
@@ -301,8 +301,9 @@ export function criarPalco(canvas, opcoes) {
   const parar = () => { if (raf) g.cancelAnimationFrame(raf); raf = 0; };
   const copiar = (n) => ({ x: n.x.slice(), y: n.y.slice(), s: n.s.slice(), c: n.c.slice() });
 
-  /* repete: a cena de destino é a que já está na tela */
-  function irPara(ms, repete) {
+  /* O arco vale para toda transição, sem perguntar se a cena se repete: com a resposta em cache, carro() e grafico()
+     chegam antes de qualquer quadro, e os pontos ainda estão exatamente no destino. */
+  function irPara(ms) {
     if (morto) return;
     parar();
     // no celular o texto da resposta muda a altura do palco: mede antes de calcular
@@ -312,7 +313,7 @@ export function criarPalco(canvas, opcoes) {
     if (!ms || semMovimento()) { atual = a.nuvem; progresso = 1; desenhar(); seguir(); return; }
     // parte de onde os pontos estão agora, mesmo no meio de outro movimento
     de = copiar(atual); para = a.nuvem; duracao = ms; inicio = 0; progresso = 0;
-    rajada = repete ? Math.min(w, h) * 0.12 : 0;
+    rajada = Math.min(w, h) * 0.12;
     transicoes += 1;
     seguir();
   }
@@ -347,9 +348,8 @@ export function criarPalco(canvas, opcoes) {
   return {
     modo: 'leve',
     carro() {
-      const repete = cena.tipo === 'carro';
       cena = { tipo: 'carro' };
-      irPara(TEMPO.VOLTAR, repete);
+      irPara(TEMPO.VOLTAR);
     },
     grafico(forma, itens) {
       cena = { tipo: 'grafico', forma, itens: itens.slice() };

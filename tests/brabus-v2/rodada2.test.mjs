@@ -13,6 +13,7 @@ import { consultar, limparCache } from '../../assets/js/brabus-v2/consultar.mjs'
 import { montar } from '../../assets/js/brabus-v2/montar.mjs';
 import { criarVoz, CHAVE_PLAYER } from '../../assets/js/brabus-v2/voz.mjs';
 import { criarPalco, projetarCarro } from '../../assets/js/brabus-v2/palco3d.mjs';
+import { TOTAL_PONTOS, criarPalco as criarPalcoLeve } from '../../assets/js/brabus-v2/palco2d.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ler = (f) => fs.readFileSync(path.join(RAIZ, f), 'utf8');
@@ -52,8 +53,8 @@ const centavos = (a, b, onde) => assert.equal(Math.round(a * 100), Math.round(b 
 
 // ------------------------------------------------------------------ navegador de mentira
 
-/* DOM mínimo, relógio e fila de quadros. Os canvas não têm contexto: o palco leve roda toda a lógica, só não pinta. */
-function navegador(t) {
+/* DOM mínimo, relógio e fila de quadros. Sem `ctx2d`, os canvas não têm contexto: o palco leve roda toda a lógica, só não pinta. */
+function navegador(t, ctx2d = null) {
   const criados = [], fila = new Map();
   let id = 0, relogio = 1000;
   const no = (tag) => {
@@ -61,7 +62,7 @@ function navegador(t) {
       tag, className: '', textContent: '', value: '', style: {}, ouvintes: {}, atributos: {}, classList: { add() {}, remove() {} }, filhos: [],
       setAttribute(k, v) { n.atributos[k] = v; }, append(...f) { n.filhos.push(...f); }, appendChild(f) { n.filhos.push(f); }, prepend(f) { n.filhos.unshift(f); },
       replaceChildren(...f) { n.filhos = f; }, remove() {}, focus() {}, contains: () => true,
-      querySelectorAll: () => [], getContext: () => null, getBoundingClientRect: () => ({ width: 1200, height: 700 }),
+      querySelectorAll: () => [], getContext: (tipo) => (tipo === '2d' ? ctx2d : null), getBoundingClientRect: () => ({ width: 1200, height: 700 }),
       addEventListener(nome, f) { (n.ouvintes[nome] = n.ouvintes[nome] || new Set()).add(f); },
       removeEventListener(nome, f) { if (n.ouvintes[nome]) n.ouvintes[nome].delete(f); }
     };
@@ -317,6 +318,58 @@ test('cena: sem voz, anima a resposta e para; recusa volta ao carro animando', a
   v2.fechar(false);
 });
 
+/* Contexto 2D de mentira: guarda, quadro a quadro, o centro de cada ponto que foi de fato pintado. */
+function telaDeMentira() {
+  const quadros = [];
+  return { quadros, ctx: { setTransform() {}, clearRect() { quadros.push([]); }, fillRect(x, y, w, h) { quadros.at(-1).push([x + w / 2, y + h / 2]); } } };
+}
+const distancias = (a, b) => a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]));
+const media = (v) => v.reduce((s, x) => s + x, 0) / v.length;
+
+test('cena leve: pergunta repetida, em cache e sem voz, desloca de verdade os pontos na tela', async (t) => {
+  limparCache();
+  const { quadros, ctx } = telaDeMentira(), nav = navegador(t, ctx);
+  let consultas = 0;
+  const deps = dependencias(), { loadMetrics, loadModels } = deps.provider;
+  deps.provider = { loadMetrics: (i) => { consultas += 1; return loadMetrics(i); }, loadModels: (i) => { consultas += 1; return loadModels(i); } };
+  const v2 = abrir({ urlCarro: null, hoje: () => HOJE, deps, depsVoz: somDeMentira().deps });
+  for (const frase of ['como está o grupo', 'planos em dezembro']) {
+    await v2.perguntar(frase); await passar(); nav.correr(2000);
+    assert.equal(v2.animando(), false, frase); assert.equal(v2.falando(), false, frase);
+    const repouso = quadros.at(-1), feitas = consultas;
+    assert.equal(repouso.length, TOTAL_PONTOS); assert.ok(feitas > 0);
+    for (let vez = 0; vez < 2; vez++) {
+      quadros.length = 0;
+      await v2.perguntar(frase); await passar(); // nenhum quadro roda entre perguntar e responder: o pior caso
+      assert.equal(consultas, feitas, frase + ': veio do cache');
+      nav.correr(2000);
+      const porQuadro = quadros.map((q) => distancias(q, repouso));
+      const pico = porQuadro.reduce((m, d) => (media(d) > media(m) ? d : m));
+      assert.ok(media(pico) > 10, frase + ': deslocamento médio de ' + media(pico).toFixed(2) + ' px no pico');
+      assert.ok(pico.filter((d) => d > 1).length > TOTAL_PONTOS * 0.9, frase + ': quase todos os pontos se mexem');
+      assert.ok(porQuadro.filter((d) => media(d) > 1).length > 20, frase + ': o movimento dura, não é um salto');
+      assert.ok(Math.max(...porQuadro.at(-1)) < 0.01, frase + ': e o gráfico se refaz no mesmo lugar');
+      assert.equal(v2.animando(), false, frase); assert.equal(nav.fila.size, 0, frase);
+    }
+  }
+  v2.fechar(false);
+});
+
+test('cena leve: com prefers-reduced-motion, a repetição não desloca nada', (t) => {
+  const { quadros, ctx } = telaDeMentira(), nav = navegador(t, ctx), antes = globalThis.matchMedia;
+  globalThis.matchMedia = (q) => ({ matches: q === '(prefers-reduced-motion: reduce)' });
+  t.after(() => { globalThis.matchMedia = antes; });
+  const palco = criarPalcoLeve(globalThis.document.createElement('canvas'), { urlCarro: null });
+  const itens = [{ valor: 3, heroi: true }, { valor: 2 }];
+  palco.grafico('colunas', itens);
+  const repouso = quadros.at(-1);
+  quadros.length = 0;
+  palco.grafico('colunas', itens);
+  assert.equal(palco.animando(), false); assert.equal(nav.fila.size, 0);
+  assert.equal(quadros.length, 1); assert.equal(Math.max(...distancias(quadros[0], repouso)), 0);
+  palco.destruir();
+});
+
 /* three.js de mentira: guarda os uniforms e conta desenhos. */
 function tresDeMentira() {
   const c = { desenhos: 0 };
@@ -359,6 +412,31 @@ test('cena 3D: durante a fala só os uniforms mudam, sem refazer a geometria; mo
 
   const quieto = criarPalco(canvas(), { ...base, reduzido: true });
   quieto.definirFalando(true); assert.equal(quieto.animando(), false); quieto.destruir();
+});
+
+test('cena 3D: repetir o mesmo gráfico também desloca os pontos na tela', (t) => {
+  const nav = navegador(t), { THREE, c } = tresDeMentira(), N = 3000;
+  const b = fs.readFileSync(path.join(RAIZ, 'assets/js/br-pontos/carros/picape-1.bin'));
+  const picape = projetarCarro([b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)]);
+  const canvas = { getBoundingClientRect: () => ({ width: 1200, height: 700 }), addEventListener() {}, removeEventListener() {}, remove() {} };
+  const palco = criarPalco(canvas, { THREE, picape, total: N, baixar: () => new Promise(() => {}), reduzido: false });
+  const itens = [{ valor: 3, heroi: true }, { valor: 2 }], attr = c.pontos.geometry.attributes;
+  // a mesma perspectiva do vertex shader
+  const naTela = (pos) => Array.from({ length: N }, (_, i) => {
+    const e = c.u.uFoco.value / (c.u.uFoco.value - pos[i * 3 + 2]);
+    return [600 + (pos[i * 3] - 600) * e, 350 + (pos[i * 3 + 1] - 350) * e];
+  });
+  palco.grafico('colunas', itens); nav.correr(1500);
+  assert.equal(palco.animando(), false);
+  const repouso = naTela(attr.position.array);
+  palco.carro(); palco.grafico('colunas', itens); // como na resposta em cache: sem quadro entre as duas
+  assert.ok(Math.max(...distancias(naTela(attr.posA.array), repouso)) < 0.01, 'parte exatamente do destino');
+  nav.correr(450);
+  assert.ok(palco.progresso() > 0.4 && palco.progresso() < 0.6);
+  palco.grafico('colunas', itens); // interromper no meio grava em posA onde cada ponto estava
+  const d = distancias(naTela(attr.posA.array), repouso);
+  assert.ok(media(d) > 10, 'deslocamento médio de ' + media(d).toFixed(2) + ' px');
+  palco.destruir();
 });
 
 // ------------------------------------------------------------------ 3. a resposta completa
