@@ -3389,9 +3389,12 @@
     render: function (outlet, opcoes) {
       fecharTudo(false);
       var ctxAbrir = window.NX_AUTH_CORE && window.NX_AUTH_CORE.getContext();
-      // v2 em teste: só com ?brv2=1 ou #/resultado-mes?v2=1, e só MASTER. Sem o parâmetro, segue tudo como antes.
-      if (ctxAbrir && ctxAbrir.isMaster === true && window.NX_BRABUS_V2 && window.NX_BRABUS_V2.ativo() &&
-          /[?&](brv2|v2)=1\b/.test(location.search + '&' + location.hash) && !(opcoes && opcoes.classico)) {
+      // MASTER em homologação ou no desenvolvimento local: sempre a v2, que abre calada. A versão original responde e fala
+      // sozinha ao abrir, então não entra nem se a v2 falhar: o erro sobe e o portal mostra o aviso dele.
+      var ambiente = window.NX_ENVIRONMENT && window.NX_ENVIRONMENT.name;
+      if (ctxAbrir && ctxAbrir.isMaster === true && !(opcoes && opcoes.classico) &&
+          (ambiente === 'AUTHORIZED_HOMOLOGATION' || ambiente === 'LOCAL_DEV')) {
+        if (!window.NX_BRABUS_V2) return Promise.reject(new Error('O Brabus Resultados não carregou.'));
         if (outlet) outlet.innerHTML = '<div class="nxPlaceholder"><p>Brabus Resultados aberto em tela cheia.</p><a class="nxDeferredHome" href="#/landing">Voltar para o início</a></div>';
         return window.NX_BRABUS_V2.abrir({
           aoFechar: function () { if (window.NX_ROUTER) window.NX_ROUTER.navigate('landing'); }

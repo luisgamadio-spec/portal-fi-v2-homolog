@@ -354,8 +354,11 @@ await cenario('v1 abre com a v2 falando', {}, async (p, conferir) => {
   conferir((await tocando(p)).every((f) => f.acao === 'falar'), 'a v1 tocou com a v2 aberta');
 });
 
+// Desde a rodada 4 a rota do MASTER abre a v2; aqui a versão original é chamada direto, só para medir o encontro das duas.
+const abrirV1 = (p) => p.page.evaluate(() => { window.NX_BRABUS_AGENTE.abrir({}); });
+
 await cenario('v1 narrando quando a v2 abre', { abrir: false }, async (p, conferir) => {
-  await abrirRota(p, '#/resultado-mes');
+  await abrirV1(p);
   await falando(p);
   conferir((await tocando(p))[0].acao === 'narrar', 'sem a v2, a v1 narra como sempre');
   await abrirRota(p);
@@ -365,7 +368,7 @@ await cenario('v1 narrando quando a v2 abre', { abrir: false }, async (p, confer
 
 await cenario('narração da v1 a caminho quando a v2 abre', { abrir: false }, async (p, conferir) => {
   p.segurarFala = true;
-  await abrirRota(p, '#/resultado-mes');
+  await abrirV1(p);
   await ate(() => p.falas.length === 1, 'pedido de narração da v1');
   await abrirRota(p);
   p.segurarFala = false;

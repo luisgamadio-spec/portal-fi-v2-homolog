@@ -26,9 +26,58 @@ test('CSS da v2: sem !important, sem backdrop-filter e tudo sob #bv2Raiz', () =>
   assert.ok(!css.includes('!important'));
   assert.ok(!css.includes('backdrop-filter'));
   assert.ok(ler(V2 + 'controlador.mjs').includes("id: 'bv2Raiz'"));
-  const vermelhos = css.split('\n').filter((l) => /ff253a|var\(--acao\)/.test(l));
-  assert.equal(vermelhos.length, 2, 'a cor de ação só é definida uma vez e usada em Perguntar');
-  assert.ok(vermelhos.some((l) => l.includes('.bv2Enviar')));
+});
+
+/* Toda cor da folha passa por aqui: hexadecimal, rgb(), hsl() e as vermelhas com nome. Notação que o teste não sabe ler reprova. */
+function ehVermelho(cor) {
+  if (!/^(#|rgb|hsl)/.test(cor)) return true; // as com nome só entram na busca quando são vermelhas
+  let r, g, b;
+  if (cor[0] === '#') {
+    const h = cor.length < 6 ? [...cor.slice(1)].map((d) => d + d).join('') : cor.slice(1);
+    [r, g, b] = [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16));
+  } else {
+    const n = (cor.match(/-?[\d.]+/g) || []).map(Number);
+    assert.ok(n.length >= 3 && !/var\(/.test(cor), 'cor que o teste não sabe ler: ' + cor);
+    if (/^hsl/.test(cor)) return n[1] > 20 && n[2] > 10 && n[2] < 95 && ((n[0] % 360 + 360) % 360 <= 20 || (n[0] % 360 + 360) % 360 >= 335);
+    [r, g, b] = n;
+  }
+  return r > g * 1.5 && r > b * 1.5 && r - Math.max(g, b) > 40 && g - b < (r - b) / 3; // o âmbar tem verde demais para passar
+}
+const CORES = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\([^)]*\)|(?<![\w-])(?:red|darkred|crimson|firebrick|tomato|orangered|indianred|maroon)(?![\w-])/gi;
+
+/* Cada declaração que pinta de vermelho, direto ou por variável (inclusive variável que aponta para outra). */
+function usosDeVermelho(css) {
+  const limpo = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/\b(?:hwb|lab|lch|oklab|oklch|color|color-mix)\(/i.test(limpo), 'notação de cor que o teste não sabe ler');
+  const declaracoes = [...limpo.matchAll(/([^{};]+)\{([^{}]*)\}/g)].flatMap(([, seletor, corpo]) => corpo.split(';').filter((d) => d.includes(':')).map((d) => {
+    const k = d.indexOf(':');
+    return { seletor: seletor.trim(), nome: d.slice(0, k).trim(), valor: d.slice(k + 1).trim() };
+  }));
+  const variaveis = new Set();
+  const vermelha = ({ valor }) => (valor.match(CORES) || []).some((c) => ehVermelho(c.toLowerCase()))
+    || [...valor.matchAll(/var\(\s*(--[\w-]+)/g)].some((m) => variaveis.has(m[1]));
+  for (let antes = -1; antes !== variaveis.size;) {
+    antes = variaveis.size;
+    declaracoes.filter((d) => d.nome.startsWith('--') && vermelha(d)).forEach((d) => variaveis.add(d.nome));
+  }
+  return declaracoes.filter(vermelha).map((d) => d.seletor + ' | ' + d.nome);
+}
+
+test('CSS da v2: vermelho só na definição de --acao e no fundo do Perguntar, contando cada uso', () => {
+  const css = ler('assets/css/brabus-v2.css');
+  const esperado = ['#bv2Raiz | --acao', '#bv2Raiz .bv2Enviar | background'];
+  assert.deepEqual(usosDeVermelho(css), esperado);
+  assert.match(css, /#bv2Raiz :focus-visible\{outline:2px solid var\(--foco\);outline-offset:2px\}/, 'o foco continua visível');
+
+  // o próprio teste pega as recaídas, mesmo na mesma linha ou por outra variável
+  const foco = '--foco:var(--texto);';
+  assert.ok(css.includes(foco));
+  for (const cor of ['#ee4b57', '#EE4B57', '#e33', 'var(--acao)', 'rgb(238,75,87)', 'hsl(356 83% 61%)', 'crimson']) {
+    assert.ok(usosDeVermelho(css.replace(foco, '--foco:' + cor + ';')).includes('#bv2Raiz | --foco'), cor);
+  }
+  for (const regra of ['#bv2Raiz .bv2Mic:hover{color:var(--acao)}', '#bv2Raiz :is(.bv2Enviar,.bv2Sugestao){color:#ff253a}', '@media (max-width:9px){#bv2Raiz .bv2Campo{border:1px solid var(--acao)}}']) {
+    assert.equal(usosDeVermelho(css + regra).length, esperado.length + 1, regra);
+  }
 });
 
 test('index.html não carrega o CSS, o three.js nem outro arquivo da v2 além da entrada', () => {
@@ -44,7 +93,7 @@ test('index.html não carrega o CSS, o three.js nem outro arquivo da v2 além da
 });
 
 /* ambiente: o objeto NX_ENVIRONMENT inteiro; null = o guard não carregou. */
-function abrirEntrada({ busca = '?brv2=1', master = true, ambiente = { name: 'AUTHORIZED_HOMOLOGATION' } }) {
+function abrirEntrada({ busca = '', master = true, ambiente = { name: 'AUTHORIZED_HOMOLOGATION' } }) {
   const links = [];
   const janela = {
     location: { search: busca, hash: '#/resultado-mes' }, URL, Promise, Object, Error,
@@ -63,7 +112,7 @@ test('entrada: só abre em homologação ou desenvolvimento local; qualquer outr
   const guard = ler('assets/js/environment-guard.js');
   for (const name of ['AUTHORIZED_HOMOLOGATION', 'LOCAL_DEV']) {
     assert.ok(guard.includes("'" + name + "'"), name + ' existe no environment-guard');
-    assert.equal(abrirEntrada({ ambiente: { name } }).v2.ativo(), true, name);
+    for (const busca of ['', '?brv2=1', '?v2=1']) assert.equal(abrirEntrada({ busca, ambiente: { name } }).v2.ativo(), true, name + ' ' + busca);
     assert.equal(abrirEntrada({ ambiente: { name }, master: false }).v2.ativo(), false, name + ' sem MASTER');
   }
   const bloqueados = [null, {}, { name: undefined }, { name: '' }, { name: 'UNKNOWN_HOST' }, { name: 'HOMOLOG' }, { name: 'local_dev' }, { name: 'AUTHORIZED_PRODUCTION' }];
@@ -76,7 +125,7 @@ test('entrada: só abre em homologação ou desenvolvimento local; qualquer outr
 });
 
 test('entrada: o CSS só entra com a v2 ativa e sai quando ela fecha', async () => {
-  for (const caso of [{ busca: '' }, { master: false }, { ambiente: { name: 'AUTHORIZED_PRODUCTION' } }]) {
+  for (const caso of [{ master: false }, { busca: '?v2=1', master: false }, { busca: '?v2=1', ambiente: { name: 'AUTHORIZED_PRODUCTION' } }, { ambiente: { name: 'AUTHORIZED_PRODUCTION' } }]) {
     const { v2, links } = abrirEntrada(caso);
     assert.equal(links.length, 0);
     await assert.rejects(v2.abrir());
@@ -309,7 +358,7 @@ test('vermelho Brabus só no carro: nenhum ponto do gráfico é vermelho, no pal
       assert.ok(nuvem.s.every((s) => s > 0), 'todos os pontos têm lugar no gráfico');
       const cores = medidas.barras.map((b) => TONS_CSS[b.tom].match(/\d+/g).map(Number));
       assert.ok(Math.min(...cores[0]) >= 240, 'herói em prata claro');
-      cores.slice(1).forEach(([r, g, b]) => assert.ok(b > g && g > r && r < 200, 'demais em cinza-azulado'));
+      cores.slice(1).forEach(([r, g, b]) => assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 8 && r < 200, 'demais em cinza neutro'));
     }
   }
 

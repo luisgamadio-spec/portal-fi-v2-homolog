@@ -1,6 +1,6 @@
 /* Brabus Resultados v2 — palco leve em Canvas 2D (sem three.js).
    Os mesmos ~3.200 pontos são o carro e são o gráfico: eles viajam, nunca somem.
-   Vermelho Brabus só no carro. No gráfico, o herói é prata claro e o resto é cinza-azulado.
+   Vermelho Brabus só no carro. No gráfico, o herói é prata claro e o resto é cinza neutro, como no portal.
    Toda resposta se anima, mesmo a que termina na mesma cena, e enquanto a voz fala a cena continua viva.
    Em repouso e em silêncio o palco não desenha: não existe requestAnimationFrame. */
 export const TOTAL_PONTOS = 3200;
@@ -9,8 +9,8 @@ export const TEMPO = Object.freeze({ VOLTAR: 600, GRAFICO: 900 });
 // Cores em [r, g, b, a]. As do carro vão da sombra à luz.
 export const VERMELHO = [255, 37, 58, 1]; // #ff253a
 export const CARRO =[[92, 12, 26, 0.85], [150, 20, 38, 0.92], [205, 28, 48, 0.96], VERMELHO];
-const TONS = [[244, 247, 252, 0.96], [159, 180, 212, 0.9], [101, 130, 174, 0.88], [78, 100, 136, 0.88], [58, 77, 108, 0.9]];
-const BASE = [84, 100, 128, 0.7];
+const TONS = [[240, 241, 242, 0.96], [171, 173, 177, 0.9], [128, 130, 134, 0.88], [98, 100, 104, 0.88], [72, 74, 78, 0.9]];
+const BASE = [104, 106, 110, 0.7];
 export const TONS_CSS = TONS.map((c) => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')');
 
 export function sorteio(semente) {
@@ -202,7 +202,7 @@ function nuvemDoCarro(pts, w, h) {
   pts.forEach((p) => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
   const escala = Math.min(w * 0.86 / (x1 - x0), h * 0.74 / (y1 - y0));
   const cx = w / 2 - (x0 + x1) / 2 * escala, cy = h * 0.52 + (y0 + y1) / 2 * escala;
-  const s = limitar(escala * 0.017, 1.3, 3.4);
+  const s = limitar(escala * 0.017, 1.3, 6);
   pts.forEach((p, i) => por(nuvem, i, cx + p[0] * escala, cy - p[1] * escala, s, CARRO[p[2]]));
   return nuvem;
 }

@@ -4,14 +4,14 @@
    do palco leve (medirGrafico), então os rótulos em DOM servem aos dois sem mudança.
    Toda resposta se anima e, enquanto a voz fala, a cena segue viva: só três uniforms mudam por quadro, sem mexer
    na geometria. Em repouso e em silêncio não existe requestAnimationFrame. Ao fechar, o contexto WebGL é devolvido. */
-import { CARRO, TEMPO, criarVida, limitar, medirGrafico, nuvemDoGrafico, sorteio, suave } from './palco2d.mjs?v=20261231v8';
-import { criarMedidorFps } from './modo.mjs?v=20261231v8';
+import { CARRO, TEMPO, criarVida, limitar, medirGrafico, nuvemDoGrafico, sorteio, suave } from './palco2d.mjs?v=20261231v10';
+import { criarMedidorFps } from './modo.mjs?v=20261231v10';
 
 const TRES = '../vendor/three-0.160.0/three.module.min.js';
 const PONTOS_CELULAR = 24000;      // só o arquivo -1
 const DPR_MAX = 1.5;
 const DISTANCIA = 9;               // câmera, em unidades do carro
-const FUNDO = 0x070a11;            // o mesmo --fundo do CSS: canvas opaco compõe mais rápido
+const FUNDO = 0x0a0a0a;            // o mesmo --fundo do CSS: canvas opaco compõe mais rápido
 const FAROL = [255, 232, 228, 1];
 const GIRO_SAIDA = 0.55, GIRO_CHEGADA = 0.7; // o carro gira enquanto se desfaz e enquanto se forma
 

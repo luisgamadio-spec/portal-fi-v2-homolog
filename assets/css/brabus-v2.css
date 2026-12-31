@@ -1,6 +1,6 @@
-/* Brabus Resultados v2. Três faixas em grade (topo, meio, doca) e, no meio, duas
-   colunas: a resposta executiva à esquerda e o palco à direita. Nada flutua por cima
-   de botão; sobre o palco, só os rótulos do gráfico e o aviso de carregamento. Vermelho Brabus só no botão Perguntar; no palco, só no carro.
+/* Brabus Resultados v2, no desenho do portal: fundo neutro, linhas finas, cantos de 3px em controles e 6px em blocos.
+   As cores repetem design-tokens.css. Três faixas em grade (topo, meio, doca). Na abertura o palco ocupa a largura toda;
+   com pergunta, a resposta executiva fica à esquerda e o palco à direita. Nada flutua por cima de botão; sobre o palco, só os rótulos do gráfico e o aviso de carregamento. Vermelho Brabus só no botão Perguntar; no palco, só no carro.
    Subindo é verde, caindo e atenção são âmbar. Sem desfoque sobre o canvas.
    Carregado por entrada.js só com a v2 aberta. Tudo vive sob #bv2Raiz: a base usa
    :where (peso do id e nada mais) e cada componente soma uma classe, então vence
@@ -10,7 +10,7 @@
 @font-face{font-family:"Titillium Web";src:url("./vendor/fontes-lab/titillium-web-700.woff2") format("woff2");font-weight:700;font-display:swap}
 
 body.bv2Aberto{overflow:hidden}
-#bv2Raiz{--fundo:#070a11;--texto:#f4f7fc;--suave:#a9b7cc;--rotulo:#c5d0e0;--bloco:rgba(169,183,204,.07);--linha:rgba(169,183,204,.24);--sobe:#6fd3a0;--atencao:#f0b35a;--acao:#ff253a;
+#bv2Raiz{--fundo:#0a0a0a;--bloco:#111111;--bloco-2:#161616;--texto:#eef0f1;--suave:#9a9da2;--mudo:#808080;--linha:rgba(255,255,255,.085);--linha-forte:rgba(255,255,255,.16);--sobe:#57b98a;--atencao:#dba648;--acao:#ee4b57;--foco:var(--texto);--lado:clamp(16px,1.7vw,40px);
   position:fixed;inset:0;z-index:9400;box-sizing:border-box;background:var(--fundo);color:var(--texto);font-family:"Titillium Web",system-ui,sans-serif;font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased}
 #bv2Raiz :where(*){box-sizing:border-box}
 #bv2Raiz :where(p,h1,h2,dl,dd,ol,ul){margin:0;padding:0}
@@ -19,27 +19,30 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz :where(button,input){font:inherit;color:inherit}
 #bv2Raiz :where(button){cursor:pointer}
 #bv2Raiz :where(svg){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#bv2Raiz :focus-visible{outline:2px solid var(--texto);outline-offset:2px}
+#bv2Raiz :focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 #bv2Raiz .bv2SoLeitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#bv2Raiz .bv2App{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;height:100%;height:100dvh;max-width:3200px;margin:0 auto;
-  padding:max(18px,env(safe-area-inset-top)) max(32px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(32px,env(safe-area-inset-left));gap:16px}
+#bv2Raiz .bv2App{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;height:100%;height:100dvh}
+#bv2Raiz :is(.bv2Topo,.bv2Meio,.bv2Doca){padding-left:max(var(--lado),env(safe-area-inset-left));padding-right:max(var(--lado),env(safe-area-inset-right))}
 
-#bv2Raiz .bv2Topo{display:flex;justify-content:space-between;align-items:center;gap:16px}
-#bv2Raiz .bv2Marca{font-weight:700;font-size:18px}
+#bv2Raiz .bv2Topo{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;min-height:52px;padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--linha)}
+#bv2Raiz .bv2Marca{font-weight:600;font-size:16px}
 #bv2Raiz .bv2Acoes{display:flex;gap:8px}
-#bv2Raiz .bv2Botao{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--linha);border-radius:10px;background:transparent;white-space:nowrap}
-#bv2Raiz .bv2Ouvir,#bv2Raiz .bv2Leve{color:var(--suave)}
+#bv2Raiz .bv2Botao{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid var(--linha-forte);border-radius:3px;background:none;color:var(--suave);font-size:13px;white-space:nowrap}
+#bv2Raiz .bv2Botao svg{width:16px;height:16px}
 
-#bv2Raiz .bv2Meio{display:grid;grid-template-columns:minmax(400px,10fr) minmax(0,11fr);gap:clamp(24px,2.2vw,64px);min-height:0}
+#bv2Raiz .bv2Meio{display:grid;grid-template-columns:minmax(400px,10fr) minmax(0,11fr);gap:clamp(24px,2.2vw,64px);min-height:0;padding-top:16px;padding-bottom:16px}
+/* abertura: só o carro. O painel, vazio, continua no lugar para o leitor de tela anunciar a primeira resposta */
+#bv2Raiz:is([data-estado=ABRINDO],[data-estado=PRONTO]) .bv2Meio{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#bv2Raiz:is([data-estado=ABRINDO],[data-estado=PRONTO]) .bv2Painel{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
 #bv2Raiz .bv2Painel{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:clamp(16px,1.9vh,28px);align-self:center;min-width:0;max-height:100%;padding:2px 14px 2px 2px;
-  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(169,183,204,.4) transparent}
+  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
 #bv2Raiz .bv2Painel:focus-visible{outline-offset:-2px}
 #bv2Raiz .bv2Titulo{color:var(--suave);font-size:18px;font-weight:400;line-height:1.35;overflow-wrap:anywhere}
 #bv2Raiz .bv2Mensagem{font-size:clamp(26px,2.3vw,42px);font-weight:600;line-height:1.2;text-wrap:balance;max-width:24ch}
 
 /* a mensagem principal */
-#bv2Raiz .bv2HeroiRotulo{margin-top:12px;font-size:20px}
-#bv2Raiz .bv2Heroi{font-size:clamp(45px,4.2vw,100px);font-weight:700;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
+#bv2Raiz .bv2HeroiRotulo{margin-top:12px;color:var(--suave);font-size:14px;font-weight:600;letter-spacing:.07em;text-transform:uppercase}
+#bv2Raiz .bv2Heroi{font-size:clamp(42px,3.6vw,88px);font-weight:600;line-height:1.05;letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bv2Raiz .bv2Variacao{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:8px;font-size:clamp(19px,1.25vw,28px)}
 #bv2Raiz .bv2VariacaoValor{font-weight:600}
 #bv2Raiz .bv2VariacaoContra{color:var(--suave)}
@@ -51,82 +54,83 @@ body.bv2Aberto{overflow:hidden}
 
 /* cada bloco parte da largura do conteúdo: um valor em milhões ganha espaço em vez de vazar */
 #bv2Raiz .bv2Kpis{display:flex;flex-wrap:wrap;gap:12px}
-#bv2Raiz .bv2Kpi{flex:1 1 auto;min-width:130px;padding:12px 16px;border-radius:14px;background:var(--bloco)}
-#bv2Raiz .bv2Kpi dt{color:var(--rotulo);font-size:15px}
+#bv2Raiz .bv2Kpi{flex:1 1 auto;min-width:130px;padding:12px 16px;border:1px solid var(--linha);border-radius:6px;background:var(--bloco)}
+#bv2Raiz .bv2Kpi dt{color:var(--suave);font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase}
 #bv2Raiz .bv2KpiValor{display:grid;justify-items:start}
 #bv2Raiz .bv2KpiValor strong{font-size:clamp(23px,1.5vw,38px);font-weight:600;line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bv2Raiz .bv2KpiVariacao{font-size:16px}
 
 #bv2Raiz .bv2Alertas{display:grid;gap:6px}
 #bv2Raiz .bv2Alerta{display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;font-size:17px;line-height:1.35}
-#bv2Raiz .bv2Alerta::before{content:"";width:8px;height:8px;margin-top:.45em;border-radius:50%;background:var(--texto)}
+#bv2Raiz .bv2Alerta::before{content:"";width:6px;height:6px;margin-top:.5em;border-radius:1px;background:var(--texto)}
 #bv2Raiz .bv2Alerta.atencao::before{background:var(--atencao)}
 
 #bv2Raiz .bv2Subtitulo{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin-bottom:8px;font-size:17px;font-weight:600}
 #bv2Raiz .bv2Subtitulo span{color:var(--suave);font-size:15px;font-weight:400}
 
 #bv2Raiz .bv2Meses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.5vw,40px)}
-#bv2Raiz .bv2Mes{min-width:0;padding-top:10px;border-top:2px solid var(--linha);color:var(--suave);font-size:15px}
+#bv2Raiz .bv2Mes{min-width:0;padding-top:10px;border-top:1px solid var(--linha-forte);color:var(--suave);font-size:15px}
 #bv2Raiz .bv2Mes.atual{border-top-color:var(--texto)}
-#bv2Raiz .bv2MesNome{display:flex;gap:8px;color:var(--rotulo);font-size:16px}
+#bv2Raiz .bv2MesNome{display:flex;gap:8px;color:var(--suave);font-size:13px;font-weight:600;letter-spacing:.07em;text-transform:uppercase}
 #bv2Raiz .bv2MesValor{display:block;margin:2px 0 4px;color:var(--texto);font-size:clamp(19px,1.3vw,34px);font-weight:600;line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* o detalhamento em cartões: nome e valor grandes, a variação logo abaixo do valor e uma barra fina de proporção */
 #bv2Raiz .bv2Detalhes{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(18px,2vh,30px)}
 #bv2Raiz .bv2Detalhe{min-width:0}
 #bv2Raiz .bv2Linhas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
-#bv2Raiz .bv2Linha{min-width:0;padding:12px 16px;border-radius:14px;background:var(--bloco)}
-#bv2Raiz .bv2Linha.destaque{background:rgba(169,183,204,.15)}
+#bv2Raiz .bv2Linha{min-width:0;padding:12px 16px;border:1px solid var(--linha);border-radius:6px;background:var(--bloco)}
+#bv2Raiz .bv2Linha.destaque{border-color:var(--linha-forte);background:var(--bloco-2)}
 #bv2Raiz .bv2LinhaTopo,#bv2Raiz .bv2LinhaPe{display:flex;justify-content:space-between;align-items:baseline;gap:2px 10px}
 #bv2Raiz .bv2LinhaTopo{flex-wrap:wrap;font-size:19px;line-height:1.3}
 #bv2Raiz .bv2LinhaNome{min-width:0;font-weight:600;overflow-wrap:anywhere}
 #bv2Raiz .bv2LinhaTopo strong{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-#bv2Raiz .bv2LinhaPe{margin-top:2px;color:var(--rotulo);font-size:15px;line-height:1.4}
+#bv2Raiz .bv2LinhaPe{margin-top:2px;color:var(--suave);font-size:15px;line-height:1.4}
 #bv2Raiz .bv2LinhaSinal{font-size:1.07em;font-weight:600;white-space:nowrap}
-#bv2Raiz .bv2Trilho{height:4px;margin-top:8px;border-radius:2px;background:rgba(169,183,204,.14);overflow:hidden}
-#bv2Raiz .bv2Trilho i{display:block;height:100%;border-radius:2px;background:#7f92b0}
+#bv2Raiz .bv2Trilho{height:2px;margin-top:10px;background:rgba(255,255,255,.085);overflow:hidden}
+#bv2Raiz .bv2Trilho i{display:block;height:100%;background:var(--mudo)}
 #bv2Raiz .bv2Linha.destaque .bv2Trilho i{background:var(--texto)}
-#bv2Raiz .bv2Aviso{padding:10px 14px;border:1px solid var(--linha);border-radius:10px;font-size:15px}
+#bv2Raiz .bv2Aviso{padding:10px 14px;border:1px solid var(--linha-forte);border-radius:6px;font-size:15px}
 
 #bv2Raiz .bv2Palco{position:relative;min-width:0;min-height:0;overflow:hidden}
 #bv2Raiz .bv2Canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #bv2Raiz.bv2SemPalco .bv2Canvas{display:none}
 #bv2Raiz .bv2Rotulos{position:absolute;inset:0;pointer-events:none}
 #bv2Raiz .bv2Rotulo,#bv2Raiz .bv2RotuloNome{position:absolute;left:0;top:0;text-align:center}
-#bv2Raiz .bv2Rotulo strong{display:block;font-size:clamp(15px,1.15vw,26px);font-weight:600;white-space:nowrap}
+#bv2Raiz .bv2Rotulo strong{display:block;font-size:clamp(15px,1.15vw,26px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bv2Raiz .bv2Rotulo.heroi strong{font-weight:700}
 #bv2Raiz .bv2RotuloNome{color:var(--suave);font-size:clamp(13px,.95vw,20px);line-height:1.25;overflow-wrap:anywhere}
 #bv2Raiz .bv2Rotulo .bv2RotuloNome,#bv2Raiz.bv2SemPalco .bv2Rotulo,#bv2Raiz.bv2SemPalco .bv2RotuloNome{position:static}
-#bv2Raiz .bv2Cor{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:3px}
+#bv2Raiz .bv2Cor{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:1px}
 
 /* carregando: só transform e opacity, que não disputam a GPU com a cena. O atraso evita piscar quando a resposta já está no cache */
-#bv2Raiz .bv2Carregando{display:none;position:absolute;left:50%;bottom:clamp(12px,6%,56px);transform:translateX(-50%);justify-items:center;gap:4px;width:max-content;max-width:min(92%,560px);
-  padding:14px 24px 16px;border:1px solid var(--linha);border-radius:14px;background:rgba(7,10,17,.86);text-align:center;pointer-events:none}
+#bv2Raiz .bv2Carregando{display:none;position:absolute;left:50%;bottom:clamp(12px,6%,56px);transform:translateX(-50%);justify-items:center;gap:2px;width:max-content;max-width:min(92%,560px);text-align:center;pointer-events:none}
 #bv2Raiz[data-estado=BUSCANDO] .bv2Carregando{display:grid;animation:bv2Surgir .18s .12s ease-out both}
-#bv2Raiz .bv2Carregando strong{font-size:clamp(20px,1.4vw,32px);font-weight:600;line-height:1.3}
-#bv2Raiz .bv2CarregandoPergunta{color:var(--suave);font-size:clamp(15px,1vw,22px);overflow-wrap:anywhere}
-#bv2Raiz .bv2CarregandoBarra{position:relative;width:160px;height:3px;margin-top:8px;border-radius:2px;background:rgba(169,183,204,.2);overflow:hidden}
-#bv2Raiz .bv2CarregandoBarra::after{content:"";position:absolute;inset:0;width:40%;border-radius:2px;background:var(--texto);animation:bv2Correr 1.2s ease-in-out infinite}
+#bv2Raiz .bv2Carregando strong{font-size:clamp(15px,.95vw,22px);font-weight:600;line-height:1.3}
+#bv2Raiz .bv2CarregandoPergunta{color:var(--suave);font-size:clamp(14px,.85vw,20px);overflow-wrap:anywhere}
+#bv2Raiz .bv2CarregandoBarra{position:relative;width:160px;height:1px;margin-top:8px;background:var(--linha-forte);overflow:hidden}
+#bv2Raiz .bv2CarregandoBarra::after{content:"";position:absolute;inset:0;width:40%;background:var(--texto);animation:bv2Correr 1.2s ease-in-out infinite}
 @keyframes bv2Surgir{from{opacity:0}to{opacity:1}}
 @keyframes bv2Correr{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media (prefers-reduced-motion:reduce){
   #bv2Raiz .bv2CarregandoBarra{display:none}
 }
 
-#bv2Raiz .bv2Doca{display:grid;gap:10px;min-width:0}
-#bv2Raiz .bv2Status{min-height:22px;color:var(--suave);font-size:15px}
-#bv2Raiz .bv2Sugestoes{display:flex;flex-wrap:wrap;gap:8px;min-height:44px}
-#bv2Raiz .bv2Sugestao{min-height:44px;padding:0 16px;border:1px solid var(--linha);border-radius:10px;background:transparent}
+/* doca: atalhos como as abas da Análise Geral (.dbModeGroup), sobre uma linha fina, e a pergunta logo abaixo */
+#bv2Raiz .bv2Doca{display:grid;gap:10px;min-width:0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#bv2Raiz .bv2Status{color:var(--suave);font-size:13px}
+#bv2Raiz .bv2Status:empty{display:none}
+#bv2Raiz .bv2Sugestoes{display:flex;flex-wrap:wrap;gap:4px;min-height:41px;padding-bottom:8px;border-bottom:1px solid var(--linha)}
+#bv2Raiz .bv2Sugestao{min-height:32px;padding:0 10px;border:1px solid var(--linha-forte);border-radius:3px;background:none;color:var(--suave);font-size:14px}
 #bv2Raiz .bv2Form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
-#bv2Raiz .bv2Campo{min-width:0;height:54px;padding:0 18px;border:1px solid rgba(169,183,204,.45);border-radius:12px;background:#0f1420;font-size:18px}
-#bv2Raiz .bv2Campo::placeholder{color:#93a2b9;opacity:1}
-#bv2Raiz .bv2Mic{display:grid;place-items:center;width:54px;height:54px;border:1px solid var(--linha);border-radius:12px;background:transparent;color:var(--suave)}
+#bv2Raiz .bv2Campo{min-width:0;height:40px;padding:0 12px;border:1px solid var(--linha-forte);border-radius:3px;background:var(--bloco);font-size:16px}
+#bv2Raiz .bv2Campo::placeholder{color:var(--suave);opacity:1}
+#bv2Raiz .bv2Mic{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--linha-forte);border-radius:3px;background:none;color:var(--suave)}
 #bv2Raiz .bv2Mic[aria-disabled=true]{opacity:.5;cursor:default}
-#bv2Raiz .bv2Enviar{height:54px;padding:0 26px;border:0;border-radius:12px;background:var(--acao);color:#0b0305;font-weight:700}
+#bv2Raiz .bv2Enviar{height:40px;padding:0 20px;border:0;border-radius:3px;background:var(--acao);color:var(--fundo);font-weight:600}
 
-#bv2Raiz :is(.bv2Botao,.bv2Sugestao,.bv2Mic):hover{background:rgba(169,183,204,.12)}
-#bv2Raiz .bv2Enviar:hover{background:#ff4356}
-/* ligado: inverte para claro, porque o vermelho é só do carro e do Perguntar */
+#bv2Raiz :is(.bv2Botao,.bv2Sugestao,.bv2Mic):hover{color:var(--texto)}
+#bv2Raiz .bv2Enviar:hover{filter:brightness(1.08)}
+/* ligado: inverte para claro, como o .dbBtnActive do portal; o vermelho é só do carro e do Perguntar; o contorno de foco é claro */
 #bv2Raiz :is(.bv2Botao,.bv2Mic)[aria-pressed=true]{color:var(--fundo);background:var(--texto);border-color:var(--texto)}
 
 /* painel estreito: quatro KPIs não cabem numa linha, então vão dois a dois */
@@ -136,11 +140,12 @@ body.bv2Aberto{overflow:hidden}
 /* telas grandes: os textos de apoio crescem junto com os valores e os cartões ficam em duas colunas */
 @media (min-width:1600px){
   #bv2Raiz .bv2Titulo{font-size:clamp(18px,.95vw,26px)}
-  #bv2Raiz .bv2HeroiRotulo{font-size:clamp(20px,1.05vw,30px)}
+  #bv2Raiz .bv2HeroiRotulo{font-size:clamp(14px,.72vw,20px)}
   #bv2Raiz .bv2Variacao{font-size:clamp(20px,1.3vw,34px)}
   #bv2Raiz .bv2Frase,#bv2Raiz .bv2Alerta{font-size:clamp(17px,.95vw,25px)}
   #bv2Raiz .bv2Subtitulo{font-size:clamp(18px,1vw,26px)}
-  #bv2Raiz .bv2Subtitulo span,#bv2Raiz .bv2Kpi dt,#bv2Raiz .bv2KpiVariacao,#bv2Raiz .bv2MesNome{font-size:clamp(16px,.85vw,22px)}
+  #bv2Raiz .bv2Subtitulo span,#bv2Raiz .bv2KpiVariacao{font-size:clamp(16px,.85vw,22px)}
+  #bv2Raiz .bv2Kpi dt,#bv2Raiz .bv2MesNome{font-size:clamp(13px,.62vw,17px)}
   #bv2Raiz .bv2Mes,#bv2Raiz .bv2LinhaPe{font-size:clamp(15px,.8vw,20px)}
   #bv2Raiz .bv2LinhaTopo{font-size:clamp(20px,1.15vw,28px)}
   #bv2Raiz .bv2Linhas{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -153,23 +158,21 @@ body.bv2Aberto{overflow:hidden}
 }
 
 @media (max-width:860px){
-  #bv2Raiz .bv2App{gap:10px;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-  #bv2Raiz .bv2Marca{font-size:16px}
-  #bv2Raiz .bv2Botao{padding:0 12px;font-size:14px}
-  #bv2Raiz .bv2Meio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px}
+  #bv2Raiz .bv2Botao{min-height:40px}
+  #bv2Raiz .bv2Meio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px;padding-top:12px;padding-bottom:10px}
   /* com resposta, o texto rola e o gráfico continua inteiro à vista */
   #bv2Raiz[data-estado=RESPOSTA] .bv2Meio{grid-template-rows:minmax(0,1fr) clamp(190px,30dvh,280px)}
   #bv2Raiz.bv2SemPalco[data-estado=RESPOSTA] .bv2Meio{grid-template-rows:minmax(0,1fr) auto}
   #bv2Raiz .bv2Painel{align-self:start;gap:14px;padding-right:6px}
   #bv2Raiz .bv2Titulo{font-size:15px}
   #bv2Raiz .bv2Mensagem{font-size:24px}
-  #bv2Raiz .bv2HeroiRotulo{margin-top:4px;font-size:16px}
+  #bv2Raiz .bv2HeroiRotulo{margin-top:4px;font-size:12px}
   #bv2Raiz .bv2Heroi{font-size:clamp(32px,10.5vw,52px)}
   #bv2Raiz .bv2Variacao{margin-top:4px;font-size:17px}
   #bv2Raiz .bv2Frase{margin-top:4px;font-size:15px}
   #bv2Raiz .bv2Kpis,#bv2Raiz .bv2Linhas{gap:8px}
   #bv2Raiz .bv2Kpi{min-width:calc(50% - 4px);padding:8px 12px}
-  #bv2Raiz .bv2Kpi dt{font-size:14px}
+  #bv2Raiz .bv2Kpi dt{font-size:11px}
   #bv2Raiz .bv2KpiValor strong{font-size:21px}
   #bv2Raiz .bv2KpiVariacao{font-size:15px}
   #bv2Raiz .bv2Linha{padding:10px 14px}
@@ -181,24 +184,22 @@ body.bv2Aberto{overflow:hidden}
   #bv2Raiz .bv2Aviso{padding:6px 10px;font-size:14px}
   #bv2Raiz .bv2Rotulo strong{font-size:clamp(11px,3.1vw,15px)}
   #bv2Raiz .bv2RotuloNome{font-size:12px}
-  #bv2Raiz .bv2Status{min-height:0;font-size:13px}
-  #bv2Raiz .bv2Status:empty{display:none}
-  #bv2Raiz .bv2Sugestoes{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-  #bv2Raiz .bv2Sugestao{flex:none;padding:0 13px;font-size:15px}
-  #bv2Raiz .bv2Campo{height:48px;padding:0 13px;font-size:16px}
-  #bv2Raiz .bv2Mic{width:48px;height:48px}
-  #bv2Raiz .bv2Enviar{height:48px;padding:0 14px}
+  /* dedo em vez de mouse: alvos maiores, mesma aparência */
+  #bv2Raiz .bv2Sugestoes{flex-wrap:nowrap;min-height:49px;overflow-x:auto;scrollbar-width:none}
+  #bv2Raiz .bv2Sugestao{flex:none;min-height:40px;padding:0 12px}
+  #bv2Raiz .bv2Campo{height:44px}
+  #bv2Raiz .bv2Mic{width:44px;height:44px}
+  #bv2Raiz .bv2Enviar{height:44px;padding:0 14px}
 }
 /* celular em pé: três botões não cabem ao lado da marca */
 @media (max-width:520px){
-  #bv2Raiz .bv2Topo{flex-wrap:wrap;gap:6px 12px}
+  #bv2Raiz .bv2Topo{flex-wrap:wrap;gap:6px 12px;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:10px}
   #bv2Raiz .bv2Acoes{flex:1 1 100%;gap:6px}
   #bv2Raiz .bv2Botao{flex:1 1 auto;justify-content:center;padding:0 8px}
 }
 @media (max-height:520px) and (min-width:600px){
-  #bv2Raiz .bv2App{gap:6px}
-  #bv2Raiz .bv2Meio,#bv2Raiz[data-estado=RESPOSTA] .bv2Meio{grid-template-columns:minmax(280px,1fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr);gap:16px}
+  #bv2Raiz:not([data-estado=ABRINDO],[data-estado=PRONTO]) .bv2Meio{grid-template-columns:minmax(280px,1fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr);gap:16px}
   #bv2Raiz .bv2HeroiRotulo{margin-top:4px}
   #bv2Raiz .bv2Heroi{font-size:32px}
-  #bv2Raiz .bv2Status:empty{display:none}
+  #bv2Raiz .bv2MesValor{font-size:15px}
 }
