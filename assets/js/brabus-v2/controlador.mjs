@@ -4,15 +4,15 @@
    Só um controlador vive no documento (window.__BRV2_CONTROLADOR); o substituído não pergunta nem fala.
    Não existe temporizador aqui: a tela só muda por ação da pessoa ou pela
    chegada da resposta que ela pediu. O palco 3D só é importado quando for usado. */
-import { ESTADOS } from './contratos.mjs?v=20261231v8';
-import { interpretar } from './interpretar.mjs?v=20261231v8';
-import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v8';
-import { montar, veiculoDe } from './montar.mjs?v=20261231v8';
-import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v8';
-import { criarGestorDePalco } from './modo.mjs?v=20261231v8';
-import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v8';
+import { ESTADOS } from './contratos.mjs?v=20261231v9';
+import { interpretar } from './interpretar.mjs?v=20261231v9';
+import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v9';
+import { montar, veiculoDe } from './montar.mjs?v=20261231v9';
+import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v9';
+import { criarGestorDePalco } from './modo.mjs?v=20261231v9';
+import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v9';
 
-const VERSAO_3D = '20261231v8';
+const VERSAO_3D = '20261231v9';
 
 const INICIO = [
   { rotulo: 'Grupo neste mês', pergunta: 'Resultado do grupo neste mês' },
@@ -210,6 +210,10 @@ function blocoDetalhe(b) {
 
 /* Tudo de uma vez, na ordem em que se lê: resultado, KPIs, o que merece atenção, três meses e o detalhamento. */
 function desenharPainel(painel, e) {
+  // Abertura: sem resposta e sem saudação. O CSS recolhe o painel e o carro ocupa o palco inteiro.
+  const abertura = e.nome === ESTADOS.ABRINDO || e.nome === ESTADOS.PRONTO;
+  painel.setAttribute('tabindex', abertura ? '-1' : '0');
+  if (abertura) { painel.replaceChildren(); return; }
   const nos = [];
   const tela = e.tela;
   if (tela) {
@@ -225,8 +229,6 @@ function desenharPainel(painel, e) {
     if (tela.aviso) nos.push(el('p', 'bv2Aviso', tela.aviso));
   } else {
     const textos = {
-      [ESTADOS.ABRINDO]: ['', 'O que você quer ver?'],
-      [ESTADOS.PRONTO]: ['Análise Geral do Grupo', 'O que você quer ver?'],
       [ESTADOS.BUSCANDO]: [e.pergunta, 'Lendo a Análise Geral'],
       [ESTADOS.DUVIDA]: [e.pergunta, e.mensagem],
       [ESTADOS.RECUSA]: ['', e.mensagem],

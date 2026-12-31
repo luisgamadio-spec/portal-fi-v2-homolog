@@ -26,7 +26,7 @@ test('CSS da v2: sem !important, sem backdrop-filter e tudo sob #bv2Raiz', () =>
   assert.ok(!css.includes('!important'));
   assert.ok(!css.includes('backdrop-filter'));
   assert.ok(ler(V2 + 'controlador.mjs').includes("id: 'bv2Raiz'"));
-  const vermelhos = css.split('\n').filter((l) => /ff253a|var\(--acao\)/.test(l));
+  const vermelhos = css.split('\n').filter((l) => /ee4b57|var\(--acao\)/.test(l));
   assert.equal(vermelhos.length, 2, 'a cor de ação só é definida uma vez e usada em Perguntar');
   assert.ok(vermelhos.some((l) => l.includes('.bv2Enviar')));
 });
@@ -44,7 +44,7 @@ test('index.html não carrega o CSS, o three.js nem outro arquivo da v2 além da
 });
 
 /* ambiente: o objeto NX_ENVIRONMENT inteiro; null = o guard não carregou. */
-function abrirEntrada({ busca = '?brv2=1', master = true, ambiente = { name: 'AUTHORIZED_HOMOLOGATION' } }) {
+function abrirEntrada({ busca = '', master = true, ambiente = { name: 'AUTHORIZED_HOMOLOGATION' } }) {
   const links = [];
   const janela = {
     location: { search: busca, hash: '#/resultado-mes' }, URL, Promise, Object, Error,
@@ -63,7 +63,7 @@ test('entrada: só abre em homologação ou desenvolvimento local; qualquer outr
   const guard = ler('assets/js/environment-guard.js');
   for (const name of ['AUTHORIZED_HOMOLOGATION', 'LOCAL_DEV']) {
     assert.ok(guard.includes("'" + name + "'"), name + ' existe no environment-guard');
-    assert.equal(abrirEntrada({ ambiente: { name } }).v2.ativo(), true, name);
+    for (const busca of ['', '?brv2=1', '?v2=1']) assert.equal(abrirEntrada({ busca, ambiente: { name } }).v2.ativo(), true, name + ' ' + busca);
     assert.equal(abrirEntrada({ ambiente: { name }, master: false }).v2.ativo(), false, name + ' sem MASTER');
   }
   const bloqueados = [null, {}, { name: undefined }, { name: '' }, { name: 'UNKNOWN_HOST' }, { name: 'HOMOLOG' }, { name: 'local_dev' }, { name: 'AUTHORIZED_PRODUCTION' }];
@@ -76,7 +76,7 @@ test('entrada: só abre em homologação ou desenvolvimento local; qualquer outr
 });
 
 test('entrada: o CSS só entra com a v2 ativa e sai quando ela fecha', async () => {
-  for (const caso of [{ busca: '' }, { master: false }, { ambiente: { name: 'AUTHORIZED_PRODUCTION' } }]) {
+  for (const caso of [{ master: false }, { busca: '?v2=1', master: false }, { busca: '?v2=1', ambiente: { name: 'AUTHORIZED_PRODUCTION' } }, { ambiente: { name: 'AUTHORIZED_PRODUCTION' } }]) {
     const { v2, links } = abrirEntrada(caso);
     assert.equal(links.length, 0);
     await assert.rejects(v2.abrir());
@@ -309,7 +309,7 @@ test('vermelho Brabus só no carro: nenhum ponto do gráfico é vermelho, no pal
       assert.ok(nuvem.s.every((s) => s > 0), 'todos os pontos têm lugar no gráfico');
       const cores = medidas.barras.map((b) => TONS_CSS[b.tom].match(/\d+/g).map(Number));
       assert.ok(Math.min(...cores[0]) >= 240, 'herói em prata claro');
-      cores.slice(1).forEach(([r, g, b]) => assert.ok(b > g && g > r && r < 200, 'demais em cinza-azulado'));
+      cores.slice(1).forEach(([r, g, b]) => assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 8 && r < 200, 'demais em cinza neutro'));
     }
   }
 

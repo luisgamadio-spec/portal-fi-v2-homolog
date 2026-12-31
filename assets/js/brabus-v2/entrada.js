@@ -1,10 +1,10 @@
 /* Brabus Resultados v2 — porta de entrada (único arquivo da v2 no index.html).
-   Só abre com o parâmetro de teste (?brv2=1 na URL ou #/resultado-mes?v2=1),
-   perfil MASTER e só em homologação ou desenvolvimento local. O resto da v2, inclusive o CSS, carrega sob demanda. */
+   É a tela da rota #/resultado-mes para o perfil MASTER, só em homologação ou desenvolvimento local. O antigo parâmetro
+   (?brv2=1 ou ?v2=1) continua aceito no endereço, mas não faz diferença. O resto da v2, inclusive o CSS, carrega sob demanda. */
 (function () {
   'use strict';
 
-  var VERSAO = '20261231v8';
+  var VERSAO = '20261231v9';
 
   /* Este arquivo de novo na mesma página, igual ou mais velho que o já carregado: não faz nada. A tela aberta, o foco, a
      pergunta e a gravação continuam com o controlador que já está lá. Sem `versao`, a cópia é anterior a esta regra (0). */
@@ -20,7 +20,6 @@
   var tentativa = 0;  // descarta um carregamento que ficou para trás
   var estilo = null;  // { link, pronto, soltar }: existe só enquanto a v2 está aberta ou abrindo
 
-  function parametro() { return /[?&](brv2|v2)=1\b/.test(location.search + '&' + location.hash); }
   function naRota() { return /^#\/resultado-mes(?:[?/]|$)/.test(location.hash); }
   function ehMaster() {
     var ctx = window.NX_AUTH_CORE && window.NX_AUTH_CORE.getContext();
@@ -31,7 +30,7 @@
     var nome = window.NX_ENVIRONMENT && window.NX_ENVIRONMENT.name;
     return nome === 'AUTHORIZED_HOMOLOGATION' || nome === 'LOCAL_DEV';
   }
-  function ativo() { return parametro() && ehMaster() && ambienteLiberado(); }
+  function ativo() { return ehMaster() && ambienteLiberado(); }
 
   // ---------------------------------------------------------------- uma voz só no documento
 
@@ -120,7 +119,7 @@
   }
 
   function abrir(opcoes) {
-    if (!ativo()) return Promise.reject(new Error('A versão de teste do Brabus Resultados é exclusiva do perfil MASTER no homolog.'));
+    if (!ativo()) return Promise.reject(new Error('Esta versão do Brabus Resultados é exclusiva do perfil MASTER no homolog.'));
     if (atual) return Promise.resolve(atual); // o portal pode redesenhar a rota; a resposta na tela não se perde
     if (abrindo) return abrindo;
     var minha = ++tentativa;
