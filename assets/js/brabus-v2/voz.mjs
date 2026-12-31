@@ -55,11 +55,14 @@ export function erroDoServico(status, acao) {
   return 'SERVICO';
 }
 
-/* O que a voz lê: a medida principal, a frase e o aviso. Mensagens (dúvida, recusa, erro) são lidas inteiras. */
+/* O que a voz lê: a medida principal, a variação, a frase, os alertas e o aviso. Mensagens (dúvida, recusa, erro) são lidas inteiras. */
 export function textoParaFalar(estado) {
   if (!estado) return '';
   const t = estado.tela;
-  const partes = t ? [t.heroi.cru == null ? t.heroi.rotulo : t.heroi.rotulo + ': ' + t.heroi.valor, t.frase, t.aviso] : [estado.mensagem];
+  const partes = t
+    ? [t.heroi.cru == null ? t.heroi.rotulo : t.heroi.rotulo + ': ' + t.heroi.valor, t.variacao && t.variacao.fala, t.frase]
+      .concat((t.alertas || []).map((a) => a.texto), t.aviso)
+    : [estado.mensagem];
   const texto = partes.map((p) => String(p || '').replace(/\s*·\s*/g, ', ').replace(/\s+/g, ' ').trim()).filter(Boolean)
     .map((p) => (/[.!?]$/.test(p) ? p : p + '.')).join(' ');
   if (texto.length <= MAX_TEXTO_FALA) return texto;
@@ -84,12 +87,44 @@ function padroes() {
   };
 }
 
-/* avisos: { aoMicrofone('gravando' | 'transcrevendo' | null), aoTexto(texto), aoErro(mensagem, codigo) } */
+// ------------------------------------------------------------------ player único
+
+export const CHAVE_PLAYER = '__BRV2_AUDIO_SINGLETON';
+
+/* UM player para a página inteira. Fica em globalThis porque o mesmo arquivo pode ser carregado duas vezes (com ?v=
+   diferente) e cada cópia teria o seu. entrada.js usa o `calar` daqui sem precisar importar este módulo.
+     falaId       sobe a cada fala, em qualquer instância, e nunca volta
+     ativoFalaId  a única fala que pode tocar; 0 = silêncio */
+function player() {
+  const g = globalThis;
+  if (!g[CHAVE_PLAYER]) {
+    const p = g[CHAVE_PLAYER] = { audio: null, falaId: 0, ativoFalaId: 0, controle: null, avisar: null, calar: null };
+    p.calar = () => {
+      const { audio, controle, avisar } = p;
+      p.ativoFalaId = 0;
+      p.controle = p.avisar = null;
+      if (controle) controle.abort();
+      if (audio) {
+        // sem ouvintes antes de parar: o pause e o src vazio disparam eventos que já não são de ninguém
+        audio.onplaying = audio.onpause = audio.onended = audio.onerror = null;
+        try { audio.pause(); } catch (e) { /* nada tocando */ }
+        try { audio.currentTime = 0; } catch (e) { /* sem mídia carregada */ }
+        audio.src = '';
+      }
+      if (avisar) avisar(false);
+    };
+  }
+  return g[CHAVE_PLAYER];
+}
+
+/* Silêncio imediato: aborta a busca em curso, para e zera o player, e invalida qualquer resposta que ainda chegue. */
+export function calarGlobal() { player().calar(); }
+
+/* avisos: { aoMicrofone('gravando' | 'transcrevendo' | null), aoTexto(texto), aoErro(mensagem, codigo),
+             aoFalando(true | false), pedidoAtual() } — os dois últimos são opcionais */
 export function criarVoz(avisos, deps) {
   const d = Object.assign(padroes(), deps || {});
   let sessao = null;      // gravação ou transcrição em curso; trocar o objeto invalida tudo que ficou para trás
-  let fala = null;        // narração em curso
-  let audio = null;       // um só elemento: destravado uma vez no toque, vale para as próximas respostas
   let morto = false;
 
   async function chamar(corpo, controle) {
@@ -197,51 +232,71 @@ export function criarVoz(avisos, deps) {
 
   // ---------------------------------------------------------------- narração
 
+  function elemento() {
+    const p = player();
+    if (!p.audio) p.audio = new d.Audio();
+    return p.audio;
+  }
+
   /* Chamado dentro do toque em Ouvir: o iPhone só deixa tocar depois um elemento já usado no toque. */
   function destravar() {
-    if (morto || audio || !d.Audio) return;
-    audio = new d.Audio();
+    if (morto || !d.Audio || player().ativoFalaId) return;
+    const audio = elemento();
     audio.src = SILENCIO;
     try { const p = audio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* tenta de novo na resposta */ }
   }
 
-  function calar() {
-    if (fala) fala.abort();
-    fala = null;
-    if (!audio) return;
-    try { audio.pause(); } catch (e) { /* nada tocando */ }
-    audio.src = '';
-  }
-
-  async function falar(textoCru) {
-    calar();
+  /* Toca `texto` e cala o que estiver tocando ou a caminho, desta ou de outra instância.
+     pedidoId: a pergunta que esta fala responde. Se a pergunta mudou enquanto o áudio vinha, ele é descartado. */
+  async function falar(textoCru, pedidoId) {
+    const p = player();
+    p.calar();
     const texto = String(textoCru || '').trim().slice(0, MAX_TEXTO_FALA);
     if (morto || !texto) return;
-    const minha = fala = new AbortController();
+    const falaId = p.ativoFalaId = ++p.falaId;
+    const controle = p.controle = new AbortController();
+    const vale = () => !morto && p.ativoFalaId === falaId && (pedidoId == null || !avisos.pedidoAtual || avisos.pedidoAtual() === pedidoId);
+
+    let tocando = false;
+    const avisar = p.avisar = (ativo) => {
+      if (tocando === ativo) return;
+      tocando = ativo;
+      if (avisos.aoFalando) avisos.aoFalando(ativo);
+    };
+    // Fim da fala, por qualquer motivo. Só a fala ativa encerra; a que perdeu a vez já foi calada.
+    const terminar = (codigo) => {
+      if (p.ativoFalaId !== falaId) return;
+      p.calar();
+      if (codigo) avisos.aoErro(MENSAGENS[codigo], codigo);
+    };
+
     try {
-      const corpo = await chamar({ acao: 'falar', texto }, minha);
-      if (fala !== minha) return;
+      const corpo = await chamar({ acao: 'falar', texto }, controle);
+      if (!vale()) return terminar();
       if (!corpo || !corpo.audio_base64) throw new ErroDeVoz('FALA_FALHOU');
-      if (!audio) audio = new d.Audio();
+      const audio = elemento();
+      audio.onplaying = () => { if (vale()) avisar(true); else terminar(); };
+      audio.onpause = () => avisar(false);   // pausa do aparelho (fone desconectado); se voltar, `playing` avisa de novo
+      audio.onended = () => terminar();
+      audio.onerror = () => terminar('FALA_FALHOU');
       audio.src = 'data:' + (corpo.mime || 'audio/mpeg') + ';base64,' + corpo.audio_base64;
       await audio.play();
+      if (!vale()) return terminar();
+      if (!audio.paused) avisar(true);
     } catch (erro) {
-      if (fala !== minha) return; // interrompida de propósito
-      fala = null;
-      const codigo = erro instanceof ErroDeVoz ? erro.codigo : erro && erro.name === 'NotAllowedError' ? 'FALA_BLOQUEADA' : 'FALA_FALHOU';
-      avisos.aoErro(MENSAGENS[codigo], codigo);
+      if (!vale()) return terminar(); // interrompida de propósito
+      terminar(erro instanceof ErroDeVoz ? erro.codigo : erro && erro.name === 'NotAllowedError' ? 'FALA_BLOQUEADA' : 'FALA_FALHOU');
     }
   }
 
   return {
-    alternarMicrofone, cancelarMicrofone, destravar, falar, calar,
+    alternarMicrofone, cancelarMicrofone, destravar, falar, calar: calarGlobal,
     microfone: () => (sessao ? sessao.fase : null),
     destruir() {
       if (morto) return;
       cancelarMicrofone();
-      calar();
+      calarGlobal();
       morto = true;
-      audio = null;
     }
   };
 }

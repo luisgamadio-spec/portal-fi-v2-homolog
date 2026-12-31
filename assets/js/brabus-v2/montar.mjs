@@ -1,22 +1,18 @@
-/* Brabus Resultados v2 — dados → UMA tela.
-   Função pura. Um herói, até 3 apoios e no máximo 4 medidas contando o gráfico.
-   Os números chegam prontos de consultar.mjs; aqui só se escolhe e se escreve. */
-import { LIMITES, validarTela } from './contratos.mjs?v=20261230v3';
-import { rotuloDatas } from './interpretar.mjs?v=20261230v3';
+/* Brabus Resultados v2 — dados → UMA tela executiva.
+   Função pura. Um herói com a variação, os KPIs, os três meses, o detalhamento do recorte e os alertas:
+   tudo na mesma tela, sem clique. Os números chegam prontos de consultar.mjs; aqui só se escolhe e se escreve.
+   O valor exato, no centavo, está sempre no painel; o rótulo do gráfico é que vem abreviado ("R$ 34,1 mil"). */
+import { LIMITES, validarTela } from './contratos.mjs?v=20261231v5';
+import { mesCurto, rotuloDatas, rotuloMes } from './interpretar.mjs?v=20261231v5';
 
 export const cent = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const uma = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const duas = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = (v) => uma((Number(v) || 0) * 100) + '%';
 const inteiro = (v) => Math.round(Number(v) || 0).toLocaleString('pt-BR');
-
-/* Sem base anterior não existe percentual: "Novo" ou "—", nunca "+100%". */
-export function sinalPct(atual, anterior) {
-  if (anterior == null) return '—';
-  if (!anterior) return atual ? 'Novo' : '—';
-  const r = Math.round(((atual - anterior) / Math.abs(anterior)) * 100);
-  return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toLocaleString('pt-BR') + '%';
-}
-const variacaoCrua = (a, b) => (b ? (a - b) / Math.abs(b) : null);
+const vezes = (v) => uma(v) + 'x';
+const contar = (n, um, varios) => inteiro(n) + ' ' + (Math.round(n) === 1 ? um : varios);
+const comSinal = (v, fmt) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v));
 
 const MEDIDAS = {
   receitaTotal: { rotulo: 'Receita total', fmt: cent },
@@ -29,19 +25,55 @@ const MEDIDAS = {
   ticket: { rotulo: 'Ticket médio', fmt: cent },
   retorno: { rotulo: 'Retorno médio', fmt: pct },
   pmt: { rotulo: 'Parcela média', fmt: cent },
-  prazo: { rotulo: 'Prazo médio', fmt: (v) => uma(v) + 'x' },
-  entrada: { rotulo: 'Entrada média', fmt: cent }
+  prazo: { rotulo: 'Prazo médio', fmt: vezes },
+  entrada: { rotulo: 'Entrada média', fmt: cent },
+  participacao: { rotulo: 'Participação nos planos', fmt: pct }
 };
-const COMPANHIA = {
-  receitaTotal: ['vendas', 'fins', 'share'], receita: ['fins', 'producao', 'retorno'], receitaSPF: ['fins', 'receitaTotal'],
-  producao: ['fins', 'ticket', 'vendas'], vendas: ['fins', 'share', 'receitaTotal'], fins: ['vendas', 'share', 'producao'],
-  share: ['vendas', 'fins'], ticket: ['fins', 'producao'], retorno: ['receitaTotal', 'producao'],
-  pmt: ['prazo', 'entrada', 'fins'], prazo: ['pmt', 'entrada', 'fins'], entrada: ['pmt', 'prazo', 'fins']
-};
+const ROTULO_KPI = { share: 'Penetração (share)', receitaSPF: 'Seguro (SPF)' };
+const TAXAS = new Set(['share', 'retorno', 'participacao']);                          // variam em pontos percentuais
+const MEDIAS = new Set(['share', 'ticket', 'retorno', 'pmt', 'prazo', 'entrada']);    // não se somam entre meses
 
-const medida = (nome, n) => ({ rotulo: MEDIDAS[nome].rotulo, valor: MEDIDAS[nome].fmt(n[nome]), cru: n[nome] || 0 });
 const PLANO_NOME = { SUBSIDIADO: 'Subsidiado', 'REVERSÃO': 'Reversão', COPARTICIPADO: 'Coparticipado', 'BALÃO': 'Balão', LINEAR: 'Linear' };
 const PLANO_PRIORIDADE = ['SUBSIDIADO', 'REVERSÃO', 'COPARTICIPADO', 'BALÃO', 'LINEAR']; // desempate da Análise Geral
+const MAX_LINHAS_RANKING = 10;
+
+// ------------------------------------------------------------------ variação
+
+/* Sem base anterior não existe percentual: "Novo" ou "—", nunca "+100%". */
+export function sinalPct(atual, anterior) {
+  if (anterior == null) return '—';
+  if (!anterior) return atual ? 'Novo' : '—';
+  return comSinal(Math.round(((atual - anterior) / Math.abs(anterior)) * 1000) / 10, uma) + '%';
+}
+
+/* Atual contra anterior, em % e na unidade da medida. null = não há o que comparar. */
+export function variar(nome, atual, anterior, contra) {
+  if (anterior == null) return null;
+  const a = Number(atual) || 0, b = Number(anterior) || 0;
+  if (!a && !b) return null;
+  const taxa = TAXAS.has(nome), fmt = MEDIDAS[nome].fmt;
+  const dif = taxa ? Math.round((a - b) * 1000) / 1000 : Math.round((a - b) * 100) / 100;
+  const direcao = dif > 0 ? 'subindo' : dif < 0 ? 'caindo' : 'estavel';
+  const periodo = contra ? ' contra ' + contra : '';
+  if (!dif) return { direcao, valor: 'Estável', curto: 'estável', contra: contra ? 'vs. ' + contra : '', fala: 'Estável' + periodo + '.', cru: 0, pct: 0 };
+  const verbo = dif > 0 ? 'Subiu ' : 'Caiu ';
+  if (taxa) {
+    const pontos = comSinal(dif * 100, uma) + ' p.p.';
+    return { direcao, valor: pontos, curto: pontos, contra: contra ? 'vs. ' + contra : '', fala: verbo + uma(Math.abs(dif * 100)) + ' pontos percentuais' + periodo + '.', cru: dif, pct: null };
+  }
+  if (!b) {
+    return { direcao, valor: comSinal(dif, fmt), curto: 'novo', contra: contra ? 'sem resultado em ' + contra : '', fala: contra ? 'Sem resultado em ' + contra + ' para comparar.' : '', cru: dif, pct: null };
+  }
+  const p = sinalPct(a, b);
+  return {
+    direcao, valor: p + ' (' + comSinal(dif, fmt) + ')', curto: p, contra: contra ? 'vs. ' + contra : '',
+    fala: verbo + p.replace(/^[+−]/, '') + ', ou ' + fmt(Math.abs(dif)) + periodo + '.', cru: dif, pct: (a - b) / Math.abs(b)
+  };
+}
+
+const contraDe = (p) => (p.comparacaoInicio ? rotuloMes(p.comparacaoInicio, p.comparacaoFim, p.inicio.slice(0, 4)) : '');
+
+// ------------------------------------------------------------------ nomes
 
 export function nomeCarro(codigo) {
   return String(codigo || '').split(' ').map((p) => {
@@ -50,10 +82,14 @@ export function nomeCarro(codigo) {
   }).join(' ');
 }
 const nomeCurto = (familia) => (familia === 'ECLIPSE CROSS' ? 'Eclipse' : nomeCarro(familia));
+const nomeVersao = (codigo, familia) => (codigo === familia ? 'Sem versão informada' : nomeCarro(codigo.replace(familia + ' ', '')));
 function nomePessoa(nome) {
   const p = String(nome || '').trim().toLowerCase().split(/\s+/).filter(Boolean).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
   return p.length > 2 ? p[0] + ' ' + p[p.length - 1] : p.join(' ');
 }
+
+/* O carro de pontos acompanha o modelo da pergunta. */
+export const veiculoDe = (p) => (p.familia && p.familia !== 'TRITON' ? 'suv' : 'picape');
 
 /* O recorte entendido, sempre por extenso: "Eclipse Cross · Novos · 01 a 30/12/2026". */
 function titulo(assunto, p, dados) {
@@ -64,6 +100,9 @@ function titulo(assunto, p, dados) {
   partes.push(p.rotuloPeriodo);
   return partes.filter(Boolean).join(' · ');
 }
+
+/* De quem é a tendência, quando o herói é outro (no ranking, o herói é o primeiro e a tendência é do recorte todo). */
+const recorte = (p, dados) => (p.familia ? nomeCarro(p.modelo || p.familia) : p.loja ? dados.nomesLojas[p.loja] || p.loja : p.departamento);
 
 // ------------------------------------------------------------------ sugestões
 
@@ -76,9 +115,10 @@ function sugestoes(p, dados) {
   const naLoja = p.loja ? ' na ' + lojaNome : '';
   const dept = p.departamento === 'Grupo' ? '' : ' de ' + p.departamento;
   const carro = p.modelo ? nomeCarro(p.modelo) : p.familia ? nomeCurto(p.familia) : '';
-  const lista = (dados.ranking || []);
+  // a comparação de três meses sugere o mesmo que a pergunta simples daquele recorte
+  const intencao = p.intencao !== 'comparacao_3m' ? p.intencao : p.vendedor ? 'vendedor' : p.familia ? 'familia' : p.loja ? 'loja' : 'resumo';
 
-  switch (p.intencao) {
+  switch (intencao) {
     case 'familia':
     case 'modelo':
       return [
@@ -98,7 +138,7 @@ function sugestoes(p, dados) {
     case 'comparacao_lojas':
       return p.lojas.map((l) => s(dados.nomesLojas[l] || l, 'Resultado da ' + (dados.nomesLojas[l] || l) + dept)).concat(s('Ranking de lojas', 'Ranking de lojas' + dept));
     case 'ranking_lojas': {
-      const conhecidas = ordenar(lista, p).map((l) => l.nome);
+      const conhecidas = ordenar(dados.ranking, p).map((l) => l.nome);
       return [
         conhecidas[0] && s(conhecidas[0], 'Resultado da ' + conhecidas[0] + dept),
         conhecidas[1] && s(conhecidas[0] + ' contra ' + conhecidas[1], conhecidas[0] + ' contra ' + conhecidas[1] + dept),
@@ -116,7 +156,7 @@ function sugestoes(p, dados) {
       return [s('Resultado geral', p.loja ? 'Resultado da ' + lojaNome + dept : 'Resultado do grupo' + dept), s('Ranking de lojas', 'Ranking de lojas' + dept), s('Análise de modelos')];
     case 'vendedor':
     case 'ranking_vendedores':
-      return [s('Ranking de lojas', 'Ranking de lojas' + dept), p.intencao === 'vendedor' ? s('Ranking de vendedores', 'Ranking de vendedores' + dept) : s('Resultado do grupo', 'Resultado do grupo' + dept)];
+      return [s('Ranking de lojas', 'Ranking de lojas' + dept), intencao === 'vendedor' ? s('Ranking de vendedores', 'Ranking de vendedores' + dept) : s('Resultado do grupo', 'Resultado do grupo' + dept)];
     default:
       return [
         s('Ranking de lojas', 'Ranking de lojas' + dept),
@@ -126,205 +166,397 @@ function sugestoes(p, dados) {
   }
 }
 
+// ------------------------------------------------------------------ blocos da tela
+
+const nomeMedida = (p) => (p.medida && MEDIDAS[p.medida] ? p.medida : 'receitaTotal');
+const medida = (nome, n) => ({ rotulo: MEDIDAS[nome].rotulo, valor: MEDIDAS[nome].fmt(n[nome]), cru: n[nome] || 0 });
+
+function ordenarPor(lista, nome, ordem) {
+  const fator = ordem === 'asc' ? 1 : -1;
+  return (lista || []).slice().sort((a, b) => fator * ((a.numeros[nome] || 0) - (b.numeros[nome] || 0)));
+}
+const ordenar = (lista, p) => ordenarPor(lista, p.plano ? 'fins' : nomeMedida(p), p.ordem);
+
+function kpisDe(nomes, n, b) {
+  return nomes.filter((nome) => n[nome] != null).map((nome) => {
+    const v = b ? variar(nome, n[nome], b[nome] == null ? 0 : b[nome]) : null;
+    return Object.assign(medida(nome, n), { rotulo: ROTULO_KPI[nome] || MEDIDAS[nome].rotulo, variacao: v ? v.curto : '', direcao: v ? v.direcao : '' });
+  });
+}
+
+/* Vendas, financiamentos e penetração sempre; o quarto é o seguro ou, por modelo, o ticket.
+   Se a pergunta já pôs um deles no herói, a receita total ocupa o lugar. */
+function nomesDeKpi(p, heroi) {
+  const doContrato = ['pmt', 'prazo', 'entrada'];
+  if (doContrato.includes(heroi)) return doContrato.filter((m) => m !== heroi).concat('fins', 'share');
+  return ['vendas', 'fins', 'share', p.familia ? 'ticket' : 'receitaSPF'].map((m) => (m === heroi ? 'receitaTotal' : m));
+}
+
+/* Uma linha do detalhamento: vendidos, financiados, share e receita, com o valor principal em destaque. */
+function linhaDe(nome, n, b, op) {
+  const o = op || {}, principal = o.medida || 'receitaTotal';
+  const v = b ? variar(principal, n[principal], b[principal] == null ? 0 : b[principal]) : null;
+  const apoio = [contar(n.vendas, 'vendido', 'vendidos'), contar(n.fins, 'financiado', 'financiados'), pct(n.share) + ' de share'];
+  if (principal !== 'receitaTotal') apoio.push(cent(n.receitaTotal) + ' de receita');
+  return {
+    nome, valor: MEDIDAS[principal].fmt(n[principal]), cru: n[principal] || 0,
+    vendidos: n.vendas || 0, financiados: n.fins || 0, share: n.share || 0, receita: n.receitaTotal || 0,
+    apoio, variacao: v ? v.curto : '', direcao: v ? v.direcao : '', destaque: !!o.destaque
+  };
+}
+
+function bloco(tituloDoBloco, linhas) {
+  const maior = linhas.reduce((m, l) => Math.max(m, l.cru), 0);
+  return { titulo: tituloDoBloco, linhas: linhas.map((l) => Object.assign({}, l, { parte: maior > 0 ? Math.max(0, l.cru) / maior : 0 })) };
+}
+const blocoDe = (tituloDoBloco, lista, op) => bloco(tituloDoBloco, lista.map((x) => linhaDe(x.nome, x.numeros, x.antes, {
+  medida: op && op.medida, destaque: !!(op && op.destaque) && x.codigo === op.destaque
+})));
+
+const versoesDe = (p, dados) => dados.versoes.map((v) => Object.assign({}, v, { nome: nomeVersao(v.codigo, p.familia) }));
+const familiasDe = (dados) => dados.familias.map((f) => Object.assign({}, f, { nome: nomeCarro(f.codigo) }));
+const deptosDe = (dados) => dados.departamentos.map((x) => Object.assign({}, x, { nome: x.codigo }));
+
+function blocoDePlanos(planos, antes, destaque) {
+  const lista = planosEmOrdem(planos), total = lista.reduce((s, x) => s + x.qtd, 0);
+  return bloco('Planos de Novos', lista.map((x) => {
+    const v = antes ? variar('fins', x.qtd, antes[x.k] || 0) : null;
+    return {
+      nome: PLANO_NOME[x.k], valor: contar(x.qtd, 'contrato', 'contratos'), cru: x.qtd, vendidos: null, financiados: x.qtd, share: null, receita: null,
+      apoio: [pct(x.qtd / total) + ' dos financiamentos'], variacao: v ? v.curto : '', direcao: v ? v.direcao : '', destaque: x.k === destaque
+    };
+  }));
+}
+
+/* Como ler os números de um recorte. Vendedor ausente num mês devolve null: os números da loja nunca passam por dele. */
+function leitorDe(p, dados) {
+  if (p.vendedor) {
+    const nome = dados.atual.vendedor.nome;
+    return (l) => (l.vendedor && l.vendedor.status === 'ok' && l.vendedor.nome === nome ? l.numeros : null);
+  }
+  return p.plano ? (l) => l.plano : (l) => l.numeros;
+}
+
+function tendenciaDe(lados, nome, ler, rotulo) {
+  let anterior = null;
+  const meses = lados.map((m, i) => {
+    const n = m.lado ? ler(m.lado) : null;
+    const base = { nome: mesCurto(m.inicio), periodo: rotuloDatas(m.inicio, m.fim), atual: i === lados.length - 1 };
+    if (!n) { anterior = null; return Object.assign(base, { valor: '—', cru: null, vendas: null, fins: null, share: null, apoio: m.lado ? 'Sem registro' : 'Não carregou', direcao: '' }); }
+    const v = variar(nome, n[nome], anterior);
+    anterior = n[nome] || 0;
+    const apoio = n.vendas != null ? [contar(n.vendas, 'venda', 'vendas'), contar(n.fins, 'financiado', 'financiados'), pct(n.share) + ' de share'].join(' · ')
+      : n.participacao != null ? pct(n.participacao) + ' dos planos' : '';
+    return Object.assign(base, {
+      valor: MEDIDAS[nome].fmt(n[nome]), cru: n[nome] || 0, vendas: n.vendas == null ? null : n.vendas, fins: n.fins == null ? null : n.fins,
+      share: n.share == null ? null : n.share, apoio, direcao: v ? v.direcao : ''
+    });
+  });
+  return { rotulo: rotulo ? rotulo + ' · últimos 3 meses' : 'Últimos 3 meses', medida: MEDIDAS[nome].rotulo, meses };
+}
+
+// ------------------------------------------------------------------ gráfico
+
+/* O rótulo da barra é curto para caber em cinco colunas no celular. O valor exato está no painel. */
+function curto(nome, v) {
+  if (MEDIDAS[nome].fmt !== cent) return MEDIDAS[nome].fmt(v);
+  const n = Number(v) || 0;
+  if (Math.abs(n) >= 999950) return 'R$ ' + duas(n / 1e6) + ' mi';
+  return Math.abs(n) >= 1000 ? 'R$ ' + uma(n / 1000) + ' mil' : cent(n);
+}
+
+/* Sem nenhum valor positivo não há barra para mostrar: a cena fica no carro, que também se anima. */
+function comGrafico(tela, forma, itens) {
+  if (!itens.some((i) => i.valor > 0)) return tela;
+  return Object.assign(tela, { forma, itens });
+}
+
+/* As primeiras da lista. `destaque` garante um item no gráfico mesmo fora das primeiras. */
+function itensDaLista(lista, nome, op) {
+  const o = op || {};
+  const vivos = ordenarPor(o.ordem === 'asc' ? lista : lista.filter((x) => (x.numeros[nome] || 0) > 0), nome, o.ordem);
+  const itens = vivos.slice(0, LIMITES.MAX_ITENS_GRAFICO);
+  const fixo = o.destaque ? vivos.find((x) => x.codigo === o.destaque) : null;
+  if (fixo && !itens.includes(fixo)) itens[itens.length - 1] = fixo;
+  return itens.map((x, i) => ({ nome: x.nome, valor: x.numeros[nome] || 0, texto: curto(nome, x.numeros[nome]), heroi: o.destaque ? x === fixo : i === 0 }));
+}
+
+const itensDaTendencia = (t, nome) => t.meses.filter((m) => m.cru != null).map((m) => ({ nome: m.nome, valor: m.cru, texto: curto(nome, m.cru), heroi: m.atual }));
+
+function itensDePeriodos(p, nome, antes, agora) {
+  return [
+    { nome: contraDe(p), valor: antes, texto: curto(nome, antes) },
+    { nome: rotuloMes(p.inicio, p.fim), valor: agora, texto: curto(nome, agora), heroi: true }
+  ];
+}
+
+// ------------------------------------------------------------------ alertas
+
+/* Quem lidera, quem vende e financia pouco, quem mais caiu. `geral` é o total do mesmo recorte da lista. */
+function alertasDe(lista, geral, contra, onde) {
+  const saida = [];
+  const lider = ordenarPor(lista.filter((x) => x.numeros.receitaTotal > 0), 'receitaTotal')[0];
+  if (lider && lista.length > 1 && geral.receitaTotal > 0) {
+    saida.push({ tipo: 'destaque', texto: lider.nome + ' lidera, com ' + pct(lider.numeros.receitaTotal / geral.receitaTotal) + ' da receita' + (onde || '') + '.' });
+  }
+  const falta = (x) => (geral.share - x.numeros.share) * x.numeros.vendas; // financiamentos que faltam para chegar à média
+  const fraco = lista.filter((x) => x.numeros.vendas >= 2 && x.numeros.share <= geral.share - 0.05).sort((a, b) => falta(b) - falta(a))[0];
+  if (fraco) {
+    saida.push({ tipo: 'atencao', texto: fraco.nome + ': ' + contar(fraco.numeros.vendas, 'venda', 'vendas') + ' e só ' + pct(fraco.numeros.share) + ' de penetração, abaixo da média de ' + pct(geral.share) + '.' });
+  }
+  const queda = (x) => (x.antes ? x.numeros.receitaTotal - x.antes.receitaTotal : 0);
+  const pior = lista.slice().sort((a, b) => queda(a) - queda(b))[0];
+  if (pior && contra && queda(pior) <= -0.01) saida.push({ tipo: 'atencao', texto: pior.nome + ' caiu ' + cent(-queda(pior)) + ' contra ' + contra + '.' });
+  return saida;
+}
+
+const limitarAlertas = (lista) => lista.slice(0, LIMITES.MAX_ALERTAS);
+
 // ------------------------------------------------------------------ telas
 
-const nomeMedida = (p, padrao) => (p.medida && MEDIDAS[p.medida] ? p.medida : padrao || 'receitaTotal');
-
-function ordenar(lista, p) {
-  const m = p.plano ? 'fins' : nomeMedida(p);
-  const fator = p.ordem === 'asc' ? 1 : -1;
-  return (lista || []).slice().sort((a, b) => fator * ((a.numeros[m] || 0) - (b.numeros[m] || 0)));
+function vazia(p, dados, assunto, rotulo, aviso) {
+  return {
+    titulo: titulo(assunto, p, dados), heroi: { rotulo, valor: '—', cru: null }, variacao: null, kpis: [], tendencia3m: null,
+    detalhes: [], alertas: [], forma: 'carro', itens: [], frase: '', aviso
+  };
 }
 
-/* Quantos apoios cabem junto destes itens. Quem monta a tela escolhe quais ficam;
-   o corte de validarTela é só a última rede e nunca deve descartar nada em silêncio. */
-const vagasDeApoio = (itens) => Math.min(LIMITES.MAX_APOIOS, LIMITES.MAX_MEDIDAS_TELA - 1 - itens.filter((i) => !i.heroi).length);
-
-function vazia(p, dados, assunto, aviso) {
-  return { forma: 'carro', titulo: titulo(assunto, p, dados), heroi: { rotulo: 'Sem dados no período', valor: '—', cru: null }, apoios: [], itens: [], aviso };
+/* A base de quase toda resposta: herói, variação, KPIs e três meses do mesmo recorte. */
+function executiva(p, dados, assunto, nome) {
+  const ler = leitorDe(p, dados);
+  const n = ler(dados.atual), b = dados.anterior ? ler(dados.anterior) : null;
+  return {
+    titulo: titulo(assunto, p, dados), heroi: medida(nome, n), variacao: b ? variar(nome, n[nome], b[nome] || 0, contraDe(p)) : null,
+    kpis: kpisDe(nomesDeKpi(p, nome), n, b), tendencia3m: tendenciaDe(dados.tendencia, nome, ler),
+    detalhes: [], alertas: [], forma: 'carro', itens: [], frase: '', aviso: n.vendas || n.fins ? '' : 'Nenhuma venda neste recorte.'
+  };
 }
 
-function comparada(p, dados, assunto, nome) {
-  const a = dados.atual.numeros, b = dados.anterior && dados.anterior.numeros;
-  const heroi = medida(nome, a);
-  const apoios = COMPANHIA[nome].map((m) => medida(m, a));
-  const contra = p.comparacaoInicio ? rotuloDatas(p.comparacaoInicio, p.comparacaoFim) : '';
-  const tela = { titulo: titulo(assunto, p, dados), heroi, itens: [], forma: 'carro', apoios };
-  if (!a.vendas && !a.fins) tela.aviso = 'Nenhuma venda neste recorte.';
-  if (!b) return tela;
+/* "dezembro contra novembro" põe os dois períodos lado a lado; sem isso, o gráfico é o da resposta. */
+function graficoOuPeriodos(p, dados, tela, nome, forma, itens) {
+  const antes = dados.anterior && leitorDe(p, dados)(dados.anterior);
+  if (p.comparacaoExplicita && antes) return comGrafico(tela, 'comparacao', itensDePeriodos(p, nome, antes[nome] || 0, tela.heroi.cru));
+  return comGrafico(tela, forma, itens);
+}
 
-  const antes = b[nome] || 0, agora = heroi.cru;
-  tela.frase = antes === agora ? 'Igual ao período de ' + contra + '.'
-    : !antes ? 'Sem base em ' + contra + ' para comparar.'
-      : (agora > antes ? 'Acima' : 'Abaixo') + ' do período de ' + contra + '.';
+/* As lojas ficam no gráfico, que é o protagonista, e nos alertas: repeti-las em lista no painel virava planilha. */
+function telaGrupo(p, dados) {
+  const nome = nomeMedida(p), tela = executiva(p, dados, '', nome);
+  if (dados.departamentos) tela.detalhes.push(blocoDe('Novos e Seminovos', deptosDe(dados)));
+  if (dados.familias) tela.detalhes.push(blocoDe('Modelos', familiasDe(dados)));
+  tela.alertas = alertasDe(dados.lojas, dados.atual.numeros, contraDe(p)).slice(0, 2);
+  return graficoOuPeriodos(p, dados, tela, nome, 'colunas', itensDaLista(dados.lojas, nome));
+}
 
-  // O resumo simples fica no carro, com a variação como apoio. Os demais comparam os dois períodos no gráfico.
-  if (p.intencao === 'resumo' && !p.comparacaoExplicita) {
-    tela.apoios = apoios.slice(0, 2).concat({ rotulo: 'Contra ' + contra, valor: sinalPct(agora, antes), cru: variacaoCrua(agora, antes) });
-    return tela;
+function telaFamilia(p, dados) {
+  const nome = nomeMedida(p), tela = executiva(p, dados, '', nome), versoes = versoesDe(p, dados);
+  tela.detalhes.push(blocoDe('Mix por versão', versoes, { destaque: p.modelo }));
+  const familia = dados.atual.familia.totais; // a média e o total são os da família, mesmo quando a pergunta é de uma versão
+  tela.alertas = limitarAlertas(alertasDe(versoes, { receitaTotal: familia.receitaTotal, share: familia.penetracao }, contraDe(p)));
+  const comVenda = versoes.filter((v) => v.numeros.vendas || v.numeros.fins);
+  return comGrafico(tela, 'colunas', itensDaLista(comVenda, nome, { destaque: p.modelo }));
+}
+
+function telaLoja(p, dados) {
+  const nome = nomeMedida(p), tela = executiva(p, dados, '', nome), contra = contraDe(p);
+  const ordem = ordenarPor(dados.lojas, 'receitaTotal'), posicao = ordem.findIndex((l) => l.codigo === p.loja) + 1;
+  const dept = p.departamento === 'Grupo' ? '' : ' em ' + p.departamento;
+  if (posicao) tela.alertas.push({ tipo: 'destaque', texto: posicao + 'ª de ' + ordem.length + ' lojas do grupo em receita total' + dept + '.' });
+  if (dados.departamentos) tela.detalhes.push(blocoDe('Novos e Seminovos', deptosDe(dados)));
+  if (dados.familias) {
+    const familias = familiasDe(dados);
+    const novos = dados.departamentos ? dados.departamentos[0].numeros : dados.atual.numeros;
+    tela.detalhes.push(blocoDe('Modelos de Novos', familias));
+    tela.alertas = tela.alertas.concat(alertasDe(familias, novos, contra, ' de Novos'));
   }
-  if (agora <= 0 && antes <= 0) return tela;
-  tela.forma = 'comparacao';
-  tela.itens = [
-    { nome: contra, valor: antes, texto: MEDIDAS[nome].fmt(antes) },
-    { nome: p.rotuloPeriodo, valor: agora, texto: heroi.valor, heroi: true }
-  ];
-  tela.apoios = apoios.slice(0, vagasDeApoio(tela.itens)); // COMPANHIA vem em ordem de importância
-  return tela;
+  if (dados.atual.planos) tela.detalhes.push(blocoDePlanos(dados.atual.planos, dados.anterior && dados.anterior.planos));
+  tela.alertas = limitarAlertas(tela.alertas);
+  return graficoOuPeriodos(p, dados, tela, nome, 'colunas', itensDaTendencia(tela.tendencia3m, nome));
 }
 
-function duasLojas(p, dados) {
-  const nome = p.plano ? 'fins' : nomeMedida(p);
-  const valor = (l) => (p.plano ? l.plano.fins : l.numeros[nome] || 0);
-  const lados = dados.lados.map((l) => ({ nome: dados.nomesLojas[l.loja] || l.loja, valor: valor(l) }));
-  const [x, y] = lados;
-  const frente = y.valor > x.valor ? y : x;
-  const fmt = MEDIDAS[nome].fmt;
+function telaTresMeses(p, dados) {
+  const nome = nomeMedida(p), tela = executiva(p, dados, p.vendedor ? nomePessoa(dados.atual.vendedor.nome) : '', nome);
+  const mes = rotuloMes(p.inicio, p.fim), carregados = tela.tendencia3m.meses.filter((m) => m.cru != null);
+  tela.heroi.rotulo += ' · ' + mes;
+  tela.tendencia3m.rotulo = 'Os 3 meses lado a lado';
+  if (!MEDIAS.has(nome) && carregados.length === 3) {
+    const soma = carregados.reduce((s, m) => s + m.cru, 0);
+    tela.kpis = tela.kpis.slice(0, 3).concat({ rotulo: 'Soma dos 3 meses', valor: MEDIDAS[nome].fmt(soma), cru: soma, variacao: '', direcao: '' });
+  }
+  const melhor = carregados.slice().sort((a, b) => b.cru - a.cru)[0];
+  if (melhor && melhor.cru > 0 && carregados.length > 1) tela.alertas.push({ tipo: 'destaque', texto: 'Melhor mês: ' + melhor.nome + ', com ' + melhor.valor + '.' });
+  if (dados.departamentos) tela.detalhes.push(blocoDe('Novos e Seminovos · ' + mes, deptosDe(dados)));
+  if (dados.versoes) {
+    const versoes = versoesDe(p, dados), t = dados.atual.familia.totais;
+    tela.detalhes.push(blocoDe('Mix por versão · ' + mes, versoes, { destaque: p.modelo }));
+    tela.alertas = limitarAlertas(tela.alertas.concat(alertasDe(versoes, { receitaTotal: t.receitaTotal, share: t.penetracao }, contraDe(p))));
+  }
+  return comGrafico(tela, 'colunas', itensDaTendencia(tela.tendencia3m, nome));
+}
+
+function telaVendedor(p, dados) {
+  const nome = nomeMedida(p), v = dados.atual.vendedor, tela = executiva(p, dados, nomePessoa(v.nome), nome);
+  const ordem = ordenarPor(dados.vendedores, 'receitaTotal'), posicao = ordem.findIndex((x) => x.codigo === v.nome) + 1;
+  const onde = p.loja ? ' da ' + (dados.nomesLojas[p.loja] || p.loja) : ' do grupo';
+  if (posicao) tela.alertas.push({ tipo: 'destaque', texto: posicao + 'º de ' + ordem.length + ' vendedores' + onde + ' em receita total.' });
+  const media = dados.vendedores.reduce((t, x) => ({ vendas: t.vendas + x.numeros.vendas, fins: t.fins + x.numeros.fins }), { vendas: 0, fins: 0 });
+  const share = media.vendas ? media.fins / media.vendas : 0, n = dados.atual.numeros;
+  if (n.vendas >= 2 && n.share <= share - 0.05) tela.alertas.push({ tipo: 'atencao', texto: 'Penetração de ' + pct(n.share) + ', abaixo da média de ' + pct(share) + ' dos vendedores' + onde + '.' });
+  tela.detalhes.push(blocoDe('Primeiros vendedores' + onde, ordem.slice(0, 5).map((x) => Object.assign({}, x, { nome: nomePessoa(x.nome) })), { destaque: v.nome }));
+  return graficoOuPeriodos(p, dados, tela, nome, 'colunas', itensDaTendencia(tela.tendencia3m, nome));
+}
+
+function telaSemVendedor(p, dados) {
+  const varios = dados.atual.vendedor.status === 'varios';
+  return vazia(p, dados, 'Vendedor', varios ? 'Qual vendedor?' : 'Vendedor não encontrado', varios
+    ? 'Mais de um vendedor tem esse nome. Escreva o nome completo.'
+    : 'Não encontrei esse vendedor neste período. Confira o nome ou veja o ranking.');
+}
+
+function telaSeguro(p, dados) {
+  const nome = 'receitaSPF', tela = executiva(p, dados, 'Seguro', nome), s = dados.seguro;
+  if (dados.departamentos) tela.detalhes.push(blocoDe('Seguro em Novos e Seminovos', deptosDe(dados), { medida: nome }));
+  if (dados.lojas) tela.detalhes.push(blocoDe('Seguro por loja', ordenarPor(dados.lojas, nome), { medida: nome }));
+  if (dados.versoes) tela.detalhes.push(blocoDe('Seguro por versão', versoesDe(p, dados), { medida: nome, destaque: p.modelo }));
+  if (!s) return comGrafico(tela, 'colunas', itensDaTendencia(tela.tendencia3m, nome));
+  tela.alertas.push({ tipo: 'destaque', texto: s.de100 + ' de cada 100 financiamentos têm seguro (' + inteiro(s.reais) + ' de ' + inteiro(s.fins) + ').' });
+  return comGrafico(tela, 'proporcao', [
+    { nome: 'Com seguro, de cada 100', valor: s.de100, texto: inteiro(s.de100), heroi: true },
+    { nome: 'Sem seguro', valor: 100 - s.de100, texto: inteiro(100 - s.de100) }
+  ]);
+}
+
+function telaDuasLojas(p, dados) {
+  const nome = p.plano ? 'fins' : nomeMedida(p), fmt = MEDIDAS[nome].fmt, contra = contraDe(p);
+  const ler = p.plano ? (l) => l.plano : (l) => l.numeros;
+  const lados = dados.lados.map((l) => ({ lado: l, codigo: l.loja, nome: dados.nomesLojas[l.loja] || l.loja, valor: ler(l)[nome] || 0 }));
+  const [x, y] = lados, frente = y.valor > x.valor ? y : x, outra = frente === x ? y : x, dif = Math.abs(x.valor - y.valor);
   const rotulo = p.plano ? 'Contratos no ' + PLANO_NOME[p.plano] : MEDIDAS[nome].rotulo;
   const tela = {
     titulo: titulo(x.nome + ' contra ' + y.nome, p, dados),
     heroi: { rotulo: rotulo + ' · ' + frente.nome, valor: fmt(frente.valor), cru: frente.valor },
-    apoios: [{ rotulo: 'Diferença', valor: fmt(Math.abs(x.valor - y.valor)), cru: Math.abs(x.valor - y.valor) }],
-    forma: 'comparacao',
-    itens: lados.map((l) => ({ nome: l.nome, valor: l.valor, texto: fmt(l.valor), heroi: l === frente })),
-    frase: x.valor === y.valor ? 'As duas lojas empatam neste recorte.' : frente.nome + ' está à frente.'
+    variacao: frente.lado.antes ? variar(nome, frente.valor, ler(frente.lado.antes)[nome] || 0, contra) : null,
+    kpis: [{ rotulo: 'Diferença entre as lojas', valor: fmt(dif), cru: dif, variacao: '', direcao: '' }],
+    tendencia3m: tendenciaDe(frente.lado.tendencia, nome, ler, frente.nome),
+    detalhes: [bloco('Lado a lado', lados.map((l) => linhaDe(l.nome, l.lado.numeros, l.lado.antes && l.lado.antes.numeros, { destaque: l === frente })))],
+    alertas: [], forma: 'carro', itens: [], aviso: '',
+    frase: x.valor === y.valor ? 'As duas lojas empatam neste recorte.' : frente.nome + ' está à frente de ' + outra.nome + '.'
   };
+  const daOutra = tendenciaDe(outra.lado.tendencia, nome, ler, outra.nome);
+  tela.detalhes.push(bloco(daOutra.rotulo, daOutra.meses.map((m) => ({
+    nome: m.nome + ' · ' + m.periodo, valor: m.valor, cru: m.cru, vendidos: m.vendas, financiados: m.fins, share: m.share, receita: null,
+    apoio: m.apoio.split(' · '), variacao: '', direcao: m.direcao, destaque: false
+  }))));
   if (x.valor <= 0 && y.valor <= 0) tela.aviso = 'Nenhuma das duas lojas tem resultado neste recorte.';
+  return comGrafico(tela, 'comparacao', lados.map((l) => ({ nome: l.nome, valor: l.valor, texto: curto(nome, l.valor), heroi: l === frente })));
+}
+
+/* Lojas, vendedores ou modelos em ordem. O herói é o primeiro; a tendência é a do recorte inteiro. */
+function telaRanking(p, dados, lista, assunto, tituloDaLista) {
+  const ordenada = ordenar(lista, p);
+  if (!ordenada.length) return vazia(p, dados, assunto, 'Sem dados no período', 'Nenhum resultado neste recorte.');
+  const nome = p.plano ? 'fins' : nomeMedida(p), contra = contraDe(p), primeiro = ordenada[0];
+  const rotulo = p.plano ? 'Contratos no ' + PLANO_NOME[p.plano] : MEDIDAS[nome].rotulo;
+  const visiveis = ordenada.slice(0, MAX_LINHAS_RANKING);
+  const tela = {
+    titulo: titulo(assunto, p, dados),
+    heroi: { rotulo: rotulo + ' · ' + primeiro.nome, valor: MEDIDAS[nome].fmt(primeiro.numeros[nome]), cru: primeiro.numeros[nome] || 0 },
+    variacao: primeiro.antes ? variar(nome, primeiro.numeros[nome], primeiro.antes[nome] || 0, contra) : null,
+    kpis: kpisDe(p.plano ? ['producao', 'ticket'] : nomesDeKpi(p, nome), primeiro.numeros, primeiro.antes),
+    tendencia3m: tendenciaDe(dados.tendencia, nome, leitorDe(p, dados), recorte(p, dados)),
+    detalhes: [], alertas: [], forma: 'carro', itens: [], aviso: '',
+    frase: primeiro.nome + (p.ordem === 'asc' ? ' tem o menor resultado.' : ' está em primeiro.')
+  };
+  const quantos = visiveis.length < ordenada.length ? ' · ' + visiveis.length + ' de ' + ordenada.length : '';
+  tela.detalhes.push(p.plano
+    ? bloco(tituloDaLista + quantos, visiveis.map((x) => ({
+      nome: x.nome, valor: contar(x.numeros.fins, 'contrato', 'contratos'), cru: x.numeros.fins || 0, vendidos: null, financiados: x.numeros.fins || 0, share: null, receita: null,
+      apoio: [cent(x.numeros.producao) + ' de produção'], variacao: '', direcao: '', destaque: x === primeiro
+    })))
+    : bloco(tituloDaLista + quantos, visiveis.map((x) => linhaDe(x.nome, x.numeros, x.antes, { medida: nome, destaque: x === primeiro }))));
+  if (!p.plano) tela.alertas = limitarAlertas(alertasDe(ordenada, dados.atual.numeros, contra));
+  comGrafico(tela, 'colunas', itensDaLista(ordenada, nome, { ordem: p.ordem }));
+  if (!ordenada.some((x) => x.numeros[nome] > 0)) { tela.frase = ''; tela.aviso = 'Nenhum resultado neste recorte.'; }
   return tela;
 }
 
-/* Lista ordenada → 1º no herói, até 4 itens no gráfico. "Demais" só para medidas que se somam.
-   Quem for acrescentar apoios informa quantos, e o gráfico cede o lugar deles no teto de medidas. */
-function classificada(p, dados, lista, assunto, comDemais, nomear, apoiosPrevistos) {
-  const ordenada = ordenar(lista, p);
-  if (!ordenada.length) return vazia(p, dados, assunto, 'Nenhum resultado neste recorte.');
-  const nome = p.plano ? 'fins' : nomeMedida(p);
-  const fmt = MEDIDAS[nome].fmt;
-  const max = Math.min(LIMITES.MAX_ITENS_GRAFICO, LIMITES.MAX_MEDIDAS_TELA - (apoiosPrevistos || 0));
-  const soma = ['share', 'ticket', 'retorno', 'pmt', 'prazo', 'entrada'].indexOf(nome) < 0;
-  const agrupa = comDemais && soma && p.ordem !== 'asc' && ordenada.length > max;
-  const visiveis = ordenada.slice(0, agrupa ? max - 1 : max);
-  const itens = visiveis.map((l, i) => ({ nome: nomear(l), valor: l.numeros[nome] || 0, texto: fmt(l.numeros[nome]), heroi: i === 0 }));
-  if (agrupa) {
-    const resto = ordenada.slice(max - 1).reduce((t, l) => t + (l.numeros[nome] || 0), 0);
-    itens.push({ nome: 'Demais (' + (ordenada.length - max + 1) + ')', valor: resto, texto: fmt(resto) });
-  }
-  const rotulo = p.plano ? 'Contratos no ' + PLANO_NOME[p.plano] : MEDIDAS[nome].rotulo;
-  const tela = {
-    titulo: titulo(assunto, p, dados), forma: 'colunas', itens,
-    heroi: { rotulo: rotulo + ' · ' + itens[0].nome, valor: itens[0].texto, cru: itens[0].valor },
-    apoios: [],
-    frase: itens[0].nome + (p.ordem === 'asc' ? ' tem o menor resultado.' : ' está em primeiro.')
-  };
-  if (itens.every((i) => i.valor <= 0)) { tela.forma = 'carro'; tela.itens = []; tela.frase = ''; tela.aviso = 'Nenhum resultado neste recorte.'; }
-  return tela;
+function planosEmOrdem(planos) {
+  return PLANO_PRIORIDADE.map((k) => ({ k, qtd: planos[k] || 0 })).filter((x) => x.qtd > 0)
+    .sort((a, b) => b.qtd - a.qtd || PLANO_PRIORIDADE.indexOf(a.k) - PLANO_PRIORIDADE.indexOf(b.k));
 }
 
 function telaPlanos(p, dados) {
-  const c = dados.atual.planos;
-  const lista = PLANO_PRIORIDADE.map((k) => ({ k, qtd: c[k] || 0 })).filter((x) => x.qtd > 0)
-    .sort((a, b) => b.qtd - a.qtd || PLANO_PRIORIDADE.indexOf(a.k) - PLANO_PRIORIDADE.indexOf(b.k));
-  if (!lista.length) return vazia(p, dados, 'Planos', 'Nenhum financiamento de Novos neste recorte.');
-  const max = LIMITES.MAX_ITENS_GRAFICO;
-  const junta = lista.length > max;
-  const itens = lista.slice(0, junta ? max - 1 : max).map((x, i) => ({ nome: PLANO_NOME[x.k], valor: x.qtd, texto: inteiro(x.qtd), heroi: i === 0 }));
-  if (junta) {
-    const resto = lista.slice(max - 1).reduce((s, x) => s + x.qtd, 0);
-    itens.push({ nome: 'Demais', valor: resto, texto: inteiro(resto) });
-  }
-  return {
-    titulo: titulo('Planos', p, dados), forma: 'proporcao', itens, apoios: [],
-    heroi: { rotulo: 'Contratos no ' + itens[0].nome, valor: itens[0].texto, cru: itens[0].valor },
-    frase: itens[0].nome + ' é o plano mais usado.'
+  const lista = planosEmOrdem(dados.atual.planos), antes = dados.anterior && dados.anterior.planos;
+  if (!lista.length) return vazia(p, dados, 'Planos', 'Sem dados no período', 'Nenhum financiamento de Novos neste recorte.');
+  const k = lista[0].k, nome = PLANO_NOME[k];
+  const doPlano = (l) => {
+    const total = planosEmOrdem(l.planos).reduce((s, x) => s + x.qtd, 0), fins = l.planos[k] || 0;
+    return { fins, participacao: total ? fins / total : 0 };
   };
+  return comGrafico({
+    titulo: titulo('Planos', p, dados), heroi: { rotulo: 'Contratos no ' + nome, valor: inteiro(lista[0].qtd), cru: lista[0].qtd },
+    variacao: antes ? variar('fins', lista[0].qtd, antes[k] || 0, contraDe(p)) : null,
+    kpis: kpisDe(['vendas', 'fins', 'share', 'producao'], dados.atual.numeros, dados.anterior && dados.anterior.numeros),
+    tendencia3m: tendenciaDe(dados.tendencia, 'fins', doPlano, 'Plano ' + nome),
+    detalhes: [blocoDePlanos(dados.atual.planos, antes, k)], alertas: [], forma: 'carro', itens: [], aviso: '',
+    frase: nome + ' é o plano mais usado, com ' + pct(doPlano(dados.atual).participacao) + ' dos financiamentos.'
+  }, 'proporcao', lista.map((x, i) => ({ nome: PLANO_NOME[x.k], valor: x.qtd, texto: inteiro(x.qtd), heroi: i === 0 })));
 }
 
 function telaPlano(p, dados) {
-  const a = dados.atual.plano, b = dados.anterior && dados.anterior.plano;
-  const nome = PLANO_NOME[p.plano];
-  const outros = a.totalFins - a.fins;
-  const apoios = [];
-  if (a.producao != null) apoios.push({ rotulo: 'Produção', valor: cent(a.producao), cru: a.producao });
-  if (b) apoios.push({ rotulo: 'Contratos em ' + rotuloDatas(p.comparacaoInicio, p.comparacaoFim), valor: inteiro(b.fins), cru: b.fins });
-  if (a.receita != null) apoios.push({ rotulo: 'Retorno', valor: cent(a.receita), cru: a.receita });
+  const a = dados.atual.plano, b = dados.anterior && dados.anterior.plano, nome = PLANO_NOME[p.plano], outros = a.totalFins - a.fins;
   const tela = {
-    titulo: titulo('Plano ' + nome, p, dados), forma: 'carro', itens: [], apoios,
-    heroi: { rotulo: 'Contratos no ' + nome, valor: inteiro(a.fins), cru: a.fins }
+    titulo: titulo('Plano ' + nome, p, dados), heroi: { rotulo: 'Contratos no ' + nome, valor: inteiro(a.fins), cru: a.fins },
+    variacao: b ? variar('fins', a.fins, b.fins, contraDe(p)) : null,
+    kpis: kpisDe(['participacao', 'producao', 'receita', 'ticket'], a, b), // por modelo, a RPC só traz a contagem: os demais somem
+    tendencia3m: tendenciaDe(dados.tendencia, 'fins', leitorDe(p, dados)),
+    detalhes: [blocoDePlanos(dados.atual.planos, dados.anterior && dados.anterior.planos, p.plano)],
+    alertas: [], forma: 'carro', itens: [], frase: '', aviso: a.fins ? '' : 'Nenhum contrato no ' + nome + ' neste recorte.'
   };
-  if (!a.fins) { tela.aviso = 'Nenhum contrato no ' + nome + ' neste recorte.'; return tela; }
-  tela.forma = 'proporcao';
-  tela.itens = [{ nome, valor: a.fins, texto: inteiro(a.fins), heroi: true }, { nome: 'Outros planos', valor: outros, texto: inteiro(outros) }];
-  // Com o gráfico cabem dois: produção e o período anterior. O retorno só entra quando falta um deles.
-  tela.apoios = apoios.slice(0, vagasDeApoio(tela.itens));
-  return tela;
-}
-
-function telaSeguro(p, dados) {
-  const tela = comparada(p, dados, 'Seguro', 'receitaSPF');
-  const s = dados.seguro;
-  if (!s) return tela;
-  const a = dados.atual.numeros.receitaSPF, b = dados.anterior && dados.anterior.numeros.receitaSPF;
-  tela.forma = 'proporcao';
-  tela.itens = [
-    { nome: 'Com seguro, de cada 100', valor: s.de100, texto: inteiro(s.de100) },
-    { nome: 'Sem seguro', valor: 100 - s.de100, texto: inteiro(100 - s.de100) }
-  ];
-  tela.apoios = b == null ? [] : [{ rotulo: 'Contra ' + rotuloDatas(p.comparacaoInicio, p.comparacaoFim), valor: sinalPct(a, b), cru: variacaoCrua(a, b) }];
-  return tela;
-}
-
-function telaVendedor(p, dados) {
-  const v = dados.atual.vendedor;
-  if (v.status === 'ok') {
-    // Sem o mesmo vendedor no período anterior não há comparação honesta.
-    const temAntes = dados.anterior && dados.anterior.vendedor && dados.anterior.vendedor.status === 'ok' && dados.anterior.vendedor.nome === v.nome;
-    return comparada(p, temAntes ? dados : Object.assign({}, dados, { anterior: null }), nomePessoa(v.nome), nomeMedida(p));
-  }
-  const tela = vazia(p, dados, 'Vendedor', v.status === 'varios'
-    ? 'Mais de um vendedor tem esse nome. Escreva o nome completo.'
-    : 'Não encontrei esse vendedor neste período. Confira o nome ou veja o ranking.');
-  tela.heroi.rotulo = v.status === 'varios' ? 'Qual vendedor?' : 'Vendedor não encontrado';
-  return tela;
+  if (!a.fins) return comGrafico(tela, 'colunas', itensDaTendencia(tela.tendencia3m, 'fins'));
+  return comGrafico(tela, 'proporcao', [{ nome, valor: a.fins, texto: inteiro(a.fins), heroi: true }, { nome: 'Outros planos', valor: outros, texto: inteiro(outros) }]);
 }
 
 export const AVISO_SEGURO = 'A contagem de contratos com seguro ("de cada 100") só existe por grupo ou loja. Neste recorte aparece apenas a receita do seguro (SPF).';
 
 /* Seguro pedido por modelo ou por vendedor: a auditoria não separa os contratos assim. */
-function seguroSemContagem(p, dados) {
-  if (dados.seguro) return false;
-  if (p.intencao === 'seguro') return !!(p.familia || p.modelo || p.vendedor);
-  // "seguro do vendedor Fulano" chega como intenção vendedor com a medida do seguro
-  return p.intencao === 'vendedor' && p.medida === 'receitaSPF' && dados.atual.vendedor.status === 'ok';
-}
+const seguroSemContagem = (p, dados) => !dados.seguro && nomeMedida(p) === 'receitaSPF' && !!(p.familia || p.vendedor);
 
 export function montar(dados) {
   const p = dados.pedido;
+  const semVendedor = !!p.vendedor && dados.atual.vendedor.status !== 'ok';
+  const noPlano = p.plano ? ' · ' + PLANO_NOME[p.plano] : '';
   let tela;
-  switch (p.intencao) {
-    case 'comparacao_lojas': tela = duasLojas(p, dados); break;
-    case 'ranking_lojas': tela = classificada(p, dados, dados.ranking, 'Ranking de lojas' + (p.plano ? ' · ' + PLANO_NOME[p.plano] : ''), true, (l) => l.nome); break;
-    case 'ranking_vendedores':
-      tela = classificada(p, dados, dados.ranking, 'Ranking de vendedores' + (p.plano ? ' · ' + PLANO_NOME[p.plano] : ''), false,
-        (l) => nomePessoa(l.nome) + (p.departamento === 'Grupo' && l.departamento ? ' · ' + l.departamento : ''));
-      break;
-    case 'modelos': {
-      const comVendas = nomeMedida(p) !== 'vendas';
-      tela = classificada(p, dados, dados.modelos, 'Modelos', true, (m) => (p.familia ? nomeCarro(m.codigo.replace(p.familia + ' ', '')) : nomeCarro(m.codigo)), comVendas ? 1 : 0);
-      const primeiro = ordenar(dados.modelos, p)[0];
-      if (tela.forma === 'colunas' && primeiro && comVendas) tela.apoios = [medida('vendas', primeiro.numeros)];
-      if (tela.apoios.length) tela.apoios[0].rotulo = 'Vendas · ' + tela.itens[0].nome;
-      break;
+  if (semVendedor) tela = telaSemVendedor(p, dados);
+  else {
+    switch (p.intencao) {
+      case 'comparacao_3m': tela = telaTresMeses(p, dados); break;
+      case 'comparacao_lojas': tela = telaDuasLojas(p, dados); break;
+      case 'ranking_lojas': tela = telaRanking(p, dados, dados.ranking, 'Ranking de lojas' + noPlano, 'Todas as lojas'); break;
+      case 'ranking_vendedores':
+        tela = telaRanking(p, dados, dados.ranking.map((l) => Object.assign({}, l, {
+          nome: nomePessoa(l.nome) + (p.departamento === 'Grupo' && l.departamento ? ' · ' + l.departamento : '')
+        })), 'Ranking de vendedores' + noPlano, 'Vendedores');
+        break;
+      case 'modelos':
+        tela = telaRanking(p, dados, dados.modelos.map((m) => Object.assign({}, m, { nome: p.familia ? nomeVersao(m.codigo, p.familia) : nomeCarro(m.codigo) })),
+          'Modelos', p.familia ? 'Versões' : 'Modelos');
+        break;
+      case 'planos': tela = telaPlanos(p, dados); break;
+      case 'plano': tela = telaPlano(p, dados); break;
+      case 'seguro': tela = telaSeguro(p, dados); break;
+      case 'vendedor': tela = telaVendedor(p, dados); break;
+      case 'loja': tela = telaLoja(p, dados); break;
+      case 'familia':
+      case 'modelo': tela = telaFamilia(p, dados); break;
+      default: tela = telaGrupo(p, dados);
     }
-    case 'planos': tela = telaPlanos(p, dados); break;
-    case 'plano': tela = telaPlano(p, dados); break;
-    case 'seguro': tela = telaSeguro(p, dados); break;
-    case 'vendedor': tela = telaVendedor(p, dados); break;
-    default: tela = comparada(p, dados, '', nomeMedida(p));
   }
-  if (dados.comparacaoFalhou) tela.aviso = [tela.aviso, 'A comparação com o período anterior não carregou.'].filter(Boolean).join(' ');
-  if (seguroSemContagem(p, dados)) tela.aviso = [tela.aviso, AVISO_SEGURO].filter(Boolean).join(' ');
-  tela.intencao = p.intencao;
-  tela.veiculo = p.familia && p.familia !== 'TRITON' ? 'suv' : 'picape'; // o carro de pontos acompanha o modelo da pergunta
-  tela.sugestoes = sugestoes(p, dados);
-  return validarTela(tela);
+  const avisos = [tela.aviso];
+  if (dados.comparacaoFalhou) avisos.push('A comparação com o período anterior não carregou.');
+  else if (dados.tendencia.some((m) => !m.lado)) avisos.push('Um dos três meses não carregou.');
+  if (!semVendedor && seguroSemContagem(p, dados)) avisos.push(AVISO_SEGURO);
+  return validarTela(Object.assign(tela, {
+    aviso: avisos.filter(Boolean).join(' '), intencao: p.intencao, veiculo: veiculoDe(p), sugestoes: sugestoes(p, dados)
+  }));
 }

@@ -2,9 +2,10 @@
    Os mesmos pontos são o carro e são o gráfico. A CPU monta o destino uma vez por
    transição; a viagem inteira roda no vertex shader. Mesma interface e mesma geometria
    do palco leve (medirGrafico), então os rótulos em DOM servem aos dois sem mudança.
-   Parado, não existe requestAnimationFrame. Ao fechar, o contexto WebGL é devolvido. */
-import { CARRO, TEMPO, limitar, medirGrafico, nuvemDoGrafico, sorteio, suave } from './palco2d.mjs?v=20261230v4';
-import { criarMedidorFps } from './modo.mjs?v=20261230v3';
+   Toda resposta se anima e, enquanto a voz fala, a cena segue viva: só três uniforms mudam por quadro, sem mexer
+   na geometria. Em repouso e em silêncio não existe requestAnimationFrame. Ao fechar, o contexto WebGL é devolvido. */
+import { CARRO, TEMPO, criarVida, limitar, medirGrafico, nuvemDoGrafico, sorteio, suave } from './palco2d.mjs?v=20261231v5';
+import { criarMedidorFps } from './modo.mjs?v=20261231v5';
 
 const TRES = '../vendor/three-0.160.0/three.module.min.js';
 const PONTOS_CELULAR = 24000;      // só o arquivo -1
@@ -98,11 +99,12 @@ function nuvemPlana(medidas, total) {
 
 // ------------------------------------------------------------------ shader
 
-/* `capturar`, mais abaixo, repete esta conta na CPU: se mudar aqui, mude lá. */
+/* `capturar`, mais abaixo, repete a conta da viagem na CPU: se mudar aqui, mude lá. A vida da fala (uOrbita, uOnda) vem
+   depois da viagem e vale para a cena inteira; por isso não entra na captura e não salta quando a cena troca. */
 const VERTICE = `
 attribute vec3 posA; attribute vec4 corA; attribute vec4 corB;
 attribute float tamA; attribute float tamB; attribute float atraso;
-uniform float uT, uFoco, uDpr, uGiroA, uGiroB, uArco; uniform vec2 uCentro, uTela;
+uniform float uT, uFoco, uDpr, uGiroA, uGiroB, uArco, uTempo, uOrbita, uOnda; uniform vec2 uCentro, uTela;
 varying vec4 vCor; varying float vTam;
 vec3 girar(vec3 p, float g) {
   float c = cos(g), s = sin(g), x = p.x - uCentro.x;
@@ -113,6 +115,9 @@ void main() {
   k = k < 0.5 ? 4.0 * k * k * k : 1.0 - pow(max(2.0 - 2.0 * k, 0.0), 3.0) / 2.0;
   vec3 p = mix(girar(posA, uGiroA * k), girar(position, uGiroB * (1.0 - k)), k);
   p.z += uArco * (0.4 + 2.7 * atraso) * sin(3.14159265 * k);
+  p = girar(p, uOrbita);
+  float fase = atraso * 285.0;
+  p.xy += uOnda * vec2(sin(uTempo * 1.9 + fase), cos(uTempo * 1.5 + fase * 1.3));
   float e = uFoco / max(uFoco - p.z, uFoco * 0.2);
   vec2 q = uCentro + (p.xy - uCentro) * e;
   gl_Position = vec4(q.x / uTela.x * 2.0 - 1.0, 1.0 - q.y / uTela.y * 2.0, 0.0, 1.0);
@@ -142,7 +147,7 @@ export async function carregar(sinal) {
   }, opcoes));
 }
 
-/* opcoes: { THREE, picape, total, baixar(veiculo, sinal), cena, aoMedir(medidas | null), aoLento(), aoPerder(), reduzido } */
+/* opcoes: { THREE, picape, total, baixar(veiculo, sinal), cena, falando, aoMedir(medidas | null), aoLento(), aoPerder(), reduzido } */
 export function criarPalco(canvas, opcoes) {
   const op = opcoes, THREE = op.THREE, N = op.total;
   const g = globalThis;
@@ -169,6 +174,7 @@ export function criarPalco(canvas, opcoes) {
 
   const u = {
     uT: { value: 1 }, uFoco: { value: 1 }, uDpr: { value: 1 }, uGiroA: { value: 0 }, uGiroB: { value: 0 }, uArco: { value: 0 },
+    uTempo: { value: 0 }, uOrbita: { value: 0 }, uOnda: { value: 0 },
     uCentro: { value: new THREE.Vector2() }, uTela: { value: new THREE.Vector2(1, 1) }
   };
   let material = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERTICE, fragmentShader: FRAGMENTO, transparent: true, depthTest: false, depthWrite: false });
@@ -180,11 +186,14 @@ export function criarPalco(canvas, opcoes) {
   renderer.sortObjects = false; // um objeto só
   renderer.setClearColor(FUNDO, 1);
 
-  const carros = { picape: op.picape };
+  const carros = { picape: op.picape }, baixando = new Set();
   let querido = 'picape', mostrado = 'picape';
   let cena = op.cena || { tipo: 'carro' };
   let w = 0, h = 0, dpr = 0, raf = 0, morto = false;
   let inicio = 0, duracao = 0, progresso = 1, noCarro = false;
+  let falando = !!op.falando, transicoes = 0;
+  const vida = criarVida();
+  const viva = () => falando && !semMovimento();
 
   function medir() {
     const caixa = canvas.getBoundingClientRect();
@@ -244,13 +253,24 @@ export function criarPalco(canvas, opcoes) {
   function quadro(agora) {
     raf = 0;
     if (morto) return;
-    if (!inicio) inicio = agora;
-    progresso = limitar((agora - inicio) / duracao, 0, 1);
-    u.uT.value = progresso;
+    if (progresso < 1) {
+      if (!inicio) inicio = agora;
+      progresso = limitar((agora - inicio) / duracao, 0, 1);
+      u.uT.value = progresso;
+    }
+    vida.avancar(agora, viva(), noCarro);
+    u.uTempo.value = vida.tempo(); u.uOrbita.value = vida.orbita(); u.uOnda.value = vida.onda();
     desenhar();
     medidor.quadro(agora);
-    if (progresso < 1) raf = g.requestAnimationFrame(quadro);
+    seguir();
     if (op.aoLento && medidor.lento()) { medidor.zerar(); op.aoLento(); } // pode destruir este palco
+  }
+
+  /* Único lugar que pede quadro: transição em curso, voz falando ou o movimento da fala se desfazendo. */
+  function seguir() {
+    if (morto || raf) return;
+    if (progresso < 1 || viva() || vida.ativa()) raf = g.requestAnimationFrame(quadro);
+    else { vida.repousar(); medidor.zerar(); }
   }
 
   function irPara(ms) {
@@ -268,10 +288,11 @@ export function criarPalco(canvas, opcoes) {
     u.uGiroA.value = anima && inteiro && noCarro ? GIRO_SAIDA : 0;
     noCarro = cena.tipo === 'carro';
     u.uGiroB.value = noCarro ? -GIRO_CHEGADA : 0;
-    if (!anima) { progresso = 1; u.uT.value = 1; desenhar(); return; }
+    if (!anima) { progresso = 1; u.uT.value = 1; desenhar(); seguir(); return; }
     duracao = ms; inicio = 0; progresso = 0; u.uT.value = 0;
+    transicoes += 1;
     medidor.zerar();
-    raf = g.requestAnimationFrame(quadro);
+    seguir();
   }
 
   function aoRedimensionar() { if (!morto && mudouTamanho()) irPara(0); }
@@ -279,16 +300,17 @@ export function criarPalco(canvas, opcoes) {
   /* O outro carro só é baixado quando a pergunta pede; até chegar, fica o que está na tela. */
   function escolher(veiculo) {
     querido = veiculo === 'suv' ? 'suv' : 'picape';
-    if (carros[querido]) { const mudou = mostrado !== querido; mostrado = querido; return mudou; }
+    if (carros[querido]) { mostrado = querido; return; }
     const nome = querido;
-    op.baixar(nome, cancelar.signal).then((carro) => {
+    if (baixando.has(nome)) return; // já está a caminho
+    baixando.add(nome);
+    op.baixar(nome, cancelar.signal).finally(() => baixando.delete(nome)).then((carro) => {
       if (morto) return;
       carros[nome] = carro;
       if (querido !== nome || mostrado === nome) return;
       mostrado = nome;
       if (cena.tipo === 'carro') irPara(TEMPO.VOLTAR);
     }).catch(() => {});
-    return false;
   }
 
   function aoPerderContexto(e) { e.preventDefault(); if (!morto && op.aoPerder) op.aoPerder(); }
@@ -324,9 +346,9 @@ export function criarPalco(canvas, opcoes) {
 
   return {
     modo: '3d',
+    /* Sempre anima, mesmo de carro para carro: os pontos giram, se abrem em profundidade e se refazem. */
     carro(veiculo) {
-      const mudou = veiculo ? escolher(veiculo) : false;
-      if (cena.tipo === 'carro' && !mudou) return;
+      if (veiculo) escolher(veiculo);
       cena = { tipo: 'carro' };
       irPara(TEMPO.VOLTAR);
     },
@@ -334,9 +356,13 @@ export function criarPalco(canvas, opcoes) {
       cena = { tipo: 'grafico', forma, itens: itens.slice() };
       irPara(TEMPO.GRAFICO);
     },
+    /* true enquanto a voz toca: a cena segue viva até o fim da fala. Com movimento reduzido, não muda nada. */
+    definirFalando(ativo) { falando = !!ativo; seguir(); },
     redimensionar: aoRedimensionar,
     progresso: () => progresso,
     parado: () => raf === 0,
+    animando: () => raf !== 0,
+    transicoes: () => transicoes,
     destruir
   };
 }

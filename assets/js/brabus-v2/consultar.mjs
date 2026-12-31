@@ -3,12 +3,11 @@
    modelRowsForFamily) e mesmas funções de agregação da tela. Aqui só se filtra,
    se escolhe e se soma o que a Análise Geral já devolve.
    `deps` permite injetar tudo nos testes: { provider, viewModel, adapter, display, chamarSpf, agora }. */
-import { LIMITES, validarPedido } from './contratos.mjs?v=20261230v3';
-import { norm } from './interpretar.mjs?v=20261230v3';
+import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v5';
+import { norm, tresMeses } from './interpretar.mjs?v=20261231v5';
 
 export const FAMILIAS_NOVOS = ['ECLIPSE CROSS', 'TRITON', 'OUTLANDER'];
 const PLANO_QTD = { SUBSIDIADO: 'subsidiadoQtd', 'REVERSÃO': 'reversaoQtd', COPARTICIPADO: 'coparticipadoQtd', 'BALÃO': 'balaoQtd', LINEAR: 'linearQtd' };
-const SEM_ANTERIOR = new Set(['ranking_lojas', 'ranking_vendedores', 'modelos', 'comparacao_lojas']);
 
 let caches = new WeakMap();
 export function limparCache() { caches = new WeakMap(); }
@@ -94,6 +93,8 @@ const numerosDeModelo = (m) => ({
   receitaTotal: m.receitaTotal, ticket: m.ticket, retorno: m.retornoMedio, pmt: m.pmtMed, prazo: m.prazoMedio, entrada: m.entradaMed
 });
 
+const ZERADO = Object.freeze({ vendas: 0, fins: 0, share: 0, producao: 0, receita: 0, receitaSPF: 0, receitaTotal: 0, ticket: 0, retorno: 0 });
+
 function vendedorDe(out, pedido, adapter) {
   const partes = norm(pedido.vendedor).split(' ').filter((p) => p.length > 2);
   const bate = (nome) => { const n = norm(nome).split(' '); return partes.length > 0 && partes.every((p) => n.includes(p)); };
@@ -120,7 +121,7 @@ function montarLado(out, pedido, loja, d) {
     }
   }
 
-  if (pedido.intencao === 'planos' || pedido.plano) {
+  if (pedido.intencao === 'planos' || pedido.plano || (pedido.intencao === 'loja' && pedido.departamento !== 'Seminovos')) {
     const recorte = lado.modelo || (lado.familia && lado.familia.totais);
     const finsNovos = doDept(base.fins, 'Novos');
     if (recorte) {
@@ -189,6 +190,25 @@ function modelosDe(out, pedido, d) {
   return FAMILIAS_NOVOS.map((f) => ({ codigo: f, numeros: numerosDeModelo(familiaDe(base, f, d.viewModel).totais) }));
 }
 
+/* Todas as versões da família que a Análise Geral devolve, inclusive as sem venda. */
+function versoesDe(out, pedido, d) {
+  return familiaDe(filtrarLoja(out, pedido.loja, d.adapter), pedido.familia, d.viewModel).modelos
+    .map((m) => ({ codigo: m.Modelo, numeros: numerosDeModelo(m) }));
+}
+
+function departamentosDe(out, pedido, d) {
+  const base = filtrarLoja(out, pedido.loja, d.adapter);
+  return ['Novos', 'Seminovos'].map((dept) => ({ codigo: dept, numeros: numerosDeKpi(d.adapter.kpiMetricsFor(base, dept)) }));
+}
+
+/* A mesma lista nos dois períodos: cada item leva em `antes` os números dele no período anterior.
+   Sem o período anterior, `antes` é null; item que não existia nele vale zero. */
+function comAntes(listar, out, antes) {
+  const chave = (x) => [x.codigo, x.departamento || '', x.loja || ''].join('|');
+  const anteriores = antes ? new Map(listar(antes).map((x) => [chave(x), x.numeros])) : null;
+  return listar(out).map((x) => Object.assign(x, { antes: anteriores ? anteriores.get(chave(x)) || ZERADO : null }));
+}
+
 // ------------------------------------------------------------------ seguro
 
 /* Auditoria do SPF (só MASTER). Falha aqui nunca derruba a resposta: some apenas o "de cada 100". */
@@ -234,29 +254,54 @@ export async function consultar(pedido, deps) {
   validarPedido(pedido);
   if (pedido.tipo !== 'analise') throw new Error('Este pedido não consulta números.');
   const d = resolver(deps);
-  const pedeAnterior = pedido.comparacaoInicio && !SEM_ANTERIOR.has(pedido.intencao);
-  const spf = pedido.intencao === 'seguro' && !pedido.familia
+  const { intencao, departamento, familia, vendedor, plano, loja } = pedido;
+  const spf = intencao === 'seguro' && !familia
     ? Promise.resolve().then(() => d.chamarSpf(pedido.inicio, pedido.fim)).catch(() => null) : Promise.resolve(null);
 
-  // Como na Análise Geral: o período pedido é o principal; se só a comparação falhar, a resposta sai sem ela.
-  let falhouAnterior = false;
-  const [out, antes, corpoSpf] = await Promise.all([
+  // Como na Análise Geral: o período pedido é o principal; se só a comparação ou um mês da tendência falhar, a
+  // resposta sai sem ele. Tudo em paralelo; meses repetidos saem do cache e não viram nova chamada.
+  const opcional = (inicio, fim) => carregarPeriodo(inicio, fim, d).catch(() => null);
+  const meses = tresMeses(pedido.inicio, pedido.fim);
+  const [out, antes, trio, corpoSpf] = await Promise.all([
     carregarPeriodo(pedido.inicio, pedido.fim, d),
-    pedeAnterior ? carregarPeriodo(pedido.comparacaoInicio, pedido.comparacaoFim, d).catch(() => { falhouAnterior = true; return null; }) : null,
+    pedido.comparacaoInicio ? opcional(pedido.comparacaoInicio, pedido.comparacaoFim) : null,
+    Promise.all(meses.map((m) => opcional(m.inicio, m.fim))),
     spf
   ]);
 
   const nomes = {};
-  [pedido.loja].concat(pedido.lojas || []).filter(Boolean).forEach((c) => { nomes[c] = nomeLoja(c, d); });
-  const dados = {
-    pedido, nomesLojas: nomes, comparacaoFalhou: falhouAnterior,
-    atual: montarLado(out, pedido, pedido.loja, d),
-    anterior: antes ? montarLado(antes, pedido, pedido.loja, d) : null,
-    lados: null, ranking: null, modelos: null, seguro: null
+  [loja].concat(pedido.lojas || []).filter(Boolean).forEach((c) => { nomes[c] = nomeLoja(c, d); });
+
+  // O mesmo mês pode ser o pedido, o anterior e parte da tendência: cada recorte é montado uma vez só.
+  const prontos = new Map();
+  const lado = (periodo, l) => {
+    if (!periodo) return null;
+    if (!prontos.has(periodo)) prontos.set(periodo, new Map());
+    const daqui = prontos.get(periodo);
+    if (!daqui.has(l)) daqui.set(l, montarLado(periodo, pedido, l, d));
+    return daqui.get(l);
   };
-  if (pedido.intencao === 'comparacao_lojas') dados.lados = pedido.lojas.map((l) => montarLado(out, pedido, l, d));
-  if (pedido.intencao === 'ranking_lojas' || pedido.intencao === 'ranking_vendedores') dados.ranking = ranking(out, pedido, d);
-  if (pedido.intencao === 'modelos') dados.modelos = modelosDe(out, pedido, d);
-  if (pedido.intencao === 'seguro') dados.seguro = seguroNoRecorte(corpoSpf, pedido, dados.atual.numeros.fins);
+  const tendencia = (l) => meses.map((m, i) => ({ inicio: m.inicio, fim: m.fim, lado: lado(trio[i], l) }));
+
+  const dados = {
+    pedido, nomesLojas: nomes, comparacaoFalhou: !!pedido.comparacaoInicio && !antes,
+    atual: lado(out, loja), anterior: lado(antes, loja), tendencia: tendencia(loja),
+    lados: null, ranking: null, modelos: null, versoes: null, departamentos: null, familias: null, lojas: null, vendedores: null, seguro: null
+  };
+
+  // O contexto de cada resposta, sempre com o período anterior de cada item.
+  const lista = (funcao, variante) => comAntes((o) => funcao(o, Object.assign({}, pedido, variante), d), out, antes);
+  const geral = !familia && !vendedor && !plano;
+  if (intencao === 'comparacao_lojas') {
+    dados.lados = pedido.lojas.map((l) => Object.assign({}, lado(out, l), { antes: lado(antes, l), tendencia: tendencia(l) }));
+  }
+  if (intencao === 'ranking_lojas' || intencao === 'ranking_vendedores') dados.ranking = lista(ranking);
+  if (intencao === 'modelos') dados.modelos = lista(modelosDe);
+  if (familia) dados.versoes = lista(versoesDe);
+  if (geral && departamento === 'Grupo' && ['resumo', 'loja', 'comparacao_3m', 'seguro'].includes(intencao)) dados.departamentos = lista(departamentosDe);
+  if (geral && departamento !== 'Seminovos' && (intencao === 'loja' || (intencao === 'resumo' && departamento === 'Novos'))) dados.familias = lista(modelosDe);
+  if (geral && (intencao === 'resumo' || intencao === 'loja' || (intencao === 'seguro' && !loja))) dados.lojas = lista(ranking, { intencao: 'ranking_lojas', loja: null });
+  if (intencao === 'vendedor') dados.vendedores = lista(ranking, { intencao: 'ranking_vendedores', vendedor: null });
+  if (intencao === 'seguro') dados.seguro = seguroNoRecorte(corpoSpf, pedido, dados.atual.numeros.fins);
   return dados;
 }

@@ -80,18 +80,25 @@ let lentoNestaPagina = false; // o aparelho já mostrou que não acompanha: a pr
 export function criarGestorDePalco(deps) {
   let palco = null, cena = { tipo: 'carro' }, morto = false;
   let leve = true, carga = null, insistiu = false;
+  let falando = false, contadas = 0; // o palco pode ser trocado no meio da fala: quem lembra é o gestor
 
-  function soltar() {
-    if (carga) carga.abort();
-    carga = null;
+  const transicoesDoPalco = () => (palco && palco.transicoes ? palco.transicoes() : 0);
+
+  function largarPalco() {
+    contadas += transicoesDoPalco();
     if (palco) palco.destruir();
     palco = null;
   }
 
+  function soltar() {
+    if (carga) carga.abort();
+    carga = null;
+    largarPalco();
+  }
+
   function trocar(criar, extras) {
-    if (palco) palco.destruir();
-    palco = null;
-    palco = criar(deps.novoCanvas(), Object.assign({ cena, aoMedir: deps.aoMedir }, extras));
+    largarPalco();
+    palco = criar(deps.novoCanvas(), Object.assign({ cena, falando, aoMedir: deps.aoMedir }, extras));
   }
 
   function usarLeve() {
@@ -131,6 +138,7 @@ export function criarGestorDePalco(deps) {
 
   return {
     iniciar() {
+      if (morto) return Promise.resolve();
       usarLeve(); // o carro aparece já; o 3D assume quando estiver pronto
       const d = decidir();
       anunciar(d.leve, d.motivo);
@@ -154,8 +162,15 @@ export function criarGestorDePalco(deps) {
       cena = { tipo: 'grafico', forma, itens: itens.slice(), veiculo: cena.veiculo };
       if (palco) palco.grafico(forma, itens);
     },
+    /* Mantém a cena viva enquanto a voz toca, inclusive se o palco for trocado no meio. */
+    definirFalando(ativo) {
+      falando = !!ativo;
+      if (palco && palco.definirFalando) palco.definirFalando(falando);
+    },
     leve: () => leve,
     palco: () => palco,
+    animando: () => !!(palco && palco.animando && palco.animando()),
+    transicoes: () => contadas + transicoesDoPalco(),
     destruir() {
       if (morto) return;
       soltar();

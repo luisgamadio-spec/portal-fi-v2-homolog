@@ -2,7 +2,7 @@
    Função pura: texto → Pedido | Dúvida | Recusa | Fora do escopo.
    Regra da casa: o que não for entendido vira pergunta de volta. Um filtro
    citado e não reconhecido nunca é respondido como se fosse o Grupo. */
-import { LIMITES, validarPedido } from './contratos.mjs?v=20261230v3';
+import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v5';
 
 const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES_RE = '(?:' + MESES.concat(MESES.map((m) => m.slice(0, 3))).join('|') + ')';
@@ -60,7 +60,10 @@ const FORA = [
   { assunto: 'estoque', nome: 'Estoque', re: /\bestoques?\b/ }
 ];
 
-const SEM_SUPORTE = /\b(?:metas?|previs\w+|projec\w+|evolucao|historico|mes a mes|tendencias?|bimestre|trimestre|semestre|quinzena)\b/;
+const SEM_SUPORTE = /\b(?:metas?|previs\w+|projec\w+|bimestre|trimestre|semestre|quinzena)\b/;
+const EVOLUCAO = /\b(?:evolucao|evoluiu|evoluindo|historico|mes a mes|tendencias?)\b/;
+// Estas intenções viram a comparação de três meses. As outras (rankings, planos, duas lojas) leem os três meses somados.
+const COM_TRES_MESES = new Set(['resumo', 'loja', 'familia', 'modelo', 'seguro', 'vendedor']);
 const COMPARADOR = /\b(?:contra|versus|vs|x|compar\w*|diferenca|em relacao|frente a)\b/;
 
 // Medidas da Análise Geral que a pergunta pode pedir pelo nome. "porModelo" só existe na análise por modelos.
@@ -93,7 +96,8 @@ const COMUNS = new Set((
   'novo novos nova novas zero km 0km quilometro quilometros seminovo seminovos semi-novo semi-novos semi usado usados usada usadas ' +
   'venda vendas vendido vendidos vendida vendidas vendeu vendem vende vendemos venderam vender volume financiamento financiamentos financiado financiados financiada financiadas financiou financiaram financia financiar contrato contratos ' +
   'producao produziu produzido produzimos share penetracao ticket medio media medias retorno retornos percentual parcela parcelas pmt prazo prazos entrada entradas quantidade mudou mudanca caiu cairam subiu subiram cresceu cresceram diferenca queda alta aumento variacao ponte ' +
-  'contra versus vs x comparar compare compara comparacao comparado comparada comparando comparativo relacao frente mitsubishi suzuki reais real rs r mil '
+  'contra versus vs x comparar compare compara comparacao comparado comparada comparando comparativo relacao frente mitsubishi suzuki reais real rs r mil ' +
+  'evolucao evoluiu evoluindo historico tendencia tendencias '
 ).split(/\s+/).concat(MESES, MESES.map((m) => m.slice(0, 3))));
 
 const ANTES_DE_FILTRO = new Set(('de da do das dos em na no nas nos para pra pro por pelo pela contra versus vs x com loja unidade concessionaria filial modelo versao plano familia vendedor vendedora consultor § ').trim().split(/\s+/));
@@ -119,6 +123,8 @@ function preparar(texto) {
     .replace(/\bhpe s\b/g, 'hpe-s')
     .replace(/\b([42]) ?(?:x|por) ?([42])\b/g, '$1x$2')
     .replace(/\bout lander\b/g, 'outlander')
+    .replace(/\btres (?=(?:ultimos )?meses\b)/g, '3 ')
+    .replace(/\b3 ultimos meses\b/g, 'ultimos 3 meses')
     .replace(/\b(top|os|as) dez\b/g, '$1 10')
     .replace(/\bdez (maiores|melhores|primeir[oa]s|vendedores|lojas|dias|modelos)\b/g, '10 $1')
     .replace(/\bprimeiro (?=(?:de|a|ao|ate)\b)/g, '1 ')
@@ -150,6 +156,37 @@ export function rotuloDatas(inicio, fim) {
   if (a1 === a2 && m1 === m2) return d1 + ' a ' + d2 + '/' + m2 + '/' + a2;
   if (a1 === a2) return d1 + '/' + m1 + ' a ' + d2 + '/' + m2 + '/' + a2;
   return d1 + '/' + m1 + '/' + a1 + ' a ' + d2 + '/' + m2 + '/' + a2;
+}
+
+const MESES_POR_EXTENSO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/* "Dez": nome curto para as colunas do gráfico e da tendência. */
+export function mesCurto(isoData) {
+  const nome = MESES_POR_EXTENSO[Number(isoData.slice(5, 7)) - 1].slice(0, 3);
+  return nome.charAt(0).toUpperCase() + nome.slice(1);
+}
+
+/* "novembro" para o mês cheio, "1 a 15 de novembro" para parte dele. O ano só entra quando difere de anoBase. */
+export function rotuloMes(inicio, fim, anoBase) {
+  if (inicio.slice(0, 7) !== fim.slice(0, 7)) return rotuloDatas(inicio, fim);
+  const [ano, mes, d1] = inicio.split('-').map(Number), d2 = Number(fim.slice(8));
+  const nome = MESES_POR_EXTENSO[mes - 1] + (anoBase && String(ano) !== String(anoBase) ? ' de ' + ano : '');
+  if (d1 === 1 && d2 === ultimoDia(ano, mes - 1)) return nome;
+  return (d1 === d2 ? String(d1) : d1 + ' a ' + d2) + ' de ' + nome;
+}
+
+/* A mesma data n meses antes, com a regra da Análise Geral: último dia do mês cai no último dia; os demais mantêm o dia. */
+function recuar(isoData, n) {
+  const d = deIso(isoData), alvo = new Date(d.getFullYear(), d.getMonth() - n, 1);
+  const ultimo = ultimoDia(alvo.getFullYear(), alvo.getMonth());
+  const fechaMes = d.getDate() === ultimoDia(d.getFullYear(), d.getMonth());
+  return iso(new Date(alvo.getFullYear(), alvo.getMonth(), fechaMes ? ultimo : Math.min(d.getDate(), ultimo)));
+}
+
+/* Os três meses da tendência, do mais antigo ao pedido, sempre nos mesmos dias. Período de vários meses usa o último deles. */
+export function tresMeses(inicio, fim) {
+  const comeco = inicio.slice(0, 7) === fim.slice(0, 7) ? inicio : fim.slice(0, 8) + '01';
+  return [2, 1, 0].map((n) => ({ inicio: recuar(comeco, n), fim: recuar(fim, n) }));
 }
 
 /* Cópia fiel de getPreviousMonthComparablePeriod (dashbi.adapter.js), usada só sem o adaptador. */
@@ -370,6 +407,42 @@ function lerPeriodo(t, hoje) {
   return Object.assign(janelaMes(Y, M, hoje), { padrao: true });
 }
 
+/* "compara outubro, novembro e dezembro" · "últimos 3 meses" · "evolução de outubro a dezembro" · "evolução do Eclipse".
+   Devolve null quando a pergunta não fala de três meses, { duvida } ou { base }: o mês mais recente dos três. */
+function lerTresMeses(t, hoje) {
+  const evolui = EVOLUCAO.test(t);
+  const tres = /\b3 meses\b/.test(t) && !/\b(?:ha|faz) 3 meses\b|\b3 meses atras\b/.test(t);
+  const naoCabe = { duvida: 'Mostro a evolução de três meses seguidos por vez. Quais três meses você quer ver?' };
+  const meses = mencoesDeMes(t);
+
+  if (meses.length === 3 && !/\d\/\d{1,2}\b(?!\d)/.test(t)) {
+    // o mais recente é aquele que tem os outros dois logo antes: aceita qualquer ordem e a virada do ano
+    const base = meses.find((m) => [1, 2].every((n) => meses.some((x) => x.mes === (m.mes - n + 12) % 12)));
+    if (!base) return naoCabe;
+    const j = janelaDaMencao(base, t, hoje);
+    if (j.duvida) return j;
+    const anoBase = Number(j.inicio.slice(0, 4));
+    if (meses.some((x) => x.ano != null && x.ano !== (x.mes > base.mes ? anoBase - 1 : anoBase))) return naoCabe;
+    return { base: j };
+  }
+  if (meses.length === 2) {
+    if (!evolui && !tres && !COMPARADOR.test(t)) return null;
+    if (!/^ ?(?:a|ate) $/.test(t.slice(meses[0].fim, meses[1].i))) return null;
+    const seguidos = (meses[1].mes - meses[0].mes + 12) % 12 === 2;
+    if (!seguidos) return evolui || tres ? naoCabe : null;
+    const j = janelaDaMencao(meses[1], t, hoje);
+    if (j.duvida) return j;
+    const anoBase = Number(j.inicio.slice(0, 4));
+    if (meses[0].ano != null && meses[0].ano !== (meses[0].mes > meses[1].mes ? anoBase - 1 : anoBase)) return naoCabe;
+    return { base: j };
+  }
+  if (!evolui && !tres) return null;
+  if (tres && !meses.length) return { base: janelaMes(hoje.getFullYear(), hoje.getMonth(), hoje) };
+  const j = meses.length === 1 ? janelaDaMencao(meses[0], t, hoje) : lerPeriodo(t, hoje);
+  if (j.duvida) return j;
+  return j.inicio.slice(0, 7) === j.fim.slice(0, 7) && j.inicio.slice(8) === '01' ? { base: j } : naoCabe;
+}
+
 // ------------------------------------------------------------------ filtros
 
 function achar(lista, t) {
@@ -574,7 +647,17 @@ export function interpretar(texto, hoje, opcoes) {
   if (plano && /\bseguros?\b|\bspf\b/.test(t)) return duvida('A Análise Geral não separa o seguro por plano. Quer o seguro ou o plano?', ['Receita do seguro', 'Plano ' + bonito(plano)]);
 
   // 5. Período.
-  const per = lerPeriodo(t, dia);
+  const tres = lerTresMeses(t, dia);
+  let per;
+  if (!tres) per = lerPeriodo(t, dia);
+  else if (tres.duvida) return duvida(tres.duvida, ['Resultado dos últimos 3 meses', 'Resultado deste mês']);
+  else {
+    const primeiro = tresMeses(tres.base.inicio, tres.base.fim)[0];
+    if (COM_TRES_MESES.has(intencao) && lojas.length < 2) {
+      intencao = 'comparacao_3m'; // o herói é o mês mais recente e a variação é contra o primeiro dos três
+      per = Object.assign({}, tres.base, { padrao: false, comparacao: primeiro, rotulo: rotuloDatas(primeiro.inicio, tres.base.fim) });
+    } else per = { inicio: primeiro.inicio, fim: tres.base.fim, aberto: false };
+  }
   if (per.duvida) return duvida(per.duvida, ['Resultado deste mês', 'Resultado do mês passado']);
   if ((deIso(per.fim) - deIso(per.inicio)) / 864e5 + 1 > LIMITES.MAX_DIAS_PERIODO) return duvida('O período pode ter até dois anos. Qual intervalo você quer ver?', ['Resultado deste ano']);
 
@@ -595,7 +678,7 @@ export function interpretar(texto, hoje, opcoes) {
     intencao,
     inicio: per.inicio,
     fim: per.fim,
-    rotuloPeriodo: rotuloDatas(per.inicio, per.fim),
+    rotuloPeriodo: per.rotulo || rotuloDatas(per.inicio, per.fim),
     aberto: !!per.aberto,
     comparacaoInicio: cmp ? cmp.inicio : null,
     comparacaoFim: cmp ? cmp.fim : null,

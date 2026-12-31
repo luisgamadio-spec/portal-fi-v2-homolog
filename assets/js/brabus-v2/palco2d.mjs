@@ -1,14 +1,15 @@
 /* Brabus Resultados v2 — palco leve em Canvas 2D (sem three.js).
    Os mesmos ~3.200 pontos são o carro e são o gráfico: eles viajam, nunca somem.
    Vermelho Brabus só no carro. No gráfico, o herói é prata claro e o resto é cinza-azulado.
-   Parado, o palco não desenha: não existe requestAnimationFrame em repouso. */
+   Toda resposta se anima, mesmo a que termina na mesma cena, e enquanto a voz fala a cena continua viva.
+   Em repouso e em silêncio o palco não desenha: não existe requestAnimationFrame. */
 export const TOTAL_PONTOS = 3200;
 export const TEMPO = Object.freeze({ VOLTAR: 600, GRAFICO: 900 });
 
 // Cores em [r, g, b, a]. As do carro vão da sombra à luz.
 export const VERMELHO = [255, 37, 58, 1]; // #ff253a
 export const CARRO =[[92, 12, 26, 0.85], [150, 20, 38, 0.92], [205, 28, 48, 0.96], VERMELHO];
-const TONS = [[244, 247, 252, 0.96], [159, 180, 212, 0.9], [101, 130, 174, 0.88], [78, 100, 136, 0.88]];
+const TONS = [[244, 247, 252, 0.96], [159, 180, 212, 0.9], [101, 130, 174, 0.88], [78, 100, 136, 0.88], [58, 77, 108, 0.9]];
 const BASE = [84, 100, 128, 0.7];
 export const TONS_CSS = TONS.map((c) => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')');
 
@@ -23,6 +24,36 @@ export function sorteio(semente) {
 }
 export const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
 export const suave =(t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+// ------------------------------------------------------------------ vida durante a fala
+
+const RAMPA_S = 0.35;          // entra e sai do movimento sem tranco
+const ORBITA = 0.16;           // radianos: o carro balança de leve em torno do próprio eixo
+const ONDA_GRAFICO = 1.8, ONDA_CARRO = 0.5; // px que cada ponto oscila
+const aproximar = (v, alvo, passo) => (v < alvo ? Math.min(alvo, v + passo) : Math.max(alvo, v - passo));
+
+/* Movimento contínuo e sutil por cima da cena, para os dois palcos. São só três números por quadro: nada de geometria
+   nem de DOM. Não depende da transição, então entra e sai no meio dela sem salto. */
+export function criarVida() {
+  let tempo = 0, forca = 0, carro = 1, ultimo = 0;
+  return {
+    /* Devolve true enquanto ainda há o que mover. */
+    avancar(agora, ligada, noCarro) {
+      const passo = ultimo ? Math.min(Math.max(agora - ultimo, 0), 64) / 1000 : 0;
+      ultimo = agora;
+      const alvo = noCarro ? 1 : 0;
+      carro = forca > 0 ? aproximar(carro, alvo, passo / RAMPA_S) : alvo;
+      forca = aproximar(forca, ligada ? 1 : 0, passo / RAMPA_S);
+      tempo += passo;
+      return ligada || forca > 0;
+    },
+    repousar() { ultimo = 0; },
+    ativa: () => forca > 0,
+    tempo: () => tempo,
+    orbita: () => ORBITA * Math.sin(tempo * 0.8) * forca * carro,
+    onda: () => forca * (ONDA_GRAFICO + (ONDA_CARRO - ONDA_GRAFICO) * carro)
+  };
+}
 
 // ------------------------------------------------------------------ geometria (pura)
 
@@ -178,8 +209,8 @@ function nuvemDoCarro(pts, w, h) {
 
 // ------------------------------------------------------------------ palco
 
-/* opcoes: { aoMedir(medidas | null), urlCarro, reduzido, cena }
-   cena: na troca de modo, o palco novo já nasce no que estava na tela. */
+/* opcoes: { aoMedir(medidas | null), urlCarro, reduzido, cena, falando }
+   cena e falando: na troca de modo, o palco novo já nasce no que estava na tela. */
 export function criarPalco(canvas, opcoes) {
   const op = opcoes || {};
   const g = globalThis;
@@ -195,7 +226,10 @@ export function criarPalco(canvas, opcoes) {
   let w = 0, h = 0, dpr = 1, raf = 0, morto = false;
   let cena = op.cena || { tipo: 'carro' };
   let de = null, para = null, atual = novaNuvem();
-  let inicio = 0, duracao = 0, progresso = 1;
+  let inicio = 0, duracao = 0, progresso = 1, rajada = 0;
+  let falando = !!op.falando, transicoes = 0;
+  const vida = criarVida();
+  const viva = () => falando && !semMovimento();
 
   function tamanho() {
     const caixa = canvas.getBoundingClientRect();
@@ -218,21 +252,27 @@ export function criarPalco(canvas, opcoes) {
     const c = atual.c;
     // em movimento, cor em degraus de 8 (menos trocas de fillStyle); parado, a cor exata
     const mascara = progresso < 1 ? 248 : 255;
+    // a oscilação da fala entra só na hora de desenhar; as posições da cena ficam intactas
+    const onda = vida.onda(), tempo = vida.tempo(), balanco = vida.orbita() * 60;
     for (let i = 0; i < TOTAL_PONTOS; i++) {
       const k = i * 4;
       const cr = c[k] & mascara, cg = c[k + 1] & mascara, cb = c[k + 2] & mascara, ca = Math.round(c[k + 3] * 100);
       const chave = ((cr * 256 + cg) * 256 + cb) * 128 + ca;
       if (chave !== ultima) { ctx.fillStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + ca / 100 + ')'; ultima = chave; }
       const s = atual.s[i];
-      ctx.fillRect(atual.x[i] - s / 2, atual.y[i] - s / 2, s, s);
+      let x = atual.x[i] - s / 2, y = atual.y[i] - s / 2;
+      if (onda > 0) { const fase = atraso[i] * 285; x += balanco + onda * Math.sin(tempo * 1.9 + fase); y += onda * Math.cos(tempo * 1.5 + fase * 1.3); }
+      ctx.fillRect(x, y, s, s);
     }
   }
 
   function misturar(p) {
     for (let i = 0; i < TOTAL_PONTOS; i++) {
       const t = suave(limitar((p - atraso[i]) / 0.78, 0, 1));
-      atual.x[i] = de.x[i] + (para.x[i] - de.x[i]) * t;
-      atual.y[i] = de.y[i] + (para.y[i] - de.y[i]) * t;
+      // todo ponto faz um arco: quando a origem e o destino são iguais, a nuvem se abre e volta
+      const abre = rajada * Math.sin(Math.PI * t) * (0.4 + 2.7 * atraso[i]), angulo = atraso[i] * 285;
+      atual.x[i] = de.x[i] + (para.x[i] - de.x[i]) * t + abre * Math.cos(angulo);
+      atual.y[i] = de.y[i] + (para.y[i] - de.y[i]) * t + abre * Math.sin(angulo);
       atual.s[i] = de.s[i] + (para.s[i] - de.s[i]) * t;
       for (let k = i * 4; k < i * 4 + 4; k++) atual.c[k] = de.c[k] + (para.c[k] - de.c[k]) * t;
     }
@@ -241,16 +281,28 @@ export function criarPalco(canvas, opcoes) {
   function quadro(agora) {
     raf = 0;
     if (morto) return;
-    if (!inicio) inicio = agora;
-    progresso = limitar((agora - inicio) / duracao, 0, 1);
-    misturar(progresso);
+    if (progresso < 1) {
+      if (!inicio) inicio = agora;
+      progresso = limitar((agora - inicio) / duracao, 0, 1);
+      misturar(progresso);
+    }
+    vida.avancar(agora, viva(), cena.tipo === 'carro');
     desenhar();
-    if (progresso < 1) raf = g.requestAnimationFrame(quadro);
+    seguir();
+  }
+
+  /* Único lugar que pede quadro: transição em curso, voz falando ou o movimento da fala se desfazendo. */
+  function seguir() {
+    if (morto || raf) return;
+    if (progresso < 1 || viva() || vida.ativa()) raf = g.requestAnimationFrame(quadro);
+    else vida.repousar();
   }
 
   const parar = () => { if (raf) g.cancelAnimationFrame(raf); raf = 0; };
   const copiar = (n) => ({ x: n.x.slice(), y: n.y.slice(), s: n.s.slice(), c: n.c.slice() });
 
+  /* O arco vale para toda transição, sem perguntar se a cena se repete: com a resposta em cache, carro() e grafico()
+     chegam antes de qualquer quadro, e os pontos ainda estão exatamente no destino. */
   function irPara(ms) {
     if (morto) return;
     parar();
@@ -258,10 +310,12 @@ export function criarPalco(canvas, opcoes) {
     if (mudouTamanho()) { tamanho(); desenhar(); }
     const a = alvo();
     if (op.aoMedir) op.aoMedir(a.medidas);
-    if (!ms || semMovimento()) { atual = a.nuvem; progresso = 1; desenhar(); return; }
+    if (!ms || semMovimento()) { atual = a.nuvem; progresso = 1; desenhar(); seguir(); return; }
     // parte de onde os pontos estão agora, mesmo no meio de outro movimento
     de = copiar(atual); para = a.nuvem; duracao = ms; inicio = 0; progresso = 0;
-    raf = g.requestAnimationFrame(quadro);
+    rajada = Math.min(w, h) * 0.12;
+    transicoes += 1;
+    seguir();
   }
 
   function mudouTamanho() {
@@ -294,7 +348,6 @@ export function criarPalco(canvas, opcoes) {
   return {
     modo: 'leve',
     carro() {
-      if (cena.tipo === 'carro') return;
       cena = { tipo: 'carro' };
       irPara(TEMPO.VOLTAR);
     },
@@ -302,9 +355,13 @@ export function criarPalco(canvas, opcoes) {
       cena = { tipo: 'grafico', forma, itens: itens.slice() };
       irPara(TEMPO.GRAFICO);
     },
+    /* true enquanto a voz toca: a cena segue viva até o fim da fala. Com movimento reduzido, não muda nada. */
+    definirFalando(ativo) { falando = !!ativo; seguir(); },
     redimensionar: aoRedimensionar,
     progresso: () => progresso,
     parado: () => raf === 0,
+    animando: () => raf !== 0,
+    transicoes: () => transicoes,
     destruir() {
       if (morto) return;
       morto = true;
