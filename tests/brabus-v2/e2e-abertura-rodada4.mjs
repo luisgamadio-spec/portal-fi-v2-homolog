@@ -164,7 +164,9 @@ async function abreCaladaEResponde(p, conferir) {
   conferir(a.telas === 1 && a.estado === 'PRONTO', 'deveria haver uma v2 em PRONTO; telas ' + a.telas + ', estado ' + a.estado);
   conferir(a.outras === 0 && a.viu.v1 === 0 && a.viu.classica === 0, 'outra versão foi montada: ' + JSON.stringify(a.viu));
   conferir(a.respostas === 0 && a.viu.respostas === 0, 'abriu com resposta na tela');
-  conferir(!a.ouvir, 'Ouvir deveria abrir desligado');
+  conferir(!a.ouvir, 'Ouvir não deveria abrir ligado');
+  const botao = await p.page.evaluate(() => { const b = document.querySelector('.bv2Ouvir'); return b && [b.innerText.trim(), b.getAttribute('aria-pressed')].join(); });
+  conferir(botao === 'Ouvir,false', 'botão Ouvir na abertura: ' + botao);
   conferir(a.som.plays + a.som.audios + a.som.nos + a.som.falas === 0 && a.som.maximo === 0, 'abriu com som: ' + JSON.stringify(a.som));
   conferir(tts === 0, 'pediu voz sem pergunta: ' + p.tts.join(', '));
   if (a.estado !== 'PRONTO') return { abertura: a, tts: p.tts };

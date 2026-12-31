@@ -19,7 +19,7 @@
        detalhes: [{ titulo, linhas: [{ nome, valor, cru, vendidos, financiados, share, receita, apoio, variacao, direcao, parte, destaque }] }],
        alertas: [{ tipo: 'destaque' | 'atencao', texto }],
        forma, itens: [{ nome, valor, texto, heroi }],
-       frase, aviso, sugestoes: [{ rotulo, pergunta }] } */
+       frase, fala (opcional: o que a voz diz no lugar da frase), aviso, sugestoes: [{ rotulo, pergunta }] } */
 
 export const ESTADOS = Object.freeze({
   ABRINDO: 'ABRINDO',

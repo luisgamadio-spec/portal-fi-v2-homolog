@@ -435,7 +435,7 @@ test('microfone: cada falha chega com o código certo e solta tudo', async () =>
     [{ seguro: false }, 'INSEGURO'], [{ Gravador: undefined }, 'SEM_SUPORTE'], [{ nav: {} }, 'SEM_SUPORTE'],
     [nega('NotAllowedError'), 'PERMISSAO'], [nega('NotFoundError'), 'SEM_MICROFONE'], [nega('NotReadableError'), 'EM_USO'],
     [{ token: async () => null }, 'SESSAO'], [http(403), 'SEM_ACESSO'], [http(503), 'SERVICO'], [http(200, { texto: ' ' }), 'NAO_ENTENDI'],
-    [{ fetch: () => Promise.reject(new TypeError('Failed to fetch')) }, 'REDE']
+    [http(404), 'SERVICO'], [{ fetch: () => Promise.reject(new TypeError('Failed to fetch')) }, 'SERVICO'] // função não publicada: o CORS falha antes
   ];
   for (const [extra, codigo] of casos) {
     const e = estudio(extra);
@@ -443,6 +443,11 @@ test('microfone: cada falha chega com o código certo e solta tudo', async () =>
     if (e.voz.microfone()) await e.voz.alternarMicrofone();
     await passar();
     assert.deepEqual(e.erros, [codigo]); assert.equal(e.voz.microfone(), null); assert.equal(e.trilhas, 0); assert.deepEqual(e.textos, []);
+  }
+  const semRede = estudio({ fetch: () => Promise.reject(new TypeError('Failed to fetch')) }); semRede.deps.nav.onLine = false;
+  await semRede.voz.falar('Oi.'); assert.deepEqual(semRede.erros, ['REDE']);
+  for (const extra of [http(404), { fetch: () => Promise.reject(new TypeError('Failed to fetch')) }]) {
+    const fala = estudio(extra); await fala.voz.falar('Oi.'); assert.deepEqual(fala.erros, ['FALA_INDISPONIVEL']);
   }
   const curto = estudio(); await curto.voz.alternarMicrofone(); curto.hora = 100; await curto.voz.alternarMicrofone(); await passar();
   assert.deepEqual(curto.erros, ['CURTO']); assert.equal(curto.chamadas.length, 0);
@@ -463,16 +468,18 @@ test('microfone: cancelar durante a permissão, a gravação ou a transcrição 
   assert.deepEqual(t.textos, []); assert.deepEqual(t.erros, []);
 });
 
-test('Ouvir: desligado por padrão, liga e desliga sem mexer na resposta', () => {
+test('Ouvir: abre calado, liga e desliga sem mexer na resposta', () => {
   let e = reduzir(estadoInicial(), { tipo: 'PRONTO' });
   assert.equal(e.ouvir, false);
-  assert.match(ler(V2 + 'controlador.mjs'), /'Ouvir: desligado'/);
+  for (const f of ['controlador.mjs', 'voz.mjs']) assert.doesNotMatch(ler(V2 + f).replace(/\/\*[\s\S]*?\*\//g, ''), /desligad/i, f + ': nada de aviso de voz desligada');
   e = reduzir(reduzir(e, { tipo: 'PERGUNTAR', texto: 'a' }), { tipo: 'RESPOSTA', pedidoId: 1, tela: { sugestoes: [] } });
   const tela = e.tela;
   e = reduzir(e, { tipo: 'ALTERNAR_OUVIR' }); assert.equal(e.ouvir, true); assert.equal(e.tela, tela);
   e = reduzir(e, { tipo: 'MICROFONE', fase: ESTADOS.OUVINDO }); assert.equal(e.tela, tela); assert.match(e.status, /Gravando/);
   e = reduzir(e, { tipo: 'MODO', leve: true, motivo: 'lento' }); assert.equal(e.leve, true); assert.equal(e.tela, tela);
   assert.equal(reduzir(e, { tipo: 'ALTERNAR_OUVIR' }).ouvir, false);
+  const falhou = reduzir(e, { tipo: 'FALA_FALHOU', mensagem: 'motivo' });
+  assert.equal(falhou.ouvir, false, 'sem voz, o botão não fica como se estivesse ouvindo'); assert.equal(falhou.status, 'motivo'); assert.equal(falhou.tela, tela);
 });
 
 test('Ouvir: envia só o texto, e a fala nova interrompe a anterior', async () => {
@@ -543,6 +550,22 @@ test('Ouvir: não narra a resposta que chega com o microfone gravando', async (t
   assert.equal(v2.estado().microfone, null); assert.equal(e.trilhas, 0);
   await responder(perguntar(), 'Terceira.');
   assert.deepEqual(narradas().slice(1), ['Receita: R$ 10,00. Terceira.'], 'microfone solto, volta a narrar');
+  v2.fechar(false);
+});
+
+test('leitura que nunca volta vira erro em 60 s, e a próxima pergunta lê de novo', async (t) => {
+  domFalso(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let leituras = 0;
+  const preso = () => { leituras += 1; return new Promise(() => {}); };
+  const v2 = abrir({ urlCarro: null, depsVoz: estudio().deps, deps: { provider: { loadMetrics: preso, loadModels: preso }, viewModel: {}, adapter: {} } });
+  const pergunta = v2.perguntar('como está o grupo'); await passar();
+  assert.equal(v2.estado().nome, ESTADOS.BUSCANDO);
+  t.mock.timers.tick(59999); await passar(); assert.equal(v2.estado().nome, ESTADOS.BUSCANDO);
+  t.mock.timers.tick(1); await pergunta;
+  assert.equal(v2.estado().nome, ESTADOS.ERRO); assert.match(v2.estado().mensagem, /demorou demais/);
+  const antes = leituras; v2.perguntar('como está o grupo'); await passar();
+  assert.ok(leituras > antes, 'não reaproveita a leitura presa');
   v2.fechar(false);
 });
 

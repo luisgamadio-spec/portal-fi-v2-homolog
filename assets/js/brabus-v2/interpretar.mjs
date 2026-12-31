@@ -2,7 +2,7 @@
    Função pura: texto → Pedido | Dúvida | Recusa | Fora do escopo.
    Regra da casa: o que não for entendido vira pergunta de volta. Um filtro
    citado e não reconhecido nunca é respondido como se fosse o Grupo. */
-import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v10';
+import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v12';
 
 const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES_RE = '(?:' + MESES.concat(MESES.map((m) => m.slice(0, 3))).join('|') + ')';

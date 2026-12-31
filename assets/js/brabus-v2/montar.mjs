@@ -2,8 +2,8 @@
    Função pura. Um herói com a variação, os KPIs, os três meses, o detalhamento do recorte e os alertas:
    tudo na mesma tela, sem clique. Os números chegam prontos de consultar.mjs; aqui só se escolhe e se escreve.
    O valor exato, no centavo, está sempre no painel; o rótulo do gráfico é que vem abreviado ("R$ 34,1 mil"). */
-import { LIMITES, validarTela } from './contratos.mjs?v=20261231v10';
-import { mesCurto, rotuloDatas, rotuloMes } from './interpretar.mjs?v=20261231v10';
+import { LIMITES, validarTela } from './contratos.mjs?v=20261231v12';
+import { mesCurto, rotuloDatas, rotuloMes } from './interpretar.mjs?v=20261231v12';
 
 export const cent = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const uma = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -348,8 +348,22 @@ function telaGrupo(p, dados) {
   return graficoOuPeriodos(p, dados, tela, nome, 'colunas', itensDaLista(dados.lojas, nome));
 }
 
+/* Quem pergunta "quantos vendemos" também quer saber contra quanto. Na tela, os números de agora já estão nos cartões e a
+   frase traz só os do período anterior; a voz, que não lê cartão, diz os dois. */
+function textosDoCarro(p, dados, heroi) {
+  const ler = leitorDe(p, dados), n = ler(dados.atual), b = dados.anterior ? ler(dados.anterior) : null;
+  const resumo = (x) => [
+    ['receitaTotal', cent(x.receitaTotal) + ' de receita total'], ['vendas', contar(x.vendas, 'venda', 'vendas')],
+    ['fins', contar(x.fins, 'financiamento', 'financiamentos')], ['share', pct(x.share) + ' de penetração']
+  ].filter(([nome]) => nome !== heroi).map(([, texto]) => texto).join(', ');
+  if (!n.vendas && !n.fins) return { frase: '', fala: '' };
+  const contra = contraDe(p), frase = b ? contra.charAt(0).toUpperCase() + contra.slice(1) + ': ' + resumo(b) + '.' : '';
+  return { frase, fala: (resumo(n) + '. ' + frase).trim() };
+}
+
 function telaFamilia(p, dados) {
   const nome = nomeMedida(p), tela = executiva(p, dados, '', nome), versoes = versoesDe(p, dados);
+  Object.assign(tela, textosDoCarro(p, dados, nome));
   tela.detalhes.push(blocoDe('Mix por versão', versoes, { destaque: p.modelo }));
   const familia = dados.atual.familia.totais; // a média e o total são os da família, mesmo quando a pergunta é de uma versão
   tela.alertas = limitarAlertas(alertasDe(versoes, { receitaTotal: familia.receitaTotal, share: familia.penetracao }, contraDe(p)));

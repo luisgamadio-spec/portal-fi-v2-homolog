@@ -218,6 +218,18 @@ test('voz: áudio de pedido que já mudou é descartado mesmo sem outra fala', a
   assert.equal(som.maximo, 0); assert.deepEqual(som.erros, []);
 });
 
+test('Eclipse: receita, vendas, financiamentos e penetração na tela, com o mês anterior ao lado e na voz', async () => {
+  for (const [frase, heroi] of [['quantos Eclipse vendemos em dezembro', 'Vendas'], ['como está o Eclipse em dezembro', 'Receita total']]) {
+    const t = await tela(frase), nov = t.tendencia3m.meses[1];
+    assert.equal(t.heroi.rotulo, heroi);
+    const naTela = [t.heroi.rotulo].concat(t.kpis.map((k) => k.rotulo));
+    for (const r of ['Receita total', 'Vendas', 'Financiamentos', 'Penetração (share)']) assert.ok(naTela.includes(r), frase + ': falta ' + r);
+    assert.match(t.frase, /^Novembro: /);
+    assert.ok(t.frase.includes(nov.fins + ' financiamento'), t.frase); // o mesmo número da tendência, que vem da Análise Geral
+    assert.ok(t.fala.endsWith(t.frase) && t.fala.includes(t.kpis.find((k) => k.rotulo === 'Financiamentos').valor + ' financiamento'), t.fala);
+  }
+});
+
 // ------------------------------------------------------------------ porta de entrada
 
 function portaDeEntrada() {

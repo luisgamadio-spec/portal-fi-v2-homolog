@@ -26,8 +26,9 @@ export const MENSAGENS = Object.freeze({
   SEM_ACESSO: 'A voz é exclusiva do perfil MASTER.',
   REDE: 'Sem conexão com o serviço de voz. Confira a internet e tente de novo.',
   DEMOROU: 'O serviço de voz demorou demais para responder. Tente de novo.',
-  SERVICO: 'O serviço de voz está indisponível agora. Tente de novo em instantes.',
-  FALA_BLOQUEADA: 'O navegador bloqueou o áudio. Desligue e ligue o Ouvir de novo.',
+  SERVICO: 'O serviço de voz está indisponível no momento. Escreva a pergunta.',
+  FALA_INDISPONIVEL: 'O serviço de voz está indisponível no momento. A resposta continua na tela.',
+  FALA_BLOQUEADA: 'O navegador bloqueou o áudio. Toque em Ouvir de novo.',
   FALA_FALHOU: 'Não consegui tocar a resposta em áudio.'
 });
 
@@ -52,7 +53,7 @@ export function erroDoServico(status, acao) {
   if (status === 403) return 'SEM_ACESSO';
   if (status === 413) return 'GRANDE';
   if (status === 400) return acao === 'falar' ? 'FALA_FALHOU' : 'VAZIO';
-  return 'SERVICO';
+  return acao === 'falar' ? 'FALA_INDISPONIVEL' : 'SERVICO';
 }
 
 /* O que a voz lê: a medida principal, a variação, a frase, os alertas e o aviso. Mensagens (dúvida, recusa, erro) são lidas inteiras. */
@@ -60,7 +61,7 @@ export function textoParaFalar(estado) {
   if (!estado) return '';
   const t = estado.tela;
   const partes = t
-    ? [t.heroi.cru == null ? t.heroi.rotulo : t.heroi.rotulo + ': ' + t.heroi.valor, t.variacao && t.variacao.fala, t.frase]
+    ? [t.heroi.cru == null ? t.heroi.rotulo : t.heroi.rotulo + ': ' + t.heroi.valor, t.variacao && t.variacao.fala, t.fala || t.frase]
       .concat((t.alertas || []).map((a) => a.texto), t.aviso)
     : [estado.mensagem];
   const texto = partes.map((p) => String(p || '').replace(/\s*·\s*/g, ', ').replace(/\s+/g, ' ').trim()).filter(Boolean)
@@ -121,7 +122,8 @@ function player() {
 export function calarGlobal() { player().calar(); }
 
 /* avisos: { aoMicrofone('gravando' | 'transcrevendo' | null), aoTexto(texto), aoErro(mensagem, codigo),
-             aoFalando(true | false), pedidoAtual() } — os dois últimos são opcionais */
+             aoErroFala(mensagem, codigo), aoFalando(true | false), pedidoAtual() } — os três últimos são opcionais;
+             sem aoErroFala, a falha da narração também vai para aoErro */
 export function criarVoz(avisos, deps) {
   const d = Object.assign(padroes(), deps || {});
   let sessao = null;      // gravação ou transcrição em curso; trocar o objeto invalida tudo que ficou para trás
@@ -132,7 +134,8 @@ export function criarVoz(avisos, deps) {
     let token = null;
     try { token = await d.token(); } catch (e) { token = null; }
     if (!token) throw new ErroDeVoz('SESSAO');
-    if (!cfg.supabaseUrl) throw new ErroDeVoz('SERVICO');
+    const indisponivel = erroDoServico(0, corpo.acao);
+    if (!cfg.supabaseUrl) throw new ErroDeVoz(indisponivel);
     let venceu = false;
     const prazo = d.agendar(() => { venceu = true; controle.abort(); }, ESPERA_MS);
     try {
@@ -146,7 +149,9 @@ export function criarVoz(avisos, deps) {
     } catch (erro) {
       if (erro instanceof ErroDeVoz) throw erro;
       if (venceu) throw new ErroDeVoz('DEMOROU');
-      throw new ErroDeVoz(erro instanceof SyntaxError ? 'SERVICO' : 'REDE');
+      // Função fora do ar responde 404 já na consulta de CORS, e o navegador entrega isso como falha de rede.
+      // Só é falta de internet quando o próprio aparelho diz que está sem conexão.
+      throw new ErroDeVoz(d.nav && d.nav.onLine === false ? 'REDE' : indisponivel);
     } finally { d.desagendar(prazo); }
   }
 
@@ -267,7 +272,7 @@ export function criarVoz(avisos, deps) {
     const terminar = (codigo) => {
       if (p.ativoFalaId !== falaId) return;
       p.calar();
-      if (codigo) avisos.aoErro(MENSAGENS[codigo], codigo);
+      if (codigo) (avisos.aoErroFala || avisos.aoErro)(MENSAGENS[codigo], codigo);
     };
 
     try {

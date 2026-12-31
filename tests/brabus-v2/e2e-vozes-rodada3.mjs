@@ -208,12 +208,14 @@ async function ateModelos(p) {
   await respondeu(p, 'Análise de modelos');
   await falando(p);
 }
+/* A tela não deixa enviar com outra pergunta em análise; o controlador, sim, e é ele que garante uma resposta e uma voz. */
+const perguntarDireto = (p, texto) => p.page.evaluate((t) => { window.__BRV2_CONTROLADOR.perguntar(t); }, texto);
 async function duasPerguntas(p) {
   await ateModelos(p);
   await segurarLeituras(p);
   await clicar(p, '.bv2Sugestao', 'Eclipse Cross');
   await esperar(150);
-  await digitar(p, DIGITADA);
+  await perguntarDireto(p, DIGITADA);
   await esperar(150);
 }
 
@@ -394,8 +396,8 @@ await cenario('carregamento', { atrasoRpc: 700 }, async (p, conferir) => {
   await p.page.evaluate(() => { window.__quadros = []; const q = (t) => { window.__quadros.push(t); requestAnimationFrame(q); }; requestAnimationFrame(q); });
   await esperar(300);
   const durante = await p.page.evaluate(() => {
-    const c = document.querySelector('#bv2Raiz .bv2Palco .bv2Carregando');
-    return { visivel: !!c && getComputedStyle(c).display !== 'none', texto: c ? c.textContent : '', animando: window.NX_BRABUS_V2.animando() };
+    const c = document.querySelector('#bv2Raiz .bv2Painel .bv2Mensagem');
+    return { visivel: !!c && c.checkVisibility(), texto: c ? c.textContent : '', animando: window.NX_BRABUS_V2.animando() };
   });
   if (FOTOS) { fs.mkdirSync(FOTOS, { recursive: true }); await p.page.screenshot({ path: path.join(FOTOS, 'carregando-1600x900.png') }); }
   await respondeu(p, 'Resultado do grupo neste mês');
@@ -403,8 +405,8 @@ await cenario('carregamento', { atrasoRpc: 700 }, async (p, conferir) => {
   const quadros = await p.page.evaluate(() => { const q = window.__quadros; return { total: q.length, maiorPausaMs: Math.round(Math.max(...q.slice(1).map((t, i) => t - q[i]))) }; });
   const t1 = Date.now();
   await digitar(p, 'ranking de lojas neste mês'); await respondeu(p, 'ranking de lojas neste mês');
-  const segunda = Date.now() - t1, sumiu = await p.page.evaluate(() => { const c = document.querySelector('.bv2Carregando'); return !c || getComputedStyle(c).display === 'none'; });
-  conferir(durante.visivel && durante.texto.includes('Carregando…') && durante.texto.includes('Resultado do grupo neste mês'), 'o palco deveria mostrar "Carregando…" e a pergunta');
+  const segunda = Date.now() - t1, sumiu = await p.page.evaluate(() => { return !document.querySelector('.bv2Painel').textContent.includes('Analisando'); });
+  conferir(durante.visivel && durante.texto === 'Analisando: Resultado do grupo neste mês', 'o painel deveria mostrar "Analisando: <pergunta>"');
   conferir(durante.animando, 'a cena deveria continuar viva durante a leitura');
   conferir(sumiu, 'o aviso deveria sair com a resposta');
   conferir(p.rpcs.length === 6 && new Set(p.rpcs).size === 6, 'esperadas 6 leituras sem repetição; foram ' + p.rpcs.length);
