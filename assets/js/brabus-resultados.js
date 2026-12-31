@@ -3389,6 +3389,14 @@
     render: function (outlet, opcoes) {
       fecharTudo(false);
       var ctxAbrir = window.NX_AUTH_CORE && window.NX_AUTH_CORE.getContext();
+      // v2 em teste: só com ?brv2=1 ou #/resultado-mes?v2=1, e só MASTER. Sem o parâmetro, segue tudo como antes.
+      if (ctxAbrir && ctxAbrir.isMaster === true && window.NX_BRABUS_V2 && window.NX_BRABUS_V2.ativo() &&
+          /[?&](brv2|v2)=1\b/.test(location.search + '&' + location.hash) && !(opcoes && opcoes.classico)) {
+        if (outlet) outlet.innerHTML = '<div class="nxPlaceholder"><p>Brabus Resultados aberto em tela cheia.</p><a class="nxDeferredHome" href="#/landing">Voltar para o início</a></div>';
+        return window.NX_BRABUS_V2.abrir({
+          aoFechar: function () { if (window.NX_ROUTER) window.NX_ROUTER.navigate('landing'); }
+        });
+      }
       if (ctxAbrir && ctxAbrir.isMaster === true && window.NX_BRABUS_AGENTE && !(opcoes && opcoes.classico)) {
         if (outlet) outlet.innerHTML = '<div class="nxPlaceholder"><p>Brabus Resultados aberto em tela cheia.</p><a class="nxDeferredHome" href="#/landing">Voltar para o início</a></div>';
         return window.NX_BRABUS_AGENTE.abrir({
