@@ -5,6 +5,7 @@
    node tests/brabus-v2/e2e-vozes-rodada3.mjs                 código da pasta
    node tests/brabus-v2/e2e-vozes-rodada3.mjs --ref 4d8f411   código daquele commit
    node tests/brabus-v2/e2e-vozes-rodada3.mjs --fotos PASTA   guarda a tela de carregamento
+   node tests/brabus-v2/e2e-vozes-rodada3.mjs --so 'v1|juntas'  só os cenários cujo nome casa (dá para rodar partes em paralelo)
 
    PLAYWRIGHT_CORE (pasta do pacote) e CHROME (executável) trocam os caminhos padrão. Sai com código 1 se algo falhar. */
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const opcao = (nome) => { const i = process.argv.indexOf(nome); return i < 0 ? null : process.argv[i + 1]; };
-const REF = opcao('--ref'), FOTOS = opcao('--fotos');
+const REF = opcao('--ref'), FOTOS = opcao('--fotos'), SO = opcao('--so');
 const COMMIT_ANTIGO = '4facb9b'; // entrada.js?v=20261230v4 e voz.mjs?v=20261230v3, de antes do player único
 
 const exigir = createRequire(import.meta.url);
@@ -100,11 +101,15 @@ function instrumentar() {
     SpeechSynthesis.prototype.speak = function () { const r = falar.apply(this, arguments); medir(); return r; };
   }
   setInterval(medir, 15);
+
+  window.__trilhas = []; // microfones abertos
+  const pedir = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (o) => { const f = await pedir(o); window.__trilhas.push(...f.getTracks()); return f; };
 }
 
 const navegador = await chromium.launch({
   executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true,
-  args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-webgl', '--ignore-gpu-blocklist']
+  args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-webgl', '--ignore-gpu-blocklist']
 });
 
 /* Página nova, com MASTER, já em #/resultado-mes?v2=1. */
@@ -135,6 +140,7 @@ async function novaPagina({ busca = '', atrasoRpc = 0, abrir = true } = {}) {
       if (p.segurarFala) await new Promise((ok) => { fala.soltar = ok; });
       return json(route, { audio_base64: fala.som, mime: 'audio/wav' });
     }
+    if (url.includes('/functions/v1/') && corpo.acao === 'transcrever') return json(route, { texto: DIGITADA });
     return json(route, {});
   });
 
@@ -215,6 +221,7 @@ async function duasPerguntas(p) {
 
 const resultado = {}, falhas = [];
 async function cenario(nome, opcoes, roteiro) {
+  if (SO && !new RegExp(SO).test(nome)) return;
   const p = await novaPagina(opcoes), r = resultado[nome] = { maximo: null, telas: null };
   const conferir = (ok, mensagem) => { if (!ok) falhas.push(nome + ': ' + mensagem); };
   try {
@@ -260,6 +267,58 @@ await cenario('voz antiga depois da nova', {}, async (p, conferir) => {
   await soaSoADigitada(p, conferir);
 });
 
+/* Carrega outra cópia com a v2 aberta, sem reabrir: nada do que a pessoa vê, digita ou grava pode mudar. */
+async function carregarSemMexer(p, conferir, src, quando) {
+  await p.page.evaluate(() => {
+    window.__antes = { raiz: document.querySelector('#bv2Raiz'), foco: document.activeElement, api: window.NX_BRABUS_V2, vivo: window.__BRV2_CONTROLADOR, estado: window.NX_BRABUS_V2.estado(), campo: document.querySelector('.bv2Campo').value };
+  });
+  const vozAntes = await tocando(p);
+  await carregarEntrada(p, src); await esperar(200);
+  const d = await p.page.evaluate(() => {
+    const a = window.__antes, telas = document.querySelectorAll('#bv2Raiz'), campo = document.querySelector('.bv2Campo');
+    return {
+      'a tela': telas.length === 1 && telas[0] === a.raiz && document.body.classList.contains('bv2Aberto'),
+      'o foco': a.foco !== document.body && document.activeElement === a.foco,
+      'o controlador': !!a.vivo && window.__BRV2_CONTROLADOR === a.vivo && window.NX_BRABUS_V2 === a.api,
+      'a pergunta e a resposta': window.NX_BRABUS_V2.estado() === a.estado && !!campo && campo.value === a.campo
+    };
+  });
+  const vozDepois = await tocando(p);
+  d['a voz'] = vozDepois.length === vozAntes.length && vozDepois.every((f, i) => f === vozAntes[i]);
+  Object.keys(d).forEach((k) => conferir(d[k], quando + ': mudou ' + k));
+}
+
+for (const [qual, src] of [['a mesma versão', ENTRADA_ATUAL + '&copia=2'], ['a cópia antiga', ENTRADA_ANTIGA]]) {
+  await cenario(qual + ' chega com a v2 aberta, sem reabrir', {}, async (p, conferir) => {
+    const microfone = () => p.page.evaluate(() => ({ fase: window.NX_BRABUS_V2.estado()?.microfone, trilhas: window.__trilhas.map((t) => t.readyState).join() }));
+    await p.page.focus('.bv2Leve');
+    await carregarSemMexer(p, conferir, src, 'em repouso');
+
+    await ateModelos(p);
+    await p.page.focus('.bv2Campo'); await p.page.fill('.bv2Campo', 'pergunta pela metade');
+    await carregarSemMexer(p, conferir, src, 'com a voz tocando');
+
+    await segurarLeituras(p);
+    await clicar(p, '.bv2Sugestao', 'Eclipse Cross'); await esperar(150);
+    await carregarSemMexer(p, conferir, src, 'com a pergunta em curso');
+    await soltarLeituras(p, '2026-07', '2026-12'); await respondeu(p, 'Eclipse Cross'); await falando(p);
+
+    await p.page.focus('.bv2Mic'); await clicar(p, '.bv2Mic');
+    await ate(async () => (await microfone()).fase === 'OUVINDO', 'microfone gravando');
+    await carregarSemMexer(p, conferir, src, 'gravando');
+    const m = await microfone();
+    conferir(m.fase === 'OUVINDO' && m.trilhas === 'live', 'o microfone foi encerrado: ' + JSON.stringify(m));
+
+    // a mesma gravação ainda vira pergunta; o relógio da página é fixo, então a duração é dada aqui
+    await p.page.clock.setFixedTime(new Date('2026-12-31T12:00:05'));
+    await clicar(p, '.bv2Mic');
+    await ate(() => p.page.evaluate(() => window.__presas.some((x) => x.inicio.startsWith('2026-09'))), 'leitura da pergunta falada');
+    await soltarLeituras(p, '2026-07', '2026-12'); await respondeu(p, DIGITADA); await falando(p);
+    conferir((await microfone()).trilhas === 'ended', 'depois de enviar, o microfone deveria ser solto');
+    await soaSoADigitada(p, conferir);
+  });
+}
+
 await cenario('entrada.js antiga carregada depois da atual', {}, async (p, conferir) => {
   await carregarEntrada(p, ENTRADA_ANTIGA); await abrirPelaApi(p);
   await duasPerguntas(p);
@@ -268,7 +327,9 @@ await cenario('entrada.js antiga carregada depois da atual', {}, async (p, confe
 });
 
 await cenario('entrada.js atual carregada depois da antiga', { busca: '?entradaAntiga' }, async (p, conferir) => {
-  await carregarEntrada(p, ENTRADA_ATUAL); await abrirPelaApi(p);
+  await carregarEntrada(p, ENTRADA_ATUAL);
+  conferir(await p.page.evaluate(() => !document.querySelector('#bv2Raiz') && !document.body.classList.contains('bv2Aberto') && !!window.NX_BRABUS_V2.versao), 'a cópia nova deveria fechar a antiga e assumir');
+  await abrirPelaApi(p);
   await duasPerguntas(p);
   await soltarLeituras(p, '2026-07', '2026-12'); await respondeu(p, DIGITADA); await falando(p);
   await soaSoADigitada(p, conferir);
@@ -279,7 +340,7 @@ await cenario('entrada.js atual carregada duas vezes', {}, async (p, conferir) =
   await carregarEntrada(p, ENTRADA_ATUAL + '&copia=2'); await abrirPelaApi(p);
   await duasPerguntas(p);
   await soltarLeituras(p, '2026-07', '2026-12'); await respondeu(p, DIGITADA); await falando(p);
-  conferir(!(await p.page.evaluate(() => window.__primeiro.isConnected)), 'a cópia nova deveria fechar a anterior');
+  conferir(await p.page.evaluate(() => window.__primeiro.isConnected), 'a mesma versão deveria manter a tela aberta');
   await soaSoADigitada(p, conferir);
 });
 
@@ -348,6 +409,7 @@ await cenario('carregamento', { atrasoRpc: 700 }, async (p, conferir) => {
   return { rpcs: p.rpcs.length, rpcsEmParalelo: p.picoVoo, primeiraRespostaMs: primeira, segundaRespostaMs: segunda, quadros };
 });
 
+if (!Object.keys(resultado).length) falhas.push('nenhum cenário rodou');
 await navegador.close();
 servidor.close();
 console.log(JSON.stringify({ codigo: REF || 'pasta de trabalho', entrada: ENTRADA_ATUAL, passou: !falhas.length, maximoGeral: Math.max(...Object.values(resultado).map((r) => r.maximo)), cenarios: resultado, falhas }, null, 2));

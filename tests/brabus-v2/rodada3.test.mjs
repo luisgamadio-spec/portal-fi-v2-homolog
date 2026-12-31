@@ -28,10 +28,10 @@ test('cache: index.html e todos os módulos da v2 pedem a mesma versão', () => 
 /* Página com raízes da v2, body e um HTMLMediaElement de mentira. */
 function pagina() {
   const p = { raizes: [], classes: new Set() };
-  class HTMLMediaElement {
-    constructor() { this.paused = true; }
+  class HTMLMediaElement extends EventTarget {
+    constructor() { super(); this.paused = true; }
     play() { this.paused = false; return Promise.resolve('tocou'); }
-    pause() { this.paused = true; }
+    pause() { this.paused = true; this.dispatchEvent(new Event('pause')); }
   }
   const janela = {
     HTMLMediaElement, URL, DOMException, location: { search: '?brv2=1', hash: '#/resultado-mes' },
@@ -44,14 +44,14 @@ function pagina() {
   vm.createContext(janela);
   p.janela = janela;
   p.raiz = () => { const r = { remove: () => p.raizes.splice(p.raizes.indexOf(r), 1) }; p.raizes.push(r); p.classes.add('bv2Aberto'); return r; };
-  p.carregar = () => vm.runInContext(ler(ENTRADA), janela);
+  p.carregar = (versao) => vm.runInContext(versao ? ler(ENTRADA).replace(/VERSAO = '\w+'/, "VERSAO = '" + versao + "'") : ler(ENTRADA), janela);
   return p;
 }
 
 test('guarda: com a v2 aberta só o player dela toca; fechada, nada muda; carregar de novo não empilha', async () => {
   const p = pagina(); p.carregar();
   const play = p.janela.HTMLMediaElement.prototype.play, guarda = p.janela.__BRV2_GUARDA_AUDIO;
-  p.carregar();
+  p.carregar(); p.carregar('20991231v1');
   assert.equal(p.janela.HTMLMediaElement.prototype.play, play); assert.equal(p.janela.__BRV2_GUARDA_AUDIO, guarda);
 
   const novo = () => new p.janela.HTMLMediaElement(), a = novo(), b = novo(), v2 = novo();
@@ -78,8 +78,20 @@ test('entrada: ao carregar, fecha a cópia anterior e tira a tela órfã; cópia
   const primeira = p.janela.NX_BRABUS_V2;
   p.janela.NX_BRABUS_V2 = { abrir() {} };
   assert.equal(p.janela.NX_BRABUS_V2, primeira, 'sem versao, é anterior à regra do controlador único');
-  p.carregar();
-  assert.notEqual(p.janela.NX_BRABUS_V2, primeira, 'uma cópia nova assume');
+  p.carregar('20991231v9');
+  const nova = p.janela.NX_BRABUS_V2;
+  assert.notEqual(nova, primeira, 'uma cópia nova assume');
+  p.carregar('20991231v10');
+  assert.equal(p.janela.NX_BRABUS_V2.versao, '20991231v10', 'v10 é mais nova que v9');
+});
+
+test('entrada: a mesma versão, ou uma mais velha, carregada de novo não mexe em nada', () => {
+  const p = pagina(); p.carregar();
+  const primeira = p.janela.NX_BRABUS_V2; let fechou = 0;
+  const vivo = p.janela.__BRV2_CONTROLADOR = { fechar: () => { fechou += 1; } }, raiz = p.raiz();
+  p.carregar(); p.carregar('20261230v99');
+  assert.equal(p.janela.NX_BRABUS_V2, primeira); assert.equal(p.janela.__BRV2_CONTROLADOR, vivo);
+  assert.equal(fechou, 0); assert.deepEqual(p.raizes, [raiz]); assert.ok(p.classes.has('bv2Aberto'));
 });
 
 test('controlador: o segundo fecha o primeiro, que não pergunta nem muda mais', async (t) => {

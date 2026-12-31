@@ -4,7 +4,17 @@
 (function () {
   'use strict';
 
-  var VERSAO = '20261231v7';
+  var VERSAO = '20261231v8';
+
+  /* Este arquivo de novo na mesma página, igual ou mais velho que o já carregado: não faz nada. A tela aberta, o foco, a
+     pergunta e a gravação continuam com o controlador que já está lá. Sem `versao`, a cópia é anterior a esta regra (0). */
+  function ordem(versao) {
+    var partes = /^(\d+)v(\d+)$/.exec(versao || '');
+    return partes ? partes[1] * 1000 + Number(partes[2]) : 0;
+  }
+  var anterior = window.NX_BRABUS_V2;
+  if (anterior && ordem(anterior.versao) >= ordem(VERSAO)) return;
+
   var atual = null;   // controlador aberto
   var abrindo = null; // abertura em curso: quem pedir de novo recebe a mesma
   var tentativa = 0;  // descarta um carregamento que ficou para trás
@@ -31,7 +41,7 @@
 
   /* Uma guarda por página, mesmo com este arquivo carregado de novo. Com a v2 aberta, só o player único dela toca, e antes
      de cada play tudo o mais é pausado. Com a v2 fechada, o play segue direto para o navegador.
-     `tocando` guarda também os elementos fora do DOM (new Audio), que nenhuma busca na página encontra. */
+     `tocando` guarda também os elementos fora do DOM (new Audio), que nenhuma busca na página encontra; quem para sai dele. */
   function guardaDeAudio() {
     if (window.__BRV2_GUARDA_AUDIO) return window.__BRV2_GUARDA_AUDIO;
     var proto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
@@ -49,6 +59,8 @@
     };
     if (!proto) return guarda;
     var tocar = proto.play;
+    // O evento chega depois do fato: se já voltou a tocar, continua na lista.
+    function soltar(e) { var m = e.currentTarget; if (m.paused || m.error) tocando.delete(m); }
     proto.play = function () {
       if (telaAberta()) {
         var player = window.__BRV2_AUDIO_SINGLETON;
@@ -58,8 +70,8 @@
         }
         guarda.pausarOutros(this);
       }
-      tocando.forEach(function (m) { if (m.paused) tocando.delete(m); }); // quem já parou não precisa ficar na memória
       tocando.add(this);
+      ['pause', 'ended', 'emptied', 'error'].forEach(function (nome) { this.addEventListener(nome, soltar); }, this);
       return tocar.apply(this, arguments);
     };
     return guarda;
@@ -78,12 +90,11 @@
     var player = window.__BRV2_AUDIO_SINGLETON;
     if (player && player.calar) player.calar();
   }
-  // Uma voz só: antes de abrir, a v2 anterior sai, a versão original fecha e qualquer outra mídia da página para.
-  function silenciarTudo() {
+  // Uma voz só: antes de abrir, a v2 anterior sai e a versão original fecha.
+  function silenciarBrabus() {
     removerOutros();
     calarGlobal();
     if (window.NX_BRABUS_AGENTE) window.NX_BRABUS_AGENTE.fechar();
-    guardaDeAudio().pausarOutros(null);
   }
 
   function porEstilo() {
@@ -113,13 +124,14 @@
     if (atual) return Promise.resolve(atual); // o portal pode redesenhar a rota; a resposta na tela não se perde
     if (abrindo) return abrindo;
     var minha = ++tentativa;
-    silenciarTudo();
+    silenciarBrabus();
     var url = new URL('assets/js/brabus-v2/controlador.mjs?v=' + VERSAO, document.baseURI).href;
     abrindo = Promise.all([import(url), porEstilo()]).then(function (partes) {
       if (minha !== tentativa) return atual; // outra abertura assumiu, ou a tela foi fechada
       abrindo = null;
       if (!naRota() || !ativo()) { tirarEstilo(); return null; } // saiu da tela enquanto carregava
-      silenciarTudo(); // a versão original pode ter aberto enquanto isto carregava
+      silenciarBrabus(); // a versão original pode ter aberto enquanto isto carregava
+      guardaDeAudio().pausarOutros(null); // a mídia dos outros módulos só para agora, com a abertura garantida
       var op = {};
       Object.keys(opcoes || {}).forEach(function (k) { op[k] = opcoes[k]; });
       op.rotaAtiva = function () { return naRota() && ativo(); };
@@ -157,9 +169,8 @@
     falando: function () { return !!atual && atual.falando(); }
   };
 
-  /* Outra cópia já carregada fecha pela porta dela, o que também solta teclado, foco e microfone. Depois disso, uma cópia
-     sem `versao` (anterior a esta regra) que ainda chegue não toma o lugar: ela abriria um segundo controlador. */
-  var anterior = window.NX_BRABUS_V2;
+  /* Daqui em diante, a cópia já carregada (se houver) é mais velha: fecha pela porta dela, o que também solta teclado, foco
+     e microfone. Uma cópia sem `versao` que ainda chegue não toma o lugar: ela abriria um segundo controlador. */
   if (anterior && anterior.fechar) { try { anterior.fechar(); } catch (e) { /* removerOutros resolve */ } }
   removerOutros();
   guardaDeAudio();

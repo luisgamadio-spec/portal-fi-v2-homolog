@@ -3,8 +3,8 @@
    modelRowsForFamily) e mesmas funções de agregação da tela. Aqui só se filtra,
    se escolhe e se soma o que a Análise Geral já devolve.
    `deps` permite injetar tudo nos testes: { provider, viewModel, adapter, display, chamarSpf, agora }. */
-import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v7';
-import { diaIso, norm, tresMeses } from './interpretar.mjs?v=20261231v7';
+import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v8';
+import { diaIso, norm, tresMeses } from './interpretar.mjs?v=20261231v8';
 
 export const FAMILIAS_NOVOS = ['ECLIPSE CROSS', 'TRITON', 'OUTLANDER'];
 const PLANO_QTD = { SUBSIDIADO: 'subsidiadoQtd', 'REVERSÃO': 'reversaoQtd', COPARTICIPADO: 'coparticipadoQtd', 'BALÃO': 'balaoQtd', LINEAR: 'linearQtd' };
