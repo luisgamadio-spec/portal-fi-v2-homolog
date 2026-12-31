@@ -111,11 +111,20 @@ body.bv2Aberto{overflow:hidden}
 }
 
 /* doca: sugestões recolhidas atrás de um atalho discreto, e a pergunta logo abaixo */
-#bv2Raiz .bv2Doca{display:grid;gap:10px;min-width:0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#bv2Raiz .bv2Doca{position:relative;display:grid;gap:10px;min-width:0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
 #bv2Raiz .bv2Status{color:var(--texto);font-size:14px}
 #bv2Raiz .bv2Status:empty{display:none}
 #bv2Raiz [hidden]{display:none}
-#bv2Raiz .bv2VerSugestoes{justify-self:start;min-height:32px;padding:0;border:0;background:none;color:var(--suave);font-size:13px}
+#bv2Raiz .bv2DocaLinha{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#bv2Raiz .bv2DocaLinha:has(> .bv2VerSugestoes[hidden]){display:none}
+#bv2Raiz .bv2Mais{display:none;color:var(--texto);font-size:13px}
+#bv2Raiz .bv2Mais::after{content:"↓";margin-left:6px}
+/* a pergunta falada que espera: fica fora do campo para não apagar o que a pessoa digitou */
+#bv2Raiz .bv2Falada:not([hidden]){display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding:8px 8px 8px 12px;border:1px solid var(--linha-forte);border-radius:6px;background:var(--bloco-2)}
+#bv2Raiz .bv2Falada p{flex:1 1 200px;min-width:0;font-size:15px;overflow-wrap:anywhere}
+#bv2Raiz .bv2Falada .bv2Botao{flex:none;padding:0 12px;color:var(--texto)}
+#bv2Raiz .bv2Falada .bv2Botao:disabled{opacity:.45;cursor:default}
+#bv2Raiz .bv2VerSugestoes{min-height:32px;padding:0;border:0;background:none;color:var(--suave);font-size:13px}
 #bv2Raiz .bv2VerSugestoes::after{content:"▾";margin-left:6px}
 #bv2Raiz .bv2VerSugestoes[aria-expanded=true]::after{content:"▴"}
 /* em análise não há sugestão, mas o lugar fica guardado: a cena não muda de tamanho a cada pergunta */
@@ -162,9 +171,6 @@ body.bv2Aberto{overflow:hidden}
 @media (max-width:860px){
   #bv2Raiz .bv2Botao{min-height:40px}
   #bv2Raiz .bv2Meio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px;padding-top:12px;padding-bottom:10px}
-  /* com resposta, o texto rola e o gráfico continua inteiro à vista */
-  #bv2Raiz[data-estado=RESPOSTA] .bv2Meio{grid-template-rows:minmax(0,1fr) clamp(190px,30dvh,280px)}
-  #bv2Raiz.bv2SemPalco[data-estado=RESPOSTA] .bv2Meio{grid-template-rows:minmax(0,1fr) auto}
   #bv2Raiz .bv2Painel{align-self:start;gap:14px;padding-right:6px}
   #bv2Raiz .bv2Titulo{font-size:15px}
   #bv2Raiz .bv2Mensagem{font-size:24px}
@@ -195,11 +201,39 @@ body.bv2Aberto{overflow:hidden}
   #bv2Raiz .bv2Mic{width:44px;height:44px}
   #bv2Raiz .bv2Enviar{height:44px;padding:0 14px}
 }
+/* celular em pé e tablet estreito: a resposta é uma página só, que rola inteira entre o topo e a doca. O painel e o palco
+   dividem as mesmas linhas (subgrid): resultado, KPIs, destaques, gráfico, três meses, detalhamento e aviso.
+   Sem subgrid, o gráfico vem depois do texto. Deitado, o celular continua em duas colunas. */
+@media (max-width:599px),(max-width:860px) and (min-height:521px){
+  #bv2Raiz[data-estado=RESPOSTA] .bv2Meio{grid-template-rows:none;grid-auto-rows:auto;align-content:start;row-gap:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+  #bv2Raiz[data-estado=RESPOSTA] .bv2Painel{row-gap:0;max-height:none;padding-right:2px;overflow:visible}
+  #bv2Raiz[data-estado=RESPOSTA] .bv2Painel > * + *{margin-top:14px}
+  #bv2Raiz[data-estado=RESPOSTA] .bv2Palco{height:clamp(220px,30dvh,280px);margin-top:14px}
+  #bv2Raiz.bv2SemPalco[data-estado=RESPOSTA] .bv2Palco{height:auto}
+  @supports (grid-template-rows:subgrid){
+    #bv2Raiz[data-estado=RESPOSTA] .bv2Meio{grid-template-rows:repeat(7,auto)}
+    #bv2Raiz[data-estado=RESPOSTA] .bv2Painel{grid-area:1/1/-1/-1;align-self:stretch;grid-template-rows:subgrid}
+    #bv2Raiz[data-estado=RESPOSTA] .bv2Palco{grid-area:4/1}
+    #bv2Raiz .bv2BlocoHeroi{grid-row:1}
+    #bv2Raiz .bv2Kpis{grid-row:2}
+    #bv2Raiz .bv2Alertas{grid-row:3}
+    #bv2Raiz .bv2Tendencia{grid-row:5}
+    #bv2Raiz .bv2Detalhes{grid-row:6}
+    #bv2Raiz .bv2Aviso{grid-row:7}
+  }
+}
+/* há resposta abaixo da dobra: o texto se apaga na borda, em vez de terminar num corte seco, e a doca diz para rolar */
+@media (max-width:860px){
+  #bv2Raiz[data-mais=true] .bv2Doca::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:44px;background:linear-gradient(transparent,var(--fundo));pointer-events:none}
+  #bv2Raiz[data-mais=true] .bv2Mais{display:block}
+}
 /* celular em pé: três botões não cabem ao lado da marca */
 @media (max-width:520px){
   #bv2Raiz .bv2Topo{flex-wrap:wrap;gap:6px 12px;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:10px}
   #bv2Raiz .bv2Acoes{flex:1 1 100%;gap:6px}
   #bv2Raiz .bv2Botao{flex:1 1 auto;justify-content:center;padding:0 8px}
+  #bv2Raiz .bv2Falada:not([hidden]){margin-bottom:6px}
+  #bv2Raiz .bv2Falada p{flex-basis:100%}
 }
 @media (max-height:520px) and (min-width:600px){
   #bv2Raiz:not([data-estado=ABRINDO],[data-estado=PRONTO]) .bv2Meio{grid-template-columns:minmax(280px,1fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr);gap:16px}

@@ -1,5 +1,6 @@
 /* Rodada 5 da v2, no navegador de verdade: enviar limpa o campo e mostra "Analisando", um envio por vez, sem fileira de
    botões embaixo da resposta e com motivo claro quando a voz falha. Celular (390x844, com toque) e 3440x1440.
+   No celular em pé a resposta é uma página só, que rola inteira; e a pergunta falada nunca apaga o rascunho digitado.
    O portal sobe no endereço de homologação, mas TODO pedido é respondido aqui, com fixture sintética: nada sai para a internet.
 
    node tests/brabus-v2/e2e-rodada5.mjs                 código da pasta
@@ -21,6 +22,8 @@ const BASE = 'https://luisgamadio-spec.github.io/portal-fi-v2-homolog/';
 const FIXTURE = JSON.parse(fs.readFileSync(path.join(RAIZ, 'tests/brabus-v2/fixtures/kimi_fixture_sintetica.json'), 'utf8')).rpcs;
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const TAMANHOS = [['390x844', 390, 844, true], ['3440x1440', 3440, 1440, false]];
+const CELULARES = [TAMANHOS[0], ['412x915', 412, 915, true], ['360x800', 360, 800, true]];
+const FALADA = 'ranking de lojas em dezembro', RASCUNHO = 'como está o Triton em nov';
 const ECLIPSE = 'quantos Eclipse vendemos em dezembro';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -56,7 +59,7 @@ const navegador = await chromium.launch({
   args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--host-resolver-rules=MAP * ~NOTFOUND']
 });
 
-/* voz: '404' responde como função inexistente; 'cors' falha antes, como o navegador faz quando o OPTIONS dá 404. */
+/* voz: 'fala' transcreve FALADA quando o teste soltar p.soltarVoz; '404' responde como função inexistente; 'cors' falha antes, como o navegador faz quando o OPTIONS dá 404. */
 async function abrirPortal([, width, height, toque], voz) {
   const contexto = await navegador.newContext({ viewport: { width, height }, isMobile: toque, hasTouch: toque });
   await contexto.addInitScript(preparar);
@@ -77,7 +80,7 @@ async function abrirPortal([, width, height, toque], voz) {
     let corpo = {}; try { corpo = JSON.parse(req.postData() || '{}'); } catch (e) { /* sem corpo */ }
     const rpc = (url.match(/\/rest\/v1\/rpc\/(operational_(?:model_)?metrics)\b/) || [])[1];
     if (rpc) return json(FIXTURE[rpc][corpo.p_start.startsWith('2026-12') ? 'atual' : 'anterior']);
-    if (url.includes('/functions/v1/brabus-v2-voz')) { p.voz.push(corpo.acao); return voz === 'cors' ? route.abort('failed') : json({ code: 'NOT_FOUND' }, 404); }
+    if (url.includes('/functions/v1/brabus-v2-voz')) { p.voz.push(corpo.acao); if (voz === 'fala') return new Promise((ok) => { p.soltarVoz = ok; }).then(() => json({ texto: FALADA })); return voz === 'cors' ? route.abort('failed') : json({ code: 'NOT_FOUND' }, 404); }
     return json({});
   });
   await page.goto(BASE + '#/resultado-mes', { waitUntil: 'load' });
@@ -211,9 +214,105 @@ async function vozForaDoAr(p, conferir) {
   conferir(p.voz.join() === 'falar,transcrever', 'pedidos de voz: ' + p.voz.join());
 }
 
-await Promise.all(TAMANHOS.flatMap((t) => [
+/* Rola com o dedo de verdade, do jeito que a pessoa rola: o arrasto começa em cima de `seletor`. */
+async function arrastar(p, seletor, dy) {
+  const { x, y } = await p.page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, seletor);
+  const cdp = await p.contexto.newCDPSession(p.page);
+  const toque = (type, py) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: py == null ? [] : [{ x, y: py }] });
+  await toque('touchStart', y);
+  for (let i = 1; i <= 10; i++) { await toque('touchMove', y - dy * i / 10); await esperar(16); }
+  await esperar(100); await toque('touchEnd'); await esperar(300);
+  await cdp.detach();
+}
+
+async function paginaUnica(p, conferir) {
+  await p.page.fill('.bv2Campo', ECLIPSE); await tocar(p, '.bv2Enviar'); await respondeu(p); await esperar(1500);
+  const medir = () => p.page.evaluate(() => {
+    const q = (s) => document.querySelector('#bv2Raiz ' + s), meio = q('.bv2Meio'), m = meio.getBoundingClientRect();
+    const caixa = (n) => { const r = n.getBoundingClientRect(); return { topo: r.top, base: r.bottom, dentro: r.top >= m.top - 1 && r.bottom <= m.bottom + 1 }; };
+    const blocos = ['.bv2BlocoHeroi', '.bv2Kpis', '.bv2Alertas', '.bv2Palco', '.bv2Tendencia', '.bv2Detalhes'].filter(q);
+    // quem prende rolagem entre um destaque e a página
+    const janelinhas = [...document.querySelectorAll('#bv2Raiz .bv2Painel, #bv2Raiz .bv2Painel *:not(.bv2SoLeitor):not(.bv2Trilho)')].filter((n) => getComputedStyle(n).overflowY !== 'visible').map((n) => n.className);
+    return {
+      rolagem: meio.scrollTop, resta: meio.scrollHeight - meio.clientHeight - meio.scrollTop, janelinhas,
+      blocos: blocos.map((s) => Object.assign({ s }, caixa(q(s)))), alertas: [...document.querySelectorAll('#bv2Raiz .bv2Alerta')].map(caixa),
+      aviso: q('.bv2Mais').checkVisibility(), esmaece: getComputedStyle(q('.bv2Doca'), '::before').content !== 'none'
+    };
+  });
+  const a = await medir();
+  conferir(a.rolagem === 0 && a.resta > 8, 'a resposta deveria abrir no topo e passar da dobra: ' + a.rolagem + ', ' + a.resta);
+  conferir(!a.janelinhas.length, 'há rolagem ou corte dentro da resposta: ' + a.janelinhas.join(', '));
+  conferir(a.aviso && a.esmaece, 'há mais abaixo e nada avisa');
+  conferir(a.alertas.length > 0 && a.blocos.length === 6, 'faltam blocos: ' + a.blocos.map((b) => b.s).join());
+  a.blocos.slice(1).forEach((b, i) => conferir(b.topo >= a.blocos[i].base - 1, b.s + ' encosta em ' + a.blocos[i].s));
+
+  // o dedo começa no gráfico ou no texto: a mesma página anda, e cada destaque chega inteiro à vista
+  for (let i = 0; i < a.alertas.length; i++) {
+    await p.page.evaluate((k) => document.querySelectorAll('#bv2Raiz .bv2Alerta')[k].scrollIntoView({ block: 'nearest' }), i);
+    conferir((await medir()).alertas[i].dentro, 'o destaque ' + (i + 1) + ' não cabe inteiro na tela');
+  }
+  await p.page.evaluate(() => { document.querySelector('#bv2Raiz .bv2Meio').scrollTop = 0; });
+  await arrastar(p, '.bv2Kpis', 200);
+  const b = await medir();
+  conferir(b.rolagem > 100, 'o arrasto sobre os cartões não rolou a página: ' + b.rolagem);
+  await arrastar(p, '.bv2Palco', 150);
+  const c = await medir();
+  conferir(c.rolagem > b.rolagem + 50, 'o arrasto sobre o gráfico não rolou a página: ' + c.rolagem);
+  await p.page.evaluate(() => { document.querySelector('#bv2Raiz .bv2Meio').scrollTop = 1e6; });
+  await esperar(200);
+  const fim = await medir();
+  conferir(fim.resta <= 1 && !fim.aviso && !fim.esmaece, 'no fim da página o aviso deveria sumir: ' + JSON.stringify([fim.resta, fim.aviso, fim.esmaece]));
+
+  // pergunta nova volta ao topo
+  await p.page.fill('.bv2Campo', FALADA); await tocar(p, '.bv2Enviar'); await respondeu(p);
+  conferir((await medir()).rolagem === 0, 'a resposta nova não abriu no topo');
+}
+
+async function rascunho(p, conferir) {
+  const falar = async () => {
+    p.soltarVoz = null;
+    await p.page.clock.setFixedTime(new Date('2026-12-31T12:00:00'));
+    await tocar(p, '.bv2Mic'); await ate(async () => /Gravando/.test((await ver(p)).status), 'a gravação'); await esperar(300);
+    await p.page.clock.setFixedTime(new Date('2026-12-31T12:00:05'));
+    await tocar(p, '.bv2Mic'); await ate(() => p.soltarVoz, 'o pedido de transcrição');
+  };
+  const falada = () => p.page.evaluate(() => { const n = document.querySelector('.bv2Falada'), b = n && n.querySelector('button'); return n && n.checkVisibility() ? { texto: n.querySelector('p').textContent, bloqueada: b.disabled } : null; });
+  const enviarFalada = '.bv2Falada button:nth-of-type(1)', descartar = '.bv2Falada button:nth-of-type(2)';
+
+  // 1. outra pergunta em análise, e a pessoa digitando a próxima
+  await segurar(p);
+  await p.page.fill('.bv2Campo', ECLIPSE); await tocar(p, '.bv2Enviar');
+  const pedido = (await ver(p)).pedido;
+  await falar();
+  await p.page.fill('.bv2Campo', RASCUNHO); p.soltarVoz();
+  await ate(falada, 'a pergunta falada na tela');
+  let v = await ver(p), f = await falada();
+  conferir(v.campo === RASCUNHO, 'em análise, a transcrição mexeu no rascunho: ' + v.campo);
+  conferir(f.texto.includes(FALADA) && f.bloqueada && v.pedido === pedido && v.estado === 'BUSCANDO', 'em análise, a falada deveria esperar: ' + JSON.stringify([f, v.pedido, v.estado]));
+  await soltar(p); await respondeu(p);
+  v = await ver(p); f = await falada();
+  conferir(v.campo === RASCUNHO && f && !f.bloqueada, 'depois da resposta: ' + JSON.stringify([v.campo, f]));
+  await tocar(p, enviarFalada); await respondeu(p);
+  v = await ver(p);
+  conferir(v.pedido === pedido + 1 && await p.page.evaluate(() => window.NX_BRABUS_V2.estado().pergunta) === FALADA, 'a falada não foi enviada');
+  conferir(v.campo === RASCUNHO && !(await falada()), 'enviar a falada mexeu no rascunho: ' + v.campo);
+
+  // 2. nada em análise, com rascunho no campo: a falada espera, e pode ser descartada
+  await falar(); p.soltarVoz(); await ate(falada, 'a pergunta falada na tela, fora de análise');
+  v = await ver(p);
+  conferir(v.campo === RASCUNHO && v.pedido === pedido + 1 && v.estado === 'RESPOSTA', 'fora de análise: ' + JSON.stringify([v.campo, v.pedido, v.estado]));
+  await tocar(p, descartar);
+  conferir((await ver(p)).campo === RASCUNHO && !(await falada()), 'descartar a falada mexeu no rascunho');
+
+  // 3. campo vazio: vai direto, como antes
+  await p.page.fill('.bv2Campo', ''); await falar(); p.soltarVoz();
+  await ate(async () => (await ver(p)).pedido === pedido + 2, 'o envio direto da pergunta falada'); await respondeu(p);
+  conferir(!(await falada()) && (await ver(p)).campo === '', 'com o campo vazio não deveria sobrar pergunta esperando');
+}
+
+await Promise.all([...CELULARES.map((t) => cenario('página única', t, '404', paginaUnica)), ...TAMANHOS.map((t) => cenario('rascunho', t, 'fala', rascunho)), ...TAMANHOS.flatMap((t) => [
   cenario('envio', t, '404', envio), cenario('voz 404', t, '404', vozForaDoAr), cenario('voz com CORS recusado', t, 'cors', vozForaDoAr)
-]));
+])]);
 if (!Object.keys(resultado).length && !falhas.length) falhas.push('nenhum cenário rodou');
 await navegador.close();
 console.log(JSON.stringify({ codigo: REF || 'pasta de trabalho', passou: !falhas.length, cenarios: resultado, falhas }, null, 2));
