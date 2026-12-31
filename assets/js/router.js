@@ -10,7 +10,8 @@
   var listeners = [];
 
   function currentRouteId() {
-    var h = (location.hash || '').replace(/^#\/?/, '');
+    // "#/resultado-mes?v2=1" (teste do Brabus Resultados v2) é a rota resultado-mes; nenhuma outra rota muda.
+    var h = (location.hash || '').replace(/^#\/?/, '').replace(/^resultado-mes\?.*$/, 'resultado-mes');
     return h || null;
   }
 
