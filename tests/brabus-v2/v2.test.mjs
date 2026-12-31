@@ -12,7 +12,7 @@ const imp = (f) => import(pathToFileURL(REPO + 'brabus-v2/' + f).href);
 const { interpretar } = await imp('interpretar.mjs');
 const { consultar, limparCache, seguroNoRecorte } = await imp('consultar.mjs');
 const { montar, sinalPct, AVISO_SEGURO } = await imp('montar.mjs');
-const { contarMedidas, ESTADOS } = await imp('contratos.mjs');
+const { ESTADOS } = await imp('contratos.mjs');
 const { reduzir, estadoInicial } = await imp('controlador.mjs');
 const { medirGrafico, amostrarCarro } = await imp('palco2d.mjs');
 const HOJE = '2026-12-30';
@@ -94,49 +94,55 @@ test('números iguais aos da Análise Geral', async () => {
   const soma = m.rows.reduce((s, r) => s + r.return_value + r.spf_net_value, 0);
   assert.ok(Math.abs(A.kpiMetricsFor(out, 'Grupo').receitaTotal - soma) < 0.005);
   const rk = await tela('ranking de lojas em dezembro');
-  assert.ok(Math.abs(rk.itens.reduce((s, i) => s + i.valor, 0) - soma) < 0.005);
-  assert.equal(rk.itens.length, 4);
+  assert.equal(rk.detalhes[0].linhas.length, LOJAS.length, 'todas as lojas na tela, sem clique');
+  assert.ok(Math.abs(rk.detalhes[0].linhas.reduce((s, l) => s + l.cru, 0) - soma) < 0.005);
+  assert.equal(rk.itens.length, 5);
 });
 
 test('telas: limites, título e ida e volta das sugestões', async () => {
   const frases = ['resultado do grupo', 'Europa em dezembro', 'Europa contra Alphaville', 'Eclipse em dezembro', 'eclipse rush', 'eclipse tarmac', 'análise de modelos', 'modelos do eclipse', 'ranking de lojas', 'pior loja em dezembro',
     'ranking de lojas do Eclipse', 'ranking de vendedores', 'vendedor ficticio', 'vendedor inexistente', 'planos', 'planos do eclipse', 'plano balão', 'plano balão do eclipse', 'plano linear', 'seguro', 'seguro da Europa', 'dezembro contra novembro', 'resultado deste ano',
-    'parcela média do eclipse', 'share de seminovos', 'ranking de lojas em balão', 'Europa contra ABC no plano balão', 'outlander'];
+    'parcela média do eclipse', 'share de seminovos', 'ranking de lojas em balão', 'Europa contra ABC no plano balão', 'outlander',
+    'últimos 3 meses', 'compara outubro, novembro e dezembro', 'evolução da Europa', 'últimos 3 meses do Eclipse'];
+  // nestas, a barra em destaque é o próprio herói; nas outras (grupo, família) ela é o primeiro do detalhamento
+  const mesmoHeroi = ['loja', 'vendedor', 'modelo', 'modelos', 'ranking_lojas', 'ranking_vendedores', 'planos', 'plano', 'comparacao_lojas', 'comparacao_3m'];
   for (const f of frases) {
     const t = await tela(f);
-    console.log(f.padEnd(34), '|', t.forma, '|', t.titulo, '|', t.heroi.rotulo, t.heroi.valor, '|', t.apoios.map((a) => a.rotulo + ' ' + a.valor).join('; '), '|', t.itens.map((i) => i.nome + '=' + i.texto).join('; '), '|', t.frase, t.aviso);
-    assert.ok(contarMedidas(t) <= 4, f); assert.ok(t.sugestoes.length <= 3);
+    console.log(f.padEnd(34), '|', t.forma, '|', t.titulo, '|', t.heroi.rotulo, t.heroi.valor, '|', t.variacao ? t.variacao.valor + ' ' + t.variacao.contra : '-', '|', t.kpis.map((a) => a.rotulo + ' ' + a.valor).join('; '), '|', t.itens.map((i) => i.nome + '=' + i.texto).join('; '), '|', t.alertas.map((a) => a.texto).join(' '), '|', t.frase, t.aviso);
+    assert.ok(t.kpis.length <= 4, f); assert.ok(t.alertas.length <= 3, f); assert.ok(t.itens.length <= 5, f); assert.ok(t.sugestoes.length <= 3);
     assert.match(t.titulo, /\d{4}$/);
-    const h = t.itens.find((i) => i.heroi); if (h) assert.equal(h.texto, t.heroi.valor);
+    const h = t.itens.find((i) => i.heroi); if (h && mesmoHeroi.includes(t.intencao)) assert.equal(h.valor, t.heroi.cru, f);
+    if (t.heroi.cru) { assert.equal(t.tendencia3m.meses.length, 3, f); assert.ok(t.detalhes.length || t.intencao === 'comparacao_3m', f + ' sem detalhamento'); }
     for (const s of t.sugestoes) { const r = q(s.pergunta); assert.equal(r.tipo, 'analise', f + ' → ' + s.pergunta + ' ' + r.mensagem); await tela(s.pergunta); }
   }
 });
 
-test('modelos: o apoio Vendas aparece mesmo com muitos modelos, dentro do teto de 4 medidas', async () => {
+test('modelos: todos aparecem no detalhamento, mesmo além das cinco barras do gráfico', async () => {
   const lista = ['TRITON KATANA', 'TRITON HPE', 'OUTLANDER SIGNATURE', 'ECLIPSE CROSS RUSH', 'ECLIPSE CROSS HPE', 'TRITON GLX']
     .map((codigo, i) => ({ codigo, numeros: { receitaTotal: 600 - i * 100, vendas: 10 + i } }));
   const base = await consultar(q('análise de modelos'), deps());
   for (let n = 1; n <= lista.length; n++) {
     const modelos = lista.slice(0, n);
     const t = montar({ ...base, modelos });
-    assert.deepEqual(t.apoios.map((a) => [a.rotulo, a.cru]), [['Vendas · ' + t.itens[0].nome, 10]], n + ' modelos');
-    assert.equal(t.itens.length, Math.min(n, 3)); assert.ok(contarMedidas(t) <= 4);
-    assert.equal(t.itens.reduce((s, i) => s + i.valor, 0), modelos.reduce((s, m) => s + m.numeros.receitaTotal, 0), 'Demais fecha a soma');
+    assert.deepEqual(t.kpis.map((a) => [a.rotulo, a.cru]), [['Vendas', 10]], n + ' modelos');
+    assert.equal(t.itens.length, Math.min(n, 5)); assert.equal(t.detalhes[0].linhas.length, n);
+    assert.equal(t.detalhes[0].linhas.reduce((s, l) => s + l.cru, 0), modelos.reduce((s, m) => s + m.numeros.receitaTotal, 0), 'nenhum modelo some');
   }
   const v = montar({ ...base, pedido: q('vendas por modelo'), modelos: lista });
-  assert.equal(v.apoios.length, 0); assert.equal(v.itens.length, 4);
+  assert.equal(v.heroi.cru, 15); assert.equal(v.itens.length, 5); assert.equal(v.detalhes[0].linhas.length, 6);
 });
 
-test('plano e comparação entre períodos: os apoios escolhidos cabem, sem corte silencioso', async () => {
+test('plano e comparação entre períodos: herói, variação e KPIs do recorte', async () => {
   const c = await tela('dezembro contra novembro');
-  assert.equal(c.forma, 'comparacao');
-  assert.deepEqual(c.apoios.map((a) => a.rotulo), ['Vendas', 'Financiamentos']); assert.equal(contarMedidas(c), 4);
+  assert.equal(c.forma, 'comparacao'); assert.equal(c.itens.length, 2);
+  assert.equal(c.variacao.direcao, 'subindo'); assert.equal(c.variacao.contra, 'vs. novembro');
+  assert.deepEqual(c.kpis.map((a) => a.rotulo), ['Vendas', 'Financiamentos', 'Penetração (share)', 'Seguro (SPF)']);
   const p = await tela('plano balão');
   assert.equal(p.forma, 'proporcao');
-  assert.equal(p.apoios.length, 2); assert.equal(p.apoios[0].rotulo, 'Produção'); assert.match(p.apoios[1].rotulo, /^Contratos em /); assert.equal(contarMedidas(p), 4);
-  // sem período anterior sobra uma vaga, e o retorno aparece
+  assert.deepEqual(p.kpis.map((a) => a.rotulo), ['Participação nos planos', 'Produção', 'Retorno', 'Ticket médio']);
+  assert.ok(p.variacao);
   const ano = await tela('plano balão neste ano');
-  assert.deepEqual(ano.apoios.map((a) => a.rotulo), ['Produção', 'Retorno']);
+  assert.equal(ano.variacao, null, 'ano inteiro não tem mês anterior comparável');
 });
 
 test('seguro por modelo ou vendedor avisa que o "de cada 100" não existe no recorte', async () => {
@@ -175,14 +181,15 @@ test('seguro nunca mistura loja com grupo', () => {
 
 test('cache de 5 minutos, limpeza e falha só da comparação', async () => {
   let agora = 0; const d = deps({ agora: () => agora });
-  await consultar(q('grupo'), d); await consultar(q('ranking de lojas'), d); assert.equal(d.chamadas.length, 2);
-  agora = 300001; await consultar(q('ranking de lojas'), d); assert.equal(d.chamadas.length, 3);
-  limparCache(); await consultar(q('ranking de lojas'), d); assert.equal(d.chamadas.length, 4);
+  await consultar(q('grupo'), d); await consultar(q('ranking de lojas'), d);
+  assert.deepEqual(d.chamadas.slice().sort(), ['2026-10-01|2026-10-30', '2026-11-01|2026-11-30', '2026-12-01|2026-12-30'], 'três meses, uma chamada cada');
+  agora = 300001; await consultar(q('ranking de lojas'), d); assert.equal(d.chamadas.length, 6);
+  limparCache(); await consultar(q('ranking de lojas'), d); assert.equal(d.chamadas.length, 9);
   const x = deps(); const lm = x.provider.loadMetrics; x.provider.loadMetrics = (a, b) => (a.startsWith('2026-11') ? Promise.reject(new Error('x')) : lm(a, b));
-  const t = await tela('Europa em dezembro', x); assert.equal(t.forma, 'carro'); assert.match(t.aviso, /comparação/);
+  const t = await tela('Europa em dezembro', x); assert.equal(t.variacao, null); assert.equal(t.itens.length, 2, 'os dois meses que carregaram'); assert.match(t.aviso, /comparação/);
 });
 
-test('sinalPct', () => { assert.equal(sinalPct(5, 0), 'Novo'); assert.equal(sinalPct(0, 0), '—'); assert.equal(sinalPct(5, null), '—'); assert.equal(sinalPct(12, 10), '+20%'); assert.equal(sinalPct(8, 10), '−20%'); });
+test('sinalPct', () => { assert.equal(sinalPct(5, 0), 'Novo'); assert.equal(sinalPct(0, 0), '—'); assert.equal(sinalPct(5, null), '—'); assert.equal(sinalPct(12, 10), '+20,0%'); assert.equal(sinalPct(8, 10), '−20,0%'); });
 
 test('estado: pedido antigo é descartado', () => {
   let e = reduzir(estadoInicial(), { tipo: 'PRONTO' }); assert.equal(e.nome, ESTADOS.PRONTO); assert.equal(e.ouvir, false);

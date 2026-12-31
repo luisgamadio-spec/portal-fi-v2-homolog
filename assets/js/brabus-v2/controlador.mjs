@@ -3,15 +3,15 @@
    Cada pergunta ganha um pedidoId; resposta de pedido antigo é descartada.
    Não existe temporizador aqui: a tela só muda por ação da pessoa ou pela
    chegada da resposta que ela pediu. O palco 3D só é importado quando for usado. */
-import { ESTADOS } from './contratos.mjs?v=20261230v3';
-import { interpretar } from './interpretar.mjs?v=20261230v3';
-import { consultar, limparCache } from './consultar.mjs?v=20261230v3';
-import { montar } from './montar.mjs?v=20261230v3';
-import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261230v4';
-import { criarGestorDePalco } from './modo.mjs?v=20261230v3';
-import { criarVoz, textoParaFalar } from './voz.mjs?v=20261230v3';
+import { ESTADOS } from './contratos.mjs?v=20261231v5';
+import { interpretar } from './interpretar.mjs?v=20261231v5';
+import { consultar, limparCache } from './consultar.mjs?v=20261231v5';
+import { montar, veiculoDe } from './montar.mjs?v=20261231v5';
+import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v5';
+import { criarGestorDePalco } from './modo.mjs?v=20261231v5';
+import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v5';
 
-const VERSAO_3D = '20261230v4';
+const VERSAO_3D = '20261231v5';
 
 const INICIO = [
   { rotulo: 'Grupo neste mês', pergunta: 'Resultado do grupo neste mês' },
@@ -20,9 +20,10 @@ const INICIO = [
 ];
 
 /* microfone: null, ESTADOS.OUVINDO ou ESTADOS.TRANSCREVENDO. Fica fora de `nome` porque gravar
-   uma pergunta não apaga a resposta que está na tela. */
+   uma pergunta não apaga a resposta que está na tela.
+   veiculo: o carro da pergunta em curso, para o SUV já estar em cena quando o Eclipse virar gráfico. */
 export const estadoInicial = () => ({
-  nome: ESTADOS.ABRINDO, pedidoId: 0, pergunta: '', tela: null, mensagem: '', sugestoes: INICIO, ouvir: false, microfone: null, leve: false, status: ''
+  nome: ESTADOS.ABRINDO, pedidoId: 0, pergunta: '', veiculo: null, tela: null, mensagem: '', sugestoes: INICIO, ouvir: false, microfone: null, leve: false, status: ''
 });
 
 const STATUS_MICROFONE = {
@@ -45,7 +46,7 @@ export function reduzir(estado, ev) {
       return estado.nome === ESTADOS.ABRINDO ? ir(ESTADOS.PRONTO) : estado;
     case 'PERGUNTAR':
       // pedidoId sobe em toda pergunta, inclusive nas que não consultam: assim qualquer busca pendente morre
-      return ir(ESTADOS.BUSCANDO, { pedidoId: estado.pedidoId + 1, pergunta: ev.texto, sugestoes: [] });
+      return ir(ESTADOS.BUSCANDO, { pedidoId: estado.pedidoId + 1, pergunta: ev.texto, veiculo: ev.veiculo || null, sugestoes: [] });
     case 'RESPOSTA':
     case 'DUVIDA':
     case 'RECUSA':
@@ -100,7 +101,7 @@ function casca() {
   topo.append(el('span', 'bv2Marca', 'Brabus Resultados'), acoes);
 
   const meio = el('div', 'bv2Meio');
-  const painel = el('section', 'bv2Painel', null, { 'aria-live': 'polite' });
+  const painel = el('section', 'bv2Painel', null, { 'aria-live': 'polite', 'aria-label': 'Resposta', tabindex: '0' }); // rola por dentro: precisa do teclado
   const palco = el('section', 'bv2Palco');
   const rotulos = el('div', 'bv2Rotulos');
   palco.append(rotulos);
@@ -128,25 +129,94 @@ function casca() {
   return { raiz, painel, novoCanvas, rotulos, status, sugestoes, form, campo, mic, ouvir, ouvirTexto, leve, fechar };
 }
 
+const SETAS = { subindo: '▲', caindo: '▼', estavel: '●' };
+const DIRECAO_POR_EXTENSO = { subindo: 'subindo', caindo: 'caindo', estavel: 'estável' };
+
+function comCru(no, cru) {
+  if (cru != null) no.setAttribute('data-cru', String(cru));
+  return no;
+}
+
+/* Seta + texto. A direção também vai escrita para leitor de tela: a cor e a seta nunca informam sozinhas. */
+function sinal(classe, direcao, texto) {
+  const no = el('span', classe + ' bv2Sinal ' + direcao);
+  no.append(el('i', '', SETAS[direcao], { 'aria-hidden': 'true' }), el('span', 'bv2SoLeitor', DIRECAO_POR_EXTENSO[direcao] + ' '), el('span', '', texto));
+  return no;
+}
+
+function blocoHeroi(tela) {
+  const caixa = el('header', 'bv2Topico bv2BlocoHeroi');
+  caixa.append(el('h1', 'bv2Titulo', tela.titulo), el('p', 'bv2HeroiRotulo', tela.heroi.rotulo), comCru(el('p', 'bv2Heroi', tela.heroi.valor), tela.heroi.cru));
+  if (tela.variacao) {
+    const linha = el('p', 'bv2Variacao', null, { 'data-direcao': tela.variacao.direcao });
+    linha.append(sinal('bv2VariacaoValor', tela.variacao.direcao, tela.variacao.valor), el('span', 'bv2VariacaoContra', tela.variacao.contra));
+    caixa.append(comCru(linha, tela.variacao.cru));
+  }
+  if (tela.frase) caixa.append(el('p', 'bv2Frase', tela.frase));
+  return caixa;
+}
+
+function blocoKpis(kpis) {
+  const lista = el('dl', 'bv2Topico bv2Kpis');
+  kpis.forEach((k) => {
+    const item = el('div', 'bv2Kpi'), valor = el('dd', 'bv2KpiValor');
+    valor.append(comCru(el('strong', '', k.valor), k.cru));
+    if (k.variacao && k.direcao) valor.append(sinal('bv2KpiVariacao', k.direcao, k.variacao));
+    item.append(el('dt', '', k.rotulo), valor);
+    lista.append(item);
+  });
+  return lista;
+}
+
+function blocoAlertas(alertas) {
+  const lista = el('ul', 'bv2Topico bv2Alertas', null, { 'aria-label': 'Destaques e alertas' });
+  alertas.forEach((a) => lista.append(el('li', 'bv2Alerta ' + a.tipo, a.texto)));
+  return lista;
+}
+
+function blocoTendencia(t) {
+  const caixa = el('section', 'bv2Topico bv2Tendencia'), titulo = el('h2', 'bv2Subtitulo', t.rotulo), meses = el('ol', 'bv2Meses');
+  titulo.append(el('span', '', t.medida));
+  t.meses.forEach((m) => {
+    const item = el('li', 'bv2Mes' + (m.atual ? ' atual' : '')), cabeca = el('p', 'bv2MesNome', m.nome);
+    if (m.direcao) cabeca.append(sinal('bv2MesSinal', m.direcao, ''));
+    item.append(cabeca, comCru(el('strong', 'bv2MesValor', m.valor), m.cru), el('p', 'bv2MesApoio', m.apoio), el('p', 'bv2MesPeriodo', m.periodo));
+    meses.append(item);
+  });
+  caixa.append(titulo, meses);
+  return caixa;
+}
+
+function blocoDetalhe(b) {
+  const caixa = el('section', 'bv2Topico bv2Detalhe'), lista = el('ul', 'bv2Linhas');
+  b.linhas.forEach((l) => {
+    const item = el('li', 'bv2Linha' + (l.destaque ? ' destaque' : '')), cabeca = el('div', 'bv2LinhaTopo'), pe = el('div', 'bv2LinhaPe');
+    cabeca.append(el('span', 'bv2LinhaNome', l.nome), comCru(el('strong', '', l.valor), l.cru));
+    pe.append(el('span', '', l.apoio.join(' · ')));
+    if (l.variacao && l.direcao) pe.append(sinal('bv2LinhaSinal', l.direcao, l.variacao));
+    const trilho = el('div', 'bv2Trilho', null, { 'aria-hidden': 'true' }), barra = el('i', '');
+    barra.style.width = (l.parte * 100).toFixed(1) + '%';
+    trilho.append(barra);
+    item.append(cabeca, pe, trilho);
+    lista.append(item);
+  });
+  caixa.append(el('h2', 'bv2Subtitulo', b.titulo), lista);
+  return caixa;
+}
+
+/* Tudo de uma vez, na ordem em que se lê: resultado, KPIs, o que merece atenção, três meses e o detalhamento. */
 function desenharPainel(painel, e) {
   const nos = [];
   const tela = e.tela;
   if (tela) {
-    nos.push(el('h1', 'bv2Titulo', tela.titulo), el('p', 'bv2HeroiRotulo', tela.heroi.rotulo));
-    const heroi = el('p', 'bv2Heroi', tela.heroi.valor);
-    if (tela.heroi.cru != null) heroi.setAttribute('data-cru', String(tela.heroi.cru));
-    nos.push(heroi);
-    if (tela.frase) nos.push(el('p', 'bv2Frase', tela.frase));
-    if (tela.apoios.length) {
-      const lista = el('dl', 'bv2Apoios');
-      tela.apoios.forEach((a) => {
-        const item = el('div', 'bv2Apoio');
-        const valor = el('dd', '', a.valor);
-        if (a.cru != null) valor.setAttribute('data-cru', String(a.cru));
-        item.append(el('dt', '', a.rotulo), valor);
-        lista.append(item);
-      });
-      nos.push(lista);
+    nos.push(blocoHeroi(tela));
+    if (tela.kpis.length) nos.push(blocoKpis(tela.kpis));
+    if (tela.alertas.length) nos.push(blocoAlertas(tela.alertas));
+    if (tela.tendencia3m) nos.push(blocoTendencia(tela.tendencia3m));
+    if (tela.detalhes.length) {
+      const caixa = el('div', 'bv2Detalhes'); // grade própria: um bloco só ocupa a largura toda
+      caixa.append(...tela.detalhes.map(blocoDetalhe));
+      nos.push(caixa);
     }
     if (tela.aviso) nos.push(el('p', 'bv2Aviso', tela.aviso));
   } else {
@@ -163,6 +233,7 @@ function desenharPainel(painel, e) {
     nos.push(el('h1', 'bv2Mensagem', textos[1]));
   }
   painel.replaceChildren(...nos);
+  painel.scrollTop = 0;
 }
 
 /* Rótulos do gráfico: criados uma vez por resposta. Depois disso só mudam de
@@ -211,7 +282,7 @@ export function abrir(opcoes) {
   const dom = casca();
   const focoAntes = document.activeElement;
   let estado = estadoInicial();
-  let rotulos = [], fechado = false;
+  let rotulos = [], fechado = false, falando = false;
 
   const gestor = criarGestorDePalco({
     novoCanvas: dom.novoCanvas,
@@ -231,8 +302,16 @@ export function abrir(opcoes) {
       dom.campo.focus({ preventScroll: true });
       perguntar(dom.campo.value);
     },
-    aoErro: (mensagem) => despachar({ tipo: 'STATUS', mensagem })
+    aoErro: (mensagem) => despachar({ tipo: 'STATUS', mensagem }),
+    aoFalando: (ativo) => { falando = ativo; manterVivo(); },
+    pedidoAtual: () => (fechado ? null : estado.pedidoId)
   }, op.depsVoz);
+
+  /* A cena não para enquanto a voz toca nem enquanto a resposta não chega. Quem diz que a voz toca é o próprio player. */
+  function manterVivo() {
+    dom.raiz.setAttribute('data-falando', String(falando));
+    gestor.definirFalando(falando || estado.nome === ESTADOS.BUSCANDO);
+  }
 
   /* Ouvir ligado lê a resposta atual e as próximas. Pergunta nova ou Ouvir desligado cala na hora. */
   function narrar(antes) {
@@ -241,7 +320,7 @@ export function abrir(opcoes) {
     if (antes.ouvir && !mudouTela) return;
     if (voz.microfone()) return; // microfone em uso: a narração entraria na gravação; a resposta fica só na tela
     const texto = textoParaFalar(estado);
-    if (texto) voz.falar(texto); else if (antes.ouvir) voz.calar();
+    if (texto) voz.falar(texto, estado.pedidoId); else if (antes.ouvir) voz.calar();
   }
 
   function desenhar(antes) {
@@ -263,7 +342,8 @@ export function abrir(opcoes) {
     dom.sugestoes.replaceChildren(...estado.sugestoes.map((s) => el('button', 'bv2Sugestao', s.rotulo, { type: 'button', 'data-pergunta': s.pergunta })));
     rotulos = criarRotulos(dom.rotulos, estado.tela);
     if (estado.tela && estado.tela.forma !== 'carro') gestor.grafico(estado.tela.forma, estado.tela.itens);
-    else gestor.carro(estado.tela ? estado.tela.veiculo : null);
+    else gestor.carro(estado.tela ? estado.tela.veiculo : estado.veiculo);
+    manterVivo();
   }
 
   function despachar(evento) {
@@ -278,9 +358,15 @@ export function abrir(opcoes) {
     const texto = String(textoCru == null ? '' : textoCru).trim();
     if (fechado || !texto) { if (!fechado) dom.campo.focus(); return estado; }
     voz.cancelarMicrofone(); // perguntou por escrito: a gravação em curso não vale mais
-    const pedidoId = despachar({ tipo: 'PERGUNTAR', texto }).pedidoId;
+    voz.calar();             // pergunta nova: a resposta anterior se cala antes de qualquer outra coisa
+    let pedido = null, falha = null;
     try {
-      const pedido = interpretar(texto, op.hoje ? op.hoje() : new Date(), { adapter: (op.deps && op.deps.adapter) || window.NX_DASHBI_ADAPTER });
+      pedido = interpretar(texto, op.hoje ? op.hoje() : new Date(), { adapter: (op.deps && op.deps.adapter) || window.NX_DASHBI_ADAPTER });
+    } catch (erro) { falha = erro; }
+    const veiculo = pedido && pedido.tipo === 'analise' ? veiculoDe(pedido) : null;
+    const pedidoId = despachar({ tipo: 'PERGUNTAR', texto, veiculo }).pedidoId;
+    try {
+      if (falha) throw falha;
       if (pedido.tipo === 'recusa') return despachar({ tipo: 'RECUSA', pedidoId, mensagem: pedido.mensagem });
       if (pedido.tipo === 'fora_escopo') return despachar({ tipo: 'FORA_ESCOPO', pedidoId, mensagem: pedido.mensagem });
       if (pedido.tipo === 'duvida') return despachar({ tipo: 'DUVIDA', pedidoId, mensagem: pedido.mensagem, sugestoes: pedido.opcoes });
@@ -370,6 +456,9 @@ export function abrir(opcoes) {
     perguntar,
     fechar,
     estado: () => estado,
-    palco: () => gestor.palco()
+    palco: () => gestor.palco(),
+    falando: () => falando,
+    animando: () => gestor.animando(),     // há quadros sendo desenhados agora
+    transicoes: () => gestor.transicoes()  // quantas trocas de cena já se animaram nesta abertura
   };
 }

@@ -335,6 +335,7 @@ test('cada falha do microfone tem uma mensagem própria', () => {
 });
 
 function estudio(extra) {
+  delete globalThis.__BRV2_AUDIO_SINGLETON; // o player é único na página: cada estúdio é uma página nova
   const e = { chamadas: [], fases: [], textos: [], erros: [], trilhas: 0, audios: [], hora: 0, prazos: new Map(), n: 0, som: 'audio-ficticio' };
   class Gravador {
     static isTypeSupported(m) { return m === 'audio/mp4'; }
@@ -455,11 +456,12 @@ function domFalso(t) {
     criados.push(n);
     return n;
   };
-  const antes = { document: globalThis.document, window: globalThis.window };
+  const antes = { document: globalThis.document, window: globalThis.window, raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame };
+  globalThis.requestAnimationFrame = () => 1; globalThis.cancelAnimationFrame = () => {}; // a cena pede quadros, mas aqui nenhum roda
   const documento = Object.assign(no('document'), { body: no('body'), activeElement: null, createElement: no, createElementNS: (ns, tag) => no(tag) });
   globalThis.document = documento;
   globalThis.window = no('window');
-  t.after(() => { globalThis.document = antes.document; globalThis.window = antes.window; });
+  t.after(() => { globalThis.document = antes.document; globalThis.window = antes.window; globalThis.requestAnimationFrame = antes.raf; globalThis.cancelAnimationFrame = antes.caf; });
   return {
     clicar: (classe) => criados.find((n) => n.className.split(' ').includes(classe)).ouvintes.click({}),
     teclar: (key) => documento.ouvintes.keydown({ key, preventDefault() {}, stopPropagation() {} })
@@ -469,7 +471,7 @@ function domFalso(t) {
 test('Ouvir: não narra a resposta que chega com o microfone gravando', async (t) => {
   const dom = domFalso(t), e = estudio();
   const v2 = abrir({ urlCarro: null, depsVoz: e.deps });
-  const tela = (frase) => ({ forma: 'carro', titulo: 'Grupo', heroi: { rotulo: 'Receita', valor: 'R$ 10,00', cru: 10 }, apoios: [], itens: [], sugestoes: [], frase, aviso: '' });
+  const tela = (frase) => ({ forma: 'carro', titulo: 'Grupo', heroi: { rotulo: 'Receita', valor: 'R$ 10,00', cru: 10 }, variacao: null, kpis: [], tendencia3m: null, detalhes: [], alertas: [], itens: [], sugestoes: [], frase, aviso: '' });
   const perguntar = () => v2.despachar({ tipo: 'PERGUNTAR', texto: 'grupo' }).pedidoId;
   const responder = async (pedidoId, frase) => { v2.despachar({ tipo: 'RESPOSTA', pedidoId, tela: tela(frase) }); await passar(); };
   const narradas = () => e.chamadas.filter((c) => c.corpo.acao === 'falar').map((c) => c.corpo.texto);
@@ -495,7 +497,9 @@ test('Ouvir: não narra a resposta que chega com o microfone gravando', async (t
   v2.fechar(false);
 });
 
-test('texto narrado: herói, frase e aviso, dentro do limite', () => {
+test('texto narrado: herói, variação, frase, alertas e aviso, dentro do limite', () => {
+  const rica = { heroi: { rotulo: 'Receita total', valor: 'R$ 10,00', cru: 10 }, variacao: { fala: 'Subiu 5,0%, ou R$ 0,50 contra novembro.' }, frase: '', alertas: [{ tipo: 'destaque', texto: 'Rush lidera.' }], aviso: '' };
+  assert.equal(textoParaFalar({ tela: rica }), 'Receita total: R$ 10,00. Subiu 5,0%, ou R$ 0,50 contra novembro. Rush lidera.');
   const tela = { heroi: { rotulo: 'Receita total · Europa', valor: 'R$ 10,00', cru: 10 }, frase: 'Europa está em primeiro.', aviso: '' };
   assert.equal(textoParaFalar({ tela }), 'Receita total, Europa: R$ 10,00. Europa está em primeiro.');
   assert.equal(textoParaFalar({ tela: null, mensagem: 'Qual loja?' }), 'Qual loja?');

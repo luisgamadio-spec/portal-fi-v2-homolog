@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { interpretar } from '../../assets/js/brabus-v2/interpretar.mjs';
 import { consultar, limparCache } from '../../assets/js/brabus-v2/consultar.mjs';
 import { montar } from '../../assets/js/brabus-v2/montar.mjs';
-import { validarTela, contarMedidas } from '../../assets/js/brabus-v2/contratos.mjs';
+import { validarTela, LIMITES } from '../../assets/js/brabus-v2/contratos.mjs';
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dir, '../..');
@@ -71,7 +71,7 @@ test('Kimi fixture sintética: Eclipse Cross, modelo zero vendas e planos batem 
   const d1 = await consultar(p1, deps);
   const t1 = validarTela(montar(d1));
   assert.equal(t1.heroi.cru, 91000);
-  assert.ok(contarMedidas(t1) <= 4);
+  assert.ok(t1.kpis.length <= LIMITES.MAX_KPIS);
   assert.ok(t1.sugestoes.length <= 3);
 
   // 2. Modelo com 0 vendas (Outlander na fixture) retorna 0 e nunca herda receita da família
@@ -79,13 +79,13 @@ test('Kimi fixture sintética: Eclipse Cross, modelo zero vendas e planos batem 
   const d2 = await consultar(p2, deps);
   const t2 = validarTela(montar(d2));
   assert.equal(t2.heroi.cru, 0);
-  assert.ok(contarMedidas(t2) <= 4);
+  assert.ok(t2.kpis.length <= LIMITES.MAX_KPIS);
 
-  // 3. Planos do grupo (novos) respeitam limite de 4 medidas e 3 sugestões
+  // 3. Planos do grupo (novos) respeitam limite de 4 KPIs e 3 sugestões
   const p3 = interpretar('Quais os planos em dezembro?', { agora: new Date('2026-12-30T15:00:00-03:00') });
   const d3 = await consultar(p3, deps);
   const t3 = validarTela(montar(d3));
-  assert.ok(contarMedidas(t3) <= 4);
+  assert.ok(t3.kpis.length <= LIMITES.MAX_KPIS);
   assert.ok(t3.sugestoes.length <= 3);
 });
 
