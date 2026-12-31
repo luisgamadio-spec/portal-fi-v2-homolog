@@ -59,6 +59,11 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2KpiValor{display:grid;justify-items:start}
 #bv2Raiz .bv2KpiValor strong{font-size:clamp(23px,1.5vw,38px);font-weight:600;line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bv2Raiz .bv2KpiVariacao{font-size:16px}
+/* o valor do período anterior: menor e neutro. No cartão fica ao lado do % se couber, senão abaixo, sem alargar o cartão */
+#bv2Raiz .bv2Anterior{color:var(--suave);font-size:13px;font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bv2Raiz .bv2VariacaoAnterior{font-size:.86em;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bv2Raiz .bv2KpiValor .bv2Comparacao{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;width:0;min-width:100%}
+#bv2Raiz .bv2LinhaPe .bv2Comparacao{display:grid;justify-items:end;flex:none}
 
 #bv2Raiz .bv2Alertas{display:grid;gap:6px}
 #bv2Raiz .bv2Alerta{display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;font-size:17px;line-height:1.35}
@@ -159,6 +164,7 @@ body.bv2Aberto{overflow:hidden}
   #bv2Raiz .bv2Kpi dt,#bv2Raiz .bv2MesNome{font-size:clamp(13px,.62vw,17px)}
   #bv2Raiz .bv2Mes,#bv2Raiz .bv2LinhaPe{font-size:clamp(15px,.8vw,20px)}
   #bv2Raiz .bv2LinhaTopo{font-size:clamp(20px,1.15vw,28px)}
+  #bv2Raiz .bv2Anterior{font-size:clamp(13px,.68vw,18px)}
   #bv2Raiz .bv2Linhas{grid-template-columns:repeat(2,minmax(0,1fr))}
   #bv2Raiz .bv2Linha:only-child{grid-column:1/-1}
 }
@@ -166,6 +172,7 @@ body.bv2Aberto{overflow:hidden}
   #bv2Raiz .bv2Painel{gap:22px}
   #bv2Raiz .bv2Kpis,#bv2Raiz .bv2Linhas{gap:14px}
   #bv2Raiz .bv2Kpi,#bv2Raiz .bv2Linha{padding:12px 24px}
+  #bv2Raiz .bv2LinhaPe .bv2Comparacao{display:flex;align-items:baseline;gap:10px}
 }
 
 @media (max-width:860px){
@@ -183,6 +190,8 @@ body.bv2Aberto{overflow:hidden}
   #bv2Raiz .bv2Kpi dt{font-size:11px}
   #bv2Raiz .bv2KpiValor strong{font-size:21px}
   #bv2Raiz .bv2KpiVariacao{font-size:15px}
+  #bv2Raiz .bv2KpiValor .bv2Comparacao{display:grid;justify-items:start}
+  #bv2Raiz .bv2VariacaoContra{flex-basis:100%;font-size:15px}
   #bv2Raiz .bv2Linha{padding:10px 14px}
   #bv2Raiz .bv2LinhaTopo{font-size:18px}
   #bv2Raiz .bv2Alerta{font-size:15px}
