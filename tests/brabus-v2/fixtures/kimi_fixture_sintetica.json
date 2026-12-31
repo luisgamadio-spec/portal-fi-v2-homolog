@@ -1,0 +1,5282 @@
+{
+  "meta": {
+    "nome": "kimi_fixture_sintetica",
+    "geradoEm": "2026-12-30",
+    "geradoPor": "Kimi (papéis: dados) — Etapa 1/2 do Brabus Resultados v2",
+    "hoje": "2026-12-30",
+    "periodoAtual": {
+      "inicio": "2026-12-01",
+      "fim": "2026-12-30",
+      "descricao": "dezembro/2026 aberto (mês corrente até hoje)"
+    },
+    "periodoAnterior": {
+      "inicio": "2026-11-01",
+      "fim": "2026-11-30",
+      "descricao": "novembro/2026 fechado (comparação padrão)"
+    },
+    "aviso": "Dados 100% FICTÍCIOS. Nenhum dado real do Grupo Brabus, nenhum nome real de pessoa (vendedores são \"Vendedor Alfa\", \"Vendedor Beta\" etc.).",
+    "formatoRpc": "Envelopes idênticos aos retornados pelas RPCs operational_metrics e operational_model_metrics com p_group_view=true (rows, scope, period_start, period_end e as propriedades de segurança autoclasse contains_* = false).",
+    "convenção": "Dinheiro em R$ com 2 casas (número, ex.: 425195.18). Razões (share, penetracao, retorno, entradaPct) são frações exatas em ponto flutuante — comparar com tolerância.",
+    "cobertura": [
+      "8 lojas canônicas em ambos os períodos, Novos e Seminovos",
+      "plan_breakdown participando exatamente do financed_count de cada linha (invariante das RPCs reais)",
+      "modelo com 0 venda no período atual e com venda no anterior (ECLIPSE CROSS TARMAC)",
+      "modelos com 0 financiamento mas com venda (TRITON GLS/GASTAO, TRITON GL/ABC)",
+      "linha SEMINOVOS na RPC de modelos (deve ser ignorada: análise por modelos é só de Novos)",
+      "todos os 5 planos (SUBSIDIADO, REVERSÃO, COPARTICIPADO, BALÃO, LINEAR) em Novos e Seminovos",
+      "receita, receita SPF líquida, produção, entrada e parcelas por modelo",
+      "valores esperados calculados pelo pipeline real (dashbi.adapter.js + dashbi-real-view-model.js + consulta.js)"
+    ]
+  },
+  "rpcs": {
+    "operational_metrics": {
+      "atual": {
+        "scope": "GRUPO",
+        "period_start": "2026-12-01",
+        "period_end": "2026-12-30",
+        "contains_personal_documents": false,
+        "contains_client_identity": false,
+        "contains_chassis": false,
+        "rows": [
+          {
+            "store": "EUROPA",
+            "seller_name": "Vendedor Alfa",
+            "department": "NOVOS",
+            "sold_count": 10,
+            "sales_value": 1800000,
+            "financed_count": 6,
+            "production_value": 940000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 2,
+                "production_value": 305000,
+                "return_value": 7700
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 155000,
+                "return_value": 2500
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 160000,
+                "return_value": 4200
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "production_value": 170000,
+                "return_value": 4500,
+                "average_balloon_value": 25000
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3800
+              }
+            ],
+            "return_value": 22700,
+            "spf_net_value": 3500,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ALPHAVILLE",
+            "seller_name": "Vendedor Beta",
+            "department": "NOVOS",
+            "sold_count": 12,
+            "sales_value": 2200000,
+            "financed_count": 9,
+            "production_value": 1430000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 3,
+                "production_value": 510000,
+                "return_value": 12900
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1,
+                "production_value": 155000,
+                "return_value": 3900
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 250000,
+                "return_value": 5200
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 165000,
+                "return_value": 4300
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 2,
+                "production_value": 350000,
+                "return_value": 9200,
+                "average_balloon_value": 25000
+              }
+            ],
+            "return_value": 35500,
+            "spf_net_value": 5600,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "seller_name": "Vendedor Gama",
+            "department": "NOVOS",
+            "sold_count": 8,
+            "sales_value": 1500000,
+            "financed_count": 6,
+            "production_value": 860000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 2,
+                "production_value": 320000,
+                "return_value": 8000
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "production_value": 160000,
+                "return_value": 4100,
+                "average_balloon_value": 20000
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3800
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 230000,
+                "return_value": 4800
+              }
+            ],
+            "return_value": 20700,
+            "spf_net_value": 2900,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "BANDEIRANTES",
+            "seller_name": "Vendedor Delta",
+            "department": "NOVOS",
+            "sold_count": 9,
+            "sales_value": 1650000,
+            "financed_count": 6,
+            "production_value": 913000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 2,
+                "production_value": 330000,
+                "return_value": 8300
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1,
+                "production_value": 148000,
+                "return_value": 3700
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 2,
+                "production_value": 320000,
+                "return_value": 8300
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 115000,
+                "return_value": 2400
+              }
+            ],
+            "return_value": 22700,
+            "spf_net_value": 3100,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "BARRA FUNDA",
+            "seller_name": "Vendedor Epsilon",
+            "department": "NOVOS",
+            "sold_count": 7,
+            "sales_value": 1300000,
+            "financed_count": 4,
+            "production_value": 603000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 170000,
+                "return_value": 4300
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 118000,
+                "return_value": 2500
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3800
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "production_value": 165000,
+                "return_value": 4400,
+                "average_balloon_value": 22000
+              }
+            ],
+            "return_value": 15000,
+            "spf_net_value": 2400,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "GASTAO",
+            "seller_name": "Vendedor Zeta",
+            "department": "NOVOS",
+            "sold_count": 6,
+            "sales_value": 1100000,
+            "financed_count": 3,
+            "production_value": 438000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 160000,
+                "return_value": 4100
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 120000,
+                "return_value": 2600
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 158000,
+                "return_value": 4000
+              }
+            ],
+            "return_value": 10700,
+            "spf_net_value": 2000,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "NACOES",
+            "seller_name": "Vendedor Alfa",
+            "department": "NOVOS",
+            "sold_count": 5,
+            "sales_value": 900000,
+            "financed_count": 2,
+            "production_value": 265000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 155000,
+                "return_value": 3900
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 110000,
+                "return_value": 2300
+              }
+            ],
+            "return_value": 6200,
+            "spf_net_value": 1400,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ABC",
+            "seller_name": "Vendedor Beta",
+            "department": "NOVOS",
+            "sold_count": 4,
+            "sales_value": 700000,
+            "financed_count": 2,
+            "production_value": 255000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3800
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 105000,
+                "return_value": 2200
+              }
+            ],
+            "return_value": 6000,
+            "spf_net_value": 1100,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "EUROPA",
+            "seller_name": "Vendedor Eta",
+            "department": "SEMINOVOS",
+            "sold_count": 6,
+            "sales_value": 700000,
+            "financed_count": 3,
+            "production_value": 270000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 140000,
+                "return_value": 3500
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "production_value": 130000,
+                "return_value": 3400,
+                "average_balloon_value": 15000
+              }
+            ],
+            "return_value": 6900,
+            "spf_net_value": 1200,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ALPHAVILLE",
+            "seller_name": "Vendedor Theta",
+            "department": "SEMINOVOS",
+            "sold_count": 7,
+            "sales_value": 800000,
+            "financed_count": 4,
+            "production_value": 310000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 3,
+                "production_value": 210000,
+                "return_value": 5300
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 100000,
+                "return_value": 2600
+              }
+            ],
+            "return_value": 7900,
+            "spf_net_value": 1500,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "seller_name": "Vendedor Iota",
+            "department": "SEMINOVOS",
+            "sold_count": 5,
+            "sales_value": 600000,
+            "financed_count": 2,
+            "production_value": 130000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 130000,
+                "return_value": 3200
+              }
+            ],
+            "return_value": 3200,
+            "spf_net_value": 900,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "BANDEIRANTES",
+            "seller_name": "Vendedor Kappa",
+            "department": "SEMINOVOS",
+            "sold_count": 5,
+            "sales_value": 620000,
+            "financed_count": 2,
+            "production_value": 135000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 135000,
+                "return_value": 3400
+              }
+            ],
+            "return_value": 3400,
+            "spf_net_value": 950,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "BARRA FUNDA",
+            "seller_name": "Vendedor Lambda",
+            "department": "SEMINOVOS",
+            "sold_count": 4,
+            "sales_value": 500000,
+            "financed_count": 1,
+            "production_value": 65000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 65000,
+                "return_value": 1700
+              }
+            ],
+            "return_value": 1700,
+            "spf_net_value": 700,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "GASTAO",
+            "seller_name": "Vendedor Mi",
+            "department": "SEMINOVOS",
+            "sold_count": 3,
+            "sales_value": 400000,
+            "financed_count": 1,
+            "production_value": 60000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 60000,
+                "return_value": 1500
+              }
+            ],
+            "return_value": 1500,
+            "spf_net_value": 600,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "NACOES",
+            "seller_name": "Vendedor Ni",
+            "department": "SEMINOVOS",
+            "sold_count": 3,
+            "sales_value": 380000,
+            "financed_count": 1,
+            "production_value": 55000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 55000,
+                "return_value": 1400
+              }
+            ],
+            "return_value": 1400,
+            "spf_net_value": 500,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ABC",
+            "seller_name": "Vendedor Xi",
+            "department": "SEMINOVOS",
+            "sold_count": 2,
+            "sales_value": 300000,
+            "financed_count": 1,
+            "production_value": 50000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 50000,
+                "return_value": 1200
+              }
+            ],
+            "return_value": 1200,
+            "spf_net_value": 400,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          }
+        ]
+      },
+      "anterior": {
+        "scope": "GRUPO",
+        "period_start": "2026-11-01",
+        "period_end": "2026-11-30",
+        "contains_personal_documents": false,
+        "contains_client_identity": false,
+        "contains_chassis": false,
+        "rows": [
+          {
+            "store": "EUROPA",
+            "seller_name": "Vendedor Alfa",
+            "department": "NOVOS",
+            "sold_count": 8,
+            "sales_value": 1600000,
+            "financed_count": 5,
+            "production_value": 750000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3800
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3600
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "production_value": 165000,
+                "return_value": 4300,
+                "average_balloon_value": 24000
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 145000,
+                "return_value": 3600
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1,
+                "production_value": 140000,
+                "return_value": 3500
+              }
+            ],
+            "return_value": 18800,
+            "spf_net_value": 3000,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ALPHAVILLE",
+            "seller_name": "Vendedor Beta",
+            "department": "NOVOS",
+            "sold_count": 10,
+            "sales_value": 2000000,
+            "financed_count": 7,
+            "production_value": 1015000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 3,
+                "production_value": 485000,
+                "return_value": 12300
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3800
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3900
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 230000,
+                "return_value": 4900
+              }
+            ],
+            "return_value": 24900,
+            "spf_net_value": 5000,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "seller_name": "Vendedor Gama",
+            "department": "NOVOS",
+            "sold_count": 7,
+            "sales_value": 1400000,
+            "financed_count": 5,
+            "production_value": 720000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 2,
+                "production_value": 310000,
+                "return_value": 7800
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "production_value": 155000,
+                "return_value": 4000,
+                "average_balloon_value": 19000
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 115000,
+                "return_value": 2500
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 140000,
+                "return_value": 3500
+              }
+            ],
+            "return_value": 17800,
+            "spf_net_value": 2600,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "BANDEIRANTES",
+            "seller_name": "Vendedor Delta",
+            "department": "NOVOS",
+            "sold_count": 8,
+            "sales_value": 1500000,
+            "financed_count": 5,
+            "production_value": 685000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 160000,
+                "return_value": 4100
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 225000,
+                "return_value": 4700
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 155000,
+                "return_value": 3900
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1,
+                "production_value": 145000,
+                "return_value": 3600
+              }
+            ],
+            "return_value": 16300,
+            "spf_net_value": 2800,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "BARRA FUNDA",
+            "seller_name": "Vendedor Epsilon",
+            "department": "NOVOS",
+            "sold_count": 6,
+            "sales_value": 1150000,
+            "financed_count": 3,
+            "production_value": 405000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3800
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 105000,
+                "return_value": 2200
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3800,
+                "average_balloon_value": 21000
+              }
+            ],
+            "return_value": 9800,
+            "spf_net_value": 2100,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "GASTAO",
+            "seller_name": "Vendedor Zeta",
+            "department": "NOVOS",
+            "sold_count": 5,
+            "sales_value": 1000000,
+            "financed_count": 3,
+            "production_value": 365000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3900
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 215000,
+                "return_value": 4500
+              }
+            ],
+            "return_value": 8400,
+            "spf_net_value": 1800,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "NACOES",
+            "seller_name": "Vendedor Alfa",
+            "department": "NOVOS",
+            "sold_count": 4,
+            "sales_value": 850000,
+            "financed_count": 2,
+            "production_value": 250000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 150000,
+                "return_value": 3800
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 100000,
+                "return_value": 2000
+              }
+            ],
+            "return_value": 5800,
+            "spf_net_value": 1200,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ABC",
+            "seller_name": "Vendedor Beta",
+            "department": "NOVOS",
+            "sold_count": 3,
+            "sales_value": 650000,
+            "financed_count": 1,
+            "production_value": 145000,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1,
+                "production_value": 145000,
+                "return_value": 3700
+              }
+            ],
+            "return_value": 3700,
+            "spf_net_value": 900,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "EUROPA",
+            "seller_name": "Vendedor Eta",
+            "department": "SEMINOVOS",
+            "sold_count": 5,
+            "sales_value": 650000,
+            "financed_count": 2,
+            "production_value": 130000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 130000,
+                "return_value": 3300
+              }
+            ],
+            "return_value": 3300,
+            "spf_net_value": 1000,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ALPHAVILLE",
+            "seller_name": "Vendedor Theta",
+            "department": "SEMINOVOS",
+            "sold_count": 6,
+            "sales_value": 750000,
+            "financed_count": 3,
+            "production_value": 230000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 140000,
+                "return_value": 3600
+              },
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1,
+                "production_value": 90000,
+                "return_value": 2300
+              }
+            ],
+            "return_value": 5900,
+            "spf_net_value": 1200,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "seller_name": "Vendedor Iota",
+            "department": "SEMINOVOS",
+            "sold_count": 4,
+            "sales_value": 550000,
+            "financed_count": 2,
+            "production_value": 120000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 120000,
+                "return_value": 3000
+              }
+            ],
+            "return_value": 3000,
+            "spf_net_value": 800,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "BANDEIRANTES",
+            "seller_name": "Vendedor Kappa",
+            "department": "SEMINOVOS",
+            "sold_count": 4,
+            "sales_value": 580000,
+            "financed_count": 2,
+            "production_value": 125000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2,
+                "production_value": 125000,
+                "return_value": 3100
+              }
+            ],
+            "return_value": 3100,
+            "spf_net_value": 850,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "BARRA FUNDA",
+            "seller_name": "Vendedor Lambda",
+            "department": "SEMINOVOS",
+            "sold_count": 3,
+            "sales_value": 450000,
+            "financed_count": 1,
+            "production_value": 60000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 60000,
+                "return_value": 1600
+              }
+            ],
+            "return_value": 1600,
+            "spf_net_value": 650,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "GASTAO",
+            "seller_name": "Vendedor Mi",
+            "department": "SEMINOVOS",
+            "sold_count": 3,
+            "sales_value": 380000,
+            "financed_count": 1,
+            "production_value": 55000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 55000,
+                "return_value": 1400
+              }
+            ],
+            "return_value": 1400,
+            "spf_net_value": 550,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "NACOES",
+            "seller_name": "Vendedor Ni",
+            "department": "SEMINOVOS",
+            "sold_count": 2,
+            "sales_value": 350000,
+            "financed_count": 1,
+            "production_value": 50000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 50000,
+                "return_value": 1200
+              }
+            ],
+            "return_value": 1200,
+            "spf_net_value": 450,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          },
+          {
+            "store": "ABC",
+            "seller_name": "Vendedor Xi",
+            "department": "SEMINOVOS",
+            "sold_count": 2,
+            "sales_value": 280000,
+            "financed_count": 1,
+            "production_value": 48000,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1,
+                "production_value": 48000,
+                "return_value": 1100
+              }
+            ],
+            "return_value": 1100,
+            "spf_net_value": 400,
+            "retorno_oculto": false,
+            "agregado_loja": false,
+            "somente_retorno": false
+          }
+        ]
+      }
+    },
+    "operational_model_metrics": {
+      "atual": {
+        "scope": "GRUPO",
+        "period_start": "2026-12-01",
+        "period_end": "2026-12-30",
+        "contains_personal_documents": false,
+        "contains_client_identity": false,
+        "contains_chassis": false,
+        "rows": [
+          {
+            "store": "EUROPA",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S 1.5T AWC",
+            "sold_count": 4,
+            "financed_count": 2,
+            "production_value": 310000,
+            "return_value": 6400,
+            "spf_net_value": 1200,
+            "average_installments": 12,
+            "average_installment_value": 3100,
+            "entry_total": 40000,
+            "entry_sales_value_total": 260000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "EUROPA",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 3,
+            "financed_count": 2,
+            "production_value": 330000,
+            "return_value": 8700,
+            "spf_net_value": 1200,
+            "average_installments": 12,
+            "average_installment_value": 3300,
+            "entry_total": 30000,
+            "entry_sales_value_total": 200000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "average_balloon_value": 25000
+              }
+            ]
+          },
+          {
+            "store": "EUROPA",
+            "department": "NOVOS",
+            "model": "OUTLANDER SIGNATURE",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 150000,
+            "return_value": 3800,
+            "spf_net_value": 700,
+            "average_installments": 12,
+            "average_installment_value": 1500,
+            "entry_total": 15000,
+            "entry_sales_value_total": 130000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "EUROPA",
+            "department": "NOVOS",
+            "model": "TRITON HPE-S",
+            "sold_count": 1,
+            "financed_count": 1,
+            "production_value": 150000,
+            "return_value": 3800,
+            "spf_net_value": 400,
+            "average_installments": 12,
+            "average_installment_value": 1500,
+            "entry_total": 10000,
+            "entry_sales_value_total": 70000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ALPHAVILLE",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S S-AWC",
+            "sold_count": 5,
+            "financed_count": 3,
+            "production_value": 495000,
+            "return_value": 12500,
+            "spf_net_value": 1600,
+            "average_installments": 12,
+            "average_installment_value": 4950,
+            "entry_total": 45000,
+            "entry_sales_value_total": 300000,
+            "valid_entry_count": 3,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 2
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ALPHAVILLE",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS RUSH",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 130000,
+            "return_value": 2700,
+            "spf_net_value": 600,
+            "average_installments": 12,
+            "average_installment_value": 2600,
+            "entry_total": 12000,
+            "entry_sales_value_total": 100000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ALPHAVILLE",
+            "department": "NOVOS",
+            "model": "OUTLANDER HPE-S",
+            "sold_count": 2,
+            "financed_count": 2,
+            "production_value": 285000,
+            "return_value": 6800,
+            "spf_net_value": 1400,
+            "average_installments": 12,
+            "average_installment_value": 2800,
+            "entry_total": 28000,
+            "entry_sales_value_total": 180000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ALPHAVILLE",
+            "department": "NOVOS",
+            "model": "TRITON GLS",
+            "sold_count": 2,
+            "financed_count": 2,
+            "production_value": 350000,
+            "return_value": 9200,
+            "spf_net_value": 1400,
+            "average_installments": 12,
+            "average_installment_value": 3500,
+            "entry_total": 30000,
+            "entry_sales_value_total": 160000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 2,
+                "average_balloon_value": 25000
+              }
+            ]
+          },
+          {
+            "store": "ALPHAVILLE",
+            "department": "NOVOS",
+            "model": "TRITON TARMAC",
+            "sold_count": 1,
+            "financed_count": 1,
+            "production_value": 170000,
+            "return_value": 4300,
+            "spf_net_value": 600,
+            "average_installments": 12,
+            "average_installment_value": 1700,
+            "entry_total": 16000,
+            "entry_sales_value_total": 90000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 4,
+            "financed_count": 3,
+            "production_value": 480000,
+            "return_value": 12100,
+            "spf_net_value": 1300,
+            "average_installments": 12,
+            "average_installment_value": 4800,
+            "entry_total": 41000,
+            "entry_sales_value_total": 270000,
+            "valid_entry_count": 3,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 2
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "average_balloon_value": 20000
+              }
+            ]
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "department": "NOVOS",
+            "model": "OUTLANDER SIGNATURE",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 150000,
+            "return_value": 3800,
+            "spf_net_value": 800,
+            "average_installments": 12,
+            "average_installment_value": 1500,
+            "entry_total": 15000,
+            "entry_sales_value_total": 130000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "department": "NOVOS",
+            "model": "TRITON KATANA",
+            "sold_count": 2,
+            "financed_count": 2,
+            "production_value": 230000,
+            "return_value": 4800,
+            "spf_net_value": 800,
+            "average_installments": 12,
+            "average_installment_value": 2300,
+            "entry_total": 26000,
+            "entry_sales_value_total": 150000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 2
+              }
+            ]
+          },
+          {
+            "store": "BANDEIRANTES",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S 4X2",
+            "sold_count": 4,
+            "financed_count": 3,
+            "production_value": 478000,
+            "return_value": 12000,
+            "spf_net_value": 1400,
+            "average_installments": 12,
+            "average_installment_value": 4780,
+            "entry_total": 40000,
+            "entry_sales_value_total": 260000,
+            "valid_entry_count": 3,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 2
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BANDEIRANTES",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S BLACK",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 160000,
+            "return_value": 4200,
+            "spf_net_value": 700,
+            "average_installments": 12,
+            "average_installment_value": 4200,
+            "entry_total": 14000,
+            "entry_sales_value_total": 110000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BANDEIRANTES",
+            "department": "NOVOS",
+            "model": "TRITON HPE",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 115000,
+            "return_value": 2400,
+            "spf_net_value": 600,
+            "average_installments": 12,
+            "average_installment_value": 2400,
+            "entry_total": 13000,
+            "entry_sales_value_total": 100000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BANDEIRANTES",
+            "department": "NOVOS",
+            "model": "TRITON SAVANA",
+            "sold_count": 1,
+            "financed_count": 1,
+            "production_value": 160000,
+            "return_value": 4100,
+            "spf_net_value": 400,
+            "average_installments": 12,
+            "average_installment_value": 4100,
+            "entry_total": 12000,
+            "entry_sales_value_total": 80000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BARRA FUNDA",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S AWD",
+            "sold_count": 3,
+            "financed_count": 2,
+            "production_value": 288000,
+            "return_value": 6800,
+            "spf_net_value": 900,
+            "average_installments": 12,
+            "average_installment_value": 2880,
+            "entry_total": 26000,
+            "entry_sales_value_total": 170000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BARRA FUNDA",
+            "department": "NOVOS",
+            "model": "OUTLANDER SIGNATURE",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 150000,
+            "return_value": 3800,
+            "spf_net_value": 800,
+            "average_installments": 12,
+            "average_installment_value": 1500,
+            "entry_total": 15000,
+            "entry_sales_value_total": 120000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BARRA FUNDA",
+            "department": "NOVOS",
+            "model": "TRITON GL",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 165000,
+            "return_value": 4400,
+            "spf_net_value": 700,
+            "average_installments": 12,
+            "average_installment_value": 1650,
+            "entry_total": 14000,
+            "entry_sales_value_total": 90000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "average_balloon_value": 22000
+              }
+            ]
+          },
+          {
+            "store": "GASTAO",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 3,
+            "financed_count": 2,
+            "production_value": 280000,
+            "return_value": 6700,
+            "spf_net_value": 900,
+            "average_installments": 12,
+            "average_installment_value": 2800,
+            "entry_total": 25000,
+            "entry_sales_value_total": 150000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "GASTAO",
+            "department": "NOVOS",
+            "model": "OUTLANDER HPE-S",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 158000,
+            "return_value": 4000,
+            "spf_net_value": 700,
+            "average_installments": 12,
+            "average_installment_value": 1580,
+            "entry_total": 14000,
+            "entry_sales_value_total": 110000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "GASTAO",
+            "department": "NOVOS",
+            "model": "TRITON GLS",
+            "sold_count": 1,
+            "financed_count": 0,
+            "production_value": 0,
+            "return_value": 0,
+            "spf_net_value": 400,
+            "average_installments": 0,
+            "average_installment_value": 0,
+            "entry_total": 0,
+            "entry_sales_value_total": 0,
+            "valid_entry_count": 0,
+            "plan_breakdown": []
+          },
+          {
+            "store": "NACOES",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S S-AWC",
+            "sold_count": 3,
+            "financed_count": 1,
+            "production_value": 155000,
+            "return_value": 3900,
+            "spf_net_value": 800,
+            "average_installments": 12,
+            "average_installment_value": 1550,
+            "entry_total": 12000,
+            "entry_sales_value_total": 90000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "NACOES",
+            "department": "NOVOS",
+            "model": "TRITON TERRA",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 110000,
+            "return_value": 2300,
+            "spf_net_value": 600,
+            "average_installments": 12,
+            "average_installment_value": 1100,
+            "entry_total": 13000,
+            "entry_sales_value_total": 80000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ABC",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 150000,
+            "return_value": 3800,
+            "spf_net_value": 600,
+            "average_installments": 12,
+            "average_installment_value": 1500,
+            "entry_total": 12000,
+            "entry_sales_value_total": 70000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ABC",
+            "department": "NOVOS",
+            "model": "OUTLANDER HPE-S",
+            "sold_count": 1,
+            "financed_count": 1,
+            "production_value": 105000,
+            "return_value": 2200,
+            "spf_net_value": 300,
+            "average_installments": 12,
+            "average_installment_value": 1050,
+            "entry_total": 11000,
+            "entry_sales_value_total": 60000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ABC",
+            "department": "NOVOS",
+            "model": "TRITON GL",
+            "sold_count": 1,
+            "financed_count": 0,
+            "production_value": 0,
+            "return_value": 0,
+            "spf_net_value": 200,
+            "average_installments": 0,
+            "average_installment_value": 0,
+            "entry_total": 0,
+            "entry_sales_value_total": 0,
+            "valid_entry_count": 0,
+            "plan_breakdown": []
+          },
+          {
+            "store": "EUROPA",
+            "department": "SEMINOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 70000,
+            "return_value": 1800,
+            "spf_net_value": 400,
+            "average_installments": 12,
+            "average_installment_value": 1200,
+            "entry_total": 10000,
+            "entry_sales_value_total": 60000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          }
+        ]
+      },
+      "anterior": {
+        "scope": "GRUPO",
+        "period_start": "2026-11-01",
+        "period_end": "2026-11-30",
+        "contains_personal_documents": false,
+        "contains_client_identity": false,
+        "contains_chassis": false,
+        "rows": [
+          {
+            "store": "EUROPA",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S S-AWC",
+            "sold_count": 3,
+            "financed_count": 2,
+            "production_value": 300000,
+            "return_value": 7400,
+            "spf_net_value": 1000,
+            "average_installments": 12,
+            "average_installment_value": 3000,
+            "entry_total": 38000,
+            "entry_sales_value_total": 250000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "EUROPA",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS TARMAC",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 165000,
+            "return_value": 4300,
+            "spf_net_value": 800,
+            "average_installments": 12,
+            "average_installment_value": 1650,
+            "entry_total": 16000,
+            "entry_sales_value_total": 100000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "average_balloon_value": 24000
+              }
+            ]
+          },
+          {
+            "store": "EUROPA",
+            "department": "NOVOS",
+            "model": "OUTLANDER HPE-S",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 145000,
+            "return_value": 3600,
+            "spf_net_value": 700,
+            "average_installments": 12,
+            "average_installment_value": 1450,
+            "entry_total": 13000,
+            "entry_sales_value_total": 110000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "EUROPA",
+            "department": "NOVOS",
+            "model": "TRITON HPE-S",
+            "sold_count": 1,
+            "financed_count": 1,
+            "production_value": 140000,
+            "return_value": 3500,
+            "spf_net_value": 500,
+            "average_installments": 12,
+            "average_installment_value": 1400,
+            "entry_total": 12000,
+            "entry_sales_value_total": 75000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ALPHAVILLE",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S S-AWC",
+            "sold_count": 4,
+            "financed_count": 3,
+            "production_value": 480000,
+            "return_value": 12200,
+            "spf_net_value": 1500,
+            "average_installments": 12,
+            "average_installment_value": 4800,
+            "entry_total": 44000,
+            "entry_sales_value_total": 290000,
+            "valid_entry_count": 3,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 2
+              },
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ALPHAVILLE",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 3,
+            "financed_count": 2,
+            "production_value": 270000,
+            "return_value": 6400,
+            "spf_net_value": 1200,
+            "average_installments": 12,
+            "average_installment_value": 2700,
+            "entry_total": 27000,
+            "entry_sales_value_total": 190000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ALPHAVILLE",
+            "department": "NOVOS",
+            "model": "OUTLANDER SIGNATURE",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 155000,
+            "return_value": 3900,
+            "spf_net_value": 1000,
+            "average_installments": 12,
+            "average_installment_value": 1550,
+            "entry_total": 15000,
+            "entry_sales_value_total": 125000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ALPHAVILLE",
+            "department": "NOVOS",
+            "model": "TRITON HPE",
+            "sold_count": 1,
+            "financed_count": 1,
+            "production_value": 110000,
+            "return_value": 2400,
+            "spf_net_value": 1300,
+            "average_installments": 12,
+            "average_installment_value": 1300,
+            "entry_total": 11000,
+            "entry_sales_value_total": 85000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 4,
+            "financed_count": 3,
+            "production_value": 465000,
+            "return_value": 11800,
+            "spf_net_value": 1200,
+            "average_installments": 12,
+            "average_installment_value": 4650,
+            "entry_total": 41000,
+            "entry_sales_value_total": 270000,
+            "valid_entry_count": 3,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 2
+              },
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "average_balloon_value": 19000
+              }
+            ]
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "department": "NOVOS",
+            "model": "TRITON GLS",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 115000,
+            "return_value": 2500,
+            "spf_net_value": 700,
+            "average_installments": 12,
+            "average_installment_value": 1150,
+            "entry_total": 13000,
+            "entry_sales_value_total": 95000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ANALIA FRANCO",
+            "department": "NOVOS",
+            "model": "OUTLANDER HPE-S",
+            "sold_count": 1,
+            "financed_count": 1,
+            "production_value": 140000,
+            "return_value": 3500,
+            "spf_net_value": 700,
+            "average_installments": 12,
+            "average_installment_value": 1400,
+            "entry_total": 12000,
+            "entry_sales_value_total": 80000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BANDEIRANTES",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S 4X2",
+            "sold_count": 3,
+            "financed_count": 2,
+            "production_value": 270000,
+            "return_value": 6400,
+            "spf_net_value": 1000,
+            "average_installments": 12,
+            "average_installment_value": 2700,
+            "entry_total": 25000,
+            "entry_sales_value_total": 160000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BANDEIRANTES",
+            "department": "NOVOS",
+            "model": "TRITON KATANA",
+            "sold_count": 3,
+            "financed_count": 2,
+            "production_value": 270000,
+            "return_value": 6300,
+            "spf_net_value": 900,
+            "average_installments": 12,
+            "average_installment_value": 2700,
+            "entry_total": 26000,
+            "entry_sales_value_total": 160000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "COPARTICIPADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BANDEIRANTES",
+            "department": "NOVOS",
+            "model": "OUTLANDER SIGNATURE",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 145000,
+            "return_value": 3600,
+            "spf_net_value": 900,
+            "average_installments": 12,
+            "average_installment_value": 1450,
+            "entry_total": 14000,
+            "entry_sales_value_total": 105000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "REVERSÃO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BARRA FUNDA",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS RUSH",
+            "sold_count": 3,
+            "financed_count": 2,
+            "production_value": 255000,
+            "return_value": 6000,
+            "spf_net_value": 800,
+            "average_installments": 12,
+            "average_installment_value": 2550,
+            "entry_total": 24000,
+            "entry_sales_value_total": 145000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "BARRA FUNDA",
+            "department": "NOVOS",
+            "model": "TRITON SAVANA",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 150000,
+            "return_value": 3800,
+            "spf_net_value": 700,
+            "average_installments": 12,
+            "average_installment_value": 1500,
+            "entry_total": 13000,
+            "entry_sales_value_total": 95000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "BALÃO",
+                "financed_count": 1,
+                "average_balloon_value": 21000
+              }
+            ]
+          },
+          {
+            "store": "BARRA FUNDA",
+            "department": "NOVOS",
+            "model": "OUTLANDER HPE-S",
+            "sold_count": 1,
+            "financed_count": 0,
+            "production_value": 0,
+            "return_value": 0,
+            "spf_net_value": 600,
+            "average_installments": 0,
+            "average_installment_value": 0,
+            "entry_total": 0,
+            "entry_sales_value_total": 0,
+            "valid_entry_count": 0,
+            "plan_breakdown": []
+          },
+          {
+            "store": "GASTAO",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 3,
+            "financed_count": 2,
+            "production_value": 265000,
+            "return_value": 6300,
+            "spf_net_value": 700,
+            "average_installments": 12,
+            "average_installment_value": 2650,
+            "entry_total": 24000,
+            "entry_sales_value_total": 140000,
+            "valid_entry_count": 2,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              },
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "GASTAO",
+            "department": "NOVOS",
+            "model": "TRITON GLS",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 100000,
+            "return_value": 2100,
+            "spf_net_value": 1100,
+            "average_installments": 12,
+            "average_installment_value": 1000,
+            "entry_total": 11000,
+            "entry_sales_value_total": 85000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "NACOES",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE-S S-AWC",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 150000,
+            "return_value": 3800,
+            "spf_net_value": 600,
+            "average_installments": 12,
+            "average_installment_value": 1500,
+            "entry_total": 11000,
+            "entry_sales_value_total": 85000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "NACOES",
+            "department": "NOVOS",
+            "model": "TRITON TERRA",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 100000,
+            "return_value": 2000,
+            "spf_net_value": 600,
+            "average_installments": 12,
+            "average_installment_value": 1000,
+            "entry_total": 12000,
+            "entry_sales_value_total": 75000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ABC",
+            "department": "NOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 2,
+            "financed_count": 1,
+            "production_value": 145000,
+            "return_value": 3700,
+            "spf_net_value": 500,
+            "average_installments": 12,
+            "average_installment_value": 1450,
+            "entry_total": 11000,
+            "entry_sales_value_total": 70000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "SUBSIDIADO",
+                "financed_count": 1
+              }
+            ]
+          },
+          {
+            "store": "ABC",
+            "department": "NOVOS",
+            "model": "OUTLANDER HPE-S",
+            "sold_count": 1,
+            "financed_count": 0,
+            "production_value": 0,
+            "return_value": 0,
+            "spf_net_value": 400,
+            "average_installments": 0,
+            "average_installment_value": 0,
+            "entry_total": 0,
+            "entry_sales_value_total": 0,
+            "valid_entry_count": 0,
+            "plan_breakdown": []
+          },
+          {
+            "store": "EUROPA",
+            "department": "SEMINOVOS",
+            "model": "ECLIPSE CROSS HPE",
+            "sold_count": 1,
+            "financed_count": 1,
+            "production_value": 65000,
+            "return_value": 1600,
+            "spf_net_value": 300,
+            "average_installments": 12,
+            "average_installment_value": 1200,
+            "entry_total": 10000,
+            "entry_sales_value_total": 60000,
+            "valid_entry_count": 1,
+            "plan_breakdown": [
+              {
+                "plan_type": "LINEAR",
+                "financed_count": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "esperado": {
+    "grupo": {
+      "atual": {
+        "vendas": 96,
+        "fins": 53,
+        "share": 0.5520833333333334,
+        "receita": 166700,
+        "receitaSPF": 28750,
+        "receitaTotal": 195450,
+        "producao": 6779000,
+        "retorno": 0.02883168608939371
+      },
+      "anterior": {
+        "vendas": 80,
+        "fins": 44,
+        "share": 0.55,
+        "receita": 126100,
+        "receitaSPF": 25300,
+        "receitaTotal": 151400,
+        "producao": 5153000,
+        "retorno": 0.029380943139918493
+      }
+    },
+    "departamentos": {
+      "Novos": {
+        "atual": {
+          "vendas": 61,
+          "fins": 38,
+          "share": 0.6229508196721312,
+          "receita": 139500,
+          "receitaSPF": 22000,
+          "receitaTotal": 161500,
+          "producao": 5704000,
+          "retorno": 0.028313464235624124
+        },
+        "anterior": {
+          "vendas": 51,
+          "fins": 31,
+          "share": 0.6078431372549019,
+          "receita": 105500,
+          "receitaSPF": 19400,
+          "receitaTotal": 124900,
+          "producao": 4335000,
+          "retorno": 0.02881199538638985
+        }
+      },
+      "Seminovos": {
+        "atual": {
+          "vendas": 35,
+          "fins": 15,
+          "share": 0.42857142857142855,
+          "receita": 27200,
+          "receitaSPF": 6750,
+          "receitaTotal": 33950,
+          "producao": 1075000,
+          "retorno": 0.03158139534883721
+        },
+        "anterior": {
+          "vendas": 29,
+          "fins": 13,
+          "share": 0.4482758620689655,
+          "receita": 20600,
+          "receitaSPF": 5900,
+          "receitaTotal": 26500,
+          "producao": 818000,
+          "retorno": 0.0323960880195599
+        }
+      }
+    },
+    "lojas": {
+      "EUROPA": {
+        "atual": {
+          "vendas": 16,
+          "fins": 9,
+          "share": 0.5625,
+          "receita": 29600,
+          "receitaSPF": 4700,
+          "receitaTotal": 34300,
+          "producao": 1210000,
+          "retorno": 0.02834710743801653
+        },
+        "anterior": {
+          "vendas": 13,
+          "fins": 7,
+          "share": 0.5384615384615384,
+          "receita": 22100,
+          "receitaSPF": 4000,
+          "receitaTotal": 26100,
+          "producao": 880000,
+          "retorno": 0.02965909090909091
+        },
+        "planos_novos_atual": {
+          "LINEAR": 1,
+          "BALÃO": 1,
+          "COPARTICIPADO": 1,
+          "SUBSIDIADO": 2,
+          "REVERSÃO": 1
+        }
+      },
+      "EUROPA_NOVOS": {
+        "atual": {
+          "vendas": 10,
+          "fins": 6,
+          "share": 0.6,
+          "receita": 22700,
+          "receitaSPF": 3500,
+          "receitaTotal": 26200,
+          "producao": 940000,
+          "retorno": 0.027872340425531914
+        },
+        "anterior": {
+          "vendas": 8,
+          "fins": 5,
+          "share": 0.625,
+          "receita": 18800,
+          "receitaSPF": 3000,
+          "receitaTotal": 21800,
+          "producao": 750000,
+          "retorno": 0.029066666666666668
+        }
+      },
+      "ALPHAVILLE": {
+        "atual": {
+          "vendas": 19,
+          "fins": 13,
+          "share": 0.6842105263157895,
+          "receita": 43400,
+          "receitaSPF": 7100,
+          "receitaTotal": 50500,
+          "producao": 1740000,
+          "retorno": 0.02902298850574712
+        },
+        "anterior": {
+          "vendas": 16,
+          "fins": 10,
+          "share": 0.625,
+          "receita": 30800,
+          "receitaSPF": 6200,
+          "receitaTotal": 37000,
+          "producao": 1245000,
+          "retorno": 0.02971887550200803
+        },
+        "planos_novos_atual": {
+          "LINEAR": 2,
+          "BALÃO": 2,
+          "COPARTICIPADO": 1,
+          "SUBSIDIADO": 3,
+          "REVERSÃO": 1
+        }
+      }
+    },
+    "familia_eclipse_cross": {
+      "atual": {
+        "totais": {
+          "volume": 35,
+          "financiada": 21,
+          "producao": 3256000,
+          "receita": 79800,
+          "receitaSPF": 11200,
+          "receitaTotal": 91000,
+          "prazoW": 252,
+          "pmtW": 77600,
+          "entradaTotal": 297000,
+          "entradaVenda": 1980000,
+          "entradaQtd": 21,
+          "subsidiadoQtd": 11,
+          "reversaoQtd": 2,
+          "coparticipadoQtd": 2,
+          "balaoQtd": 2,
+          "linearQtd": 4,
+          "balaoW": 45000,
+          "balaoN": 2,
+          "penetracao": 0.6,
+          "ticket": 155047.62,
+          "retornoMedio": 0.027948402948402947,
+          "prazoMedio": 12,
+          "pmtMed": 3695.24,
+          "entradaMed": 14142.86,
+          "entradaPct": 0.15,
+          "balaoMed": 22500
+        },
+        "modelos": [
+          {
+            "Modelo": "ECLIPSE CROSS HPE-S 4X4",
+            "volume": 15,
+            "financiada": 8,
+            "penetracao": 0.5333333333333333,
+            "producao": 1248000,
+            "receita": 29600,
+            "receitaSPF": 4500,
+            "receitaTotal": 34100,
+            "ticket": 156000,
+            "parcelasMed": 0,
+            "pmtMed": 3545,
+            "linearQtd": 2,
+            "balaoQtd": 0,
+            "reversaoQtd": 1,
+            "coparticipadoQtd": 0,
+            "subsidiadoQtd": 5,
+            "balaoMed": 0,
+            "retornoMedio": 0.02732371794871795,
+            "prazoMedio": 12,
+            "entradaQtd": 8,
+            "entradaTotal": 123000,
+            "valorVendaTotal": 820000,
+            "entradaMed": 15375,
+            "entradaPct": 0.15
+          },
+          {
+            "Modelo": "ECLIPSE CROSS HPE",
+            "volume": 12,
+            "financiada": 8,
+            "penetracao": 0.6666666666666666,
+            "producao": 1240000,
+            "receita": 31300,
+            "receitaSPF": 4000,
+            "receitaTotal": 35300,
+            "ticket": 155000,
+            "parcelasMed": 0,
+            "pmtMed": 3512.5,
+            "linearQtd": 1,
+            "balaoQtd": 2,
+            "reversaoQtd": 0,
+            "coparticipadoQtd": 1,
+            "subsidiadoQtd": 4,
+            "balaoMed": 22500,
+            "retornoMedio": 0.028467741935483872,
+            "prazoMedio": 12,
+            "entradaQtd": 8,
+            "entradaTotal": 108000,
+            "valorVendaTotal": 690000,
+            "entradaMed": 13500,
+            "entradaPct": 0.1565217391304348
+          },
+          {
+            "Modelo": "ECLIPSE CROSS HPE-S 4X2",
+            "volume": 4,
+            "financiada": 3,
+            "penetracao": 0.75,
+            "producao": 478000,
+            "receita": 12000,
+            "receitaSPF": 1400,
+            "receitaTotal": 13400,
+            "ticket": 159333.33,
+            "parcelasMed": 0,
+            "pmtMed": 4780,
+            "linearQtd": 0,
+            "balaoQtd": 0,
+            "reversaoQtd": 1,
+            "coparticipadoQtd": 0,
+            "subsidiadoQtd": 2,
+            "balaoMed": 0,
+            "retornoMedio": 0.02803347280334728,
+            "prazoMedio": 12,
+            "entradaQtd": 3,
+            "entradaTotal": 40000,
+            "valorVendaTotal": 260000,
+            "entradaMed": 13333.33,
+            "entradaPct": 0.15384615384615385
+          },
+          {
+            "Modelo": "ECLIPSE CROSS HPE-S BLACK",
+            "volume": 2,
+            "financiada": 1,
+            "penetracao": 0.5,
+            "producao": 160000,
+            "receita": 4200,
+            "receitaSPF": 700,
+            "receitaTotal": 4900,
+            "ticket": 160000,
+            "parcelasMed": 0,
+            "pmtMed": 4200,
+            "linearQtd": 0,
+            "balaoQtd": 0,
+            "reversaoQtd": 0,
+            "coparticipadoQtd": 1,
+            "subsidiadoQtd": 0,
+            "balaoMed": 0,
+            "retornoMedio": 0.030625,
+            "prazoMedio": 12,
+            "entradaQtd": 1,
+            "entradaTotal": 14000,
+            "valorVendaTotal": 110000,
+            "entradaMed": 14000,
+            "entradaPct": 0.12727272727272726
+          },
+          {
+            "Modelo": "ECLIPSE CROSS RUSH",
+            "volume": 2,
+            "financiada": 1,
+            "penetracao": 0.5,
+            "producao": 130000,
+            "receita": 2700,
+            "receitaSPF": 600,
+            "receitaTotal": 3300,
+            "ticket": 130000,
+            "parcelasMed": 0,
+            "pmtMed": 2600,
+            "linearQtd": 1,
+            "balaoQtd": 0,
+            "reversaoQtd": 0,
+            "coparticipadoQtd": 0,
+            "subsidiadoQtd": 0,
+            "balaoMed": 0,
+            "retornoMedio": 0.025384615384615384,
+            "prazoMedio": 12,
+            "entradaQtd": 1,
+            "entradaTotal": 12000,
+            "valorVendaTotal": 100000,
+            "entradaMed": 12000,
+            "entradaPct": 0.12
+          },
+          {
+            "Modelo": "ECLIPSE CROSS TARMAC",
+            "volume": 0,
+            "financiada": 0,
+            "penetracao": 0,
+            "producao": 0,
+            "receita": 0,
+            "receitaSPF": 0,
+            "receitaTotal": 0,
+            "ticket": 0,
+            "parcelasMed": 0,
+            "pmtMed": 0,
+            "linearQtd": 0,
+            "balaoQtd": 0,
+            "reversaoQtd": 0,
+            "coparticipadoQtd": 0,
+            "subsidiadoQtd": 0,
+            "balaoMed": 0,
+            "retornoMedio": 0,
+            "prazoMedio": 0,
+            "entradaQtd": 0,
+            "entradaTotal": 0,
+            "valorVendaTotal": 0,
+            "entradaMed": 0,
+            "entradaPct": 0
+          }
+        ]
+      },
+      "anterior": {
+        "totais": {
+          "volume": 29,
+          "financiada": 19,
+          "producao": 2765000,
+          "receita": 68300,
+          "receitaSPF": 9300,
+          "receitaTotal": 77600,
+          "prazoW": 228,
+          "pmtW": 60150,
+          "entradaTotal": 261000,
+          "entradaVenda": 1700000,
+          "entradaQtd": 19,
+          "subsidiadoQtd": 10,
+          "reversaoQtd": 1,
+          "coparticipadoQtd": 1,
+          "balaoQtd": 2,
+          "linearQtd": 5,
+          "balaoW": 43000,
+          "balaoN": 2,
+          "penetracao": 0.6551724137931034,
+          "ticket": 145526.32,
+          "retornoMedio": 0.02806509945750452,
+          "prazoMedio": 12,
+          "pmtMed": 3165.79,
+          "entradaMed": 13736.84,
+          "entradaPct": 0.1535294117647059,
+          "balaoMed": 21500
+        },
+        "modelos": [
+          {
+            "Modelo": "ECLIPSE CROSS HPE",
+            "volume": 12,
+            "financiada": 8,
+            "penetracao": 0.6666666666666666,
+            "producao": 1145000,
+            "receita": 28200,
+            "receitaSPF": 3600,
+            "receitaTotal": 31800,
+            "ticket": 143125,
+            "parcelasMed": 0,
+            "pmtMed": 3262.5,
+            "linearQtd": 2,
+            "balaoQtd": 1,
+            "reversaoQtd": 0,
+            "coparticipadoQtd": 1,
+            "subsidiadoQtd": 4,
+            "balaoMed": 19000,
+            "retornoMedio": 0.02777292576419214,
+            "prazoMedio": 12,
+            "entradaQtd": 8,
+            "entradaTotal": 103000,
+            "valorVendaTotal": 670000,
+            "entradaMed": 12875,
+            "entradaPct": 0.1537313432835821
+          },
+          {
+            "Modelo": "ECLIPSE CROSS HPE-S 4X4",
+            "volume": 9,
+            "financiada": 6,
+            "penetracao": 0.6666666666666666,
+            "producao": 930000,
+            "receita": 23400,
+            "receitaSPF": 3100,
+            "receitaTotal": 26500,
+            "ticket": 155000,
+            "parcelasMed": 0,
+            "pmtMed": 3650,
+            "linearQtd": 1,
+            "balaoQtd": 0,
+            "reversaoQtd": 1,
+            "coparticipadoQtd": 0,
+            "subsidiadoQtd": 4,
+            "balaoMed": 0,
+            "retornoMedio": 0.02849462365591398,
+            "prazoMedio": 12,
+            "entradaQtd": 6,
+            "entradaTotal": 93000,
+            "valorVendaTotal": 625000,
+            "entradaMed": 15500,
+            "entradaPct": 0.1488
+          },
+          {
+            "Modelo": "ECLIPSE CROSS HPE-S 4X2",
+            "volume": 3,
+            "financiada": 2,
+            "penetracao": 0.6666666666666666,
+            "producao": 270000,
+            "receita": 6400,
+            "receitaSPF": 1000,
+            "receitaTotal": 7400,
+            "ticket": 135000,
+            "parcelasMed": 0,
+            "pmtMed": 2700,
+            "linearQtd": 1,
+            "balaoQtd": 0,
+            "reversaoQtd": 0,
+            "coparticipadoQtd": 0,
+            "subsidiadoQtd": 1,
+            "balaoMed": 0,
+            "retornoMedio": 0.027407407407407408,
+            "prazoMedio": 12,
+            "entradaQtd": 2,
+            "entradaTotal": 25000,
+            "valorVendaTotal": 160000,
+            "entradaMed": 12500,
+            "entradaPct": 0.15625
+          },
+          {
+            "Modelo": "ECLIPSE CROSS RUSH",
+            "volume": 3,
+            "financiada": 2,
+            "penetracao": 0.6666666666666666,
+            "producao": 255000,
+            "receita": 6000,
+            "receitaSPF": 800,
+            "receitaTotal": 6800,
+            "ticket": 127500,
+            "parcelasMed": 0,
+            "pmtMed": 2550,
+            "linearQtd": 1,
+            "balaoQtd": 0,
+            "reversaoQtd": 0,
+            "coparticipadoQtd": 0,
+            "subsidiadoQtd": 1,
+            "balaoMed": 0,
+            "retornoMedio": 0.02666666666666667,
+            "prazoMedio": 12,
+            "entradaQtd": 2,
+            "entradaTotal": 24000,
+            "valorVendaTotal": 145000,
+            "entradaMed": 12000,
+            "entradaPct": 0.16551724137931034
+          },
+          {
+            "Modelo": "ECLIPSE CROSS TARMAC",
+            "volume": 2,
+            "financiada": 1,
+            "penetracao": 0.5,
+            "producao": 165000,
+            "receita": 4300,
+            "receitaSPF": 800,
+            "receitaTotal": 5100,
+            "ticket": 165000,
+            "parcelasMed": 0,
+            "pmtMed": 1650,
+            "linearQtd": 0,
+            "balaoQtd": 1,
+            "reversaoQtd": 0,
+            "coparticipadoQtd": 0,
+            "subsidiadoQtd": 0,
+            "balaoMed": 24000,
+            "retornoMedio": 0.03090909090909091,
+            "prazoMedio": 12,
+            "entradaQtd": 1,
+            "entradaTotal": 16000,
+            "valorVendaTotal": 100000,
+            "entradaMed": 16000,
+            "entradaPct": 0.16
+          },
+          {
+            "Modelo": "ECLIPSE CROSS HPE-S BLACK",
+            "volume": 0,
+            "financiada": 0,
+            "penetracao": 0,
+            "producao": 0,
+            "receita": 0,
+            "receitaSPF": 0,
+            "receitaTotal": 0,
+            "ticket": 0,
+            "parcelasMed": 0,
+            "pmtMed": 0,
+            "linearQtd": 0,
+            "balaoQtd": 0,
+            "reversaoQtd": 0,
+            "coparticipadoQtd": 0,
+            "subsidiadoQtd": 0,
+            "balaoMed": 0,
+            "retornoMedio": 0,
+            "prazoMedio": 0,
+            "entradaQtd": 0,
+            "entradaTotal": 0,
+            "valorVendaTotal": 0,
+            "entradaMed": 0,
+            "entradaPct": 0
+          }
+        ]
+      }
+    },
+    "modelo_zero_vendas": {
+      "modelo": "ECLIPSE CROSS TARMAC",
+      "atual": {
+        "Modelo": "ECLIPSE CROSS TARMAC",
+        "volume": 0,
+        "financiada": 0,
+        "penetracao": 0,
+        "producao": 0,
+        "receita": 0,
+        "receitaSPF": 0,
+        "receitaTotal": 0,
+        "ticket": 0,
+        "parcelasMed": 0,
+        "pmtMed": 0,
+        "linearQtd": 0,
+        "balaoQtd": 0,
+        "reversaoQtd": 0,
+        "coparticipadoQtd": 0,
+        "subsidiadoQtd": 0,
+        "balaoMed": 0,
+        "retornoMedio": 0,
+        "prazoMedio": 0,
+        "entradaQtd": 0,
+        "entradaTotal": 0,
+        "valorVendaTotal": 0,
+        "entradaMed": 0,
+        "entradaPct": 0
+      },
+      "anterior": {
+        "Modelo": "ECLIPSE CROSS TARMAC",
+        "volume": 2,
+        "financiada": 1,
+        "penetracao": 0.5,
+        "producao": 165000,
+        "receita": 4300,
+        "receitaSPF": 800,
+        "receitaTotal": 5100,
+        "ticket": 165000,
+        "parcelasMed": 0,
+        "pmtMed": 1650,
+        "linearQtd": 0,
+        "balaoQtd": 1,
+        "reversaoQtd": 0,
+        "coparticipadoQtd": 0,
+        "subsidiadoQtd": 0,
+        "balaoMed": 24000,
+        "retornoMedio": 0.03090909090909091,
+        "prazoMedio": 12,
+        "entradaQtd": 1,
+        "entradaTotal": 16000,
+        "valorVendaTotal": 100000,
+        "entradaMed": 16000,
+        "entradaPct": 0.16
+      },
+      "nota": "TARMAC tem 0 venda em dezembro e 2 em novembro. A comparação do modelo deve ser com o próprio modelo no período anterior, nunca com o total da família."
+    },
+    "planos_grupo_novos": {
+      "atual": {
+        "LINEAR": 10,
+        "BALÃO": 5,
+        "COPARTICIPADO": 6,
+        "SUBSIDIADO": 13,
+        "REVERSÃO": 4
+      },
+      "anterior": {
+        "LINEAR": 10,
+        "BALÃO": 3,
+        "COPARTICIPADO": 4,
+        "SUBSIDIADO": 11,
+        "REVERSÃO": 3
+      }
+    },
+    "plano_subsidiado_grupo": {
+      "atual": {
+        "nome": "SUBSIDIADO",
+        "fins": 13,
+        "producao": 2100000,
+        "receita": 53000,
+        "receitaSPF": 7550,
+        "receitaTotal": 60550,
+        "ticket": 161538.46
+      },
+      "anterior": {
+        "nome": "SUBSIDIADO",
+        "fins": 11,
+        "producao": 1700000,
+        "receita": 43200,
+        "receitaSPF": 7142.86,
+        "receitaTotal": 50342.86,
+        "ticket": 154545.45
+      }
+    },
+    "plano_balao_seminovos": {
+      "atual": {
+        "nome": "BALÃO",
+        "fins": 1,
+        "producao": 130000,
+        "receita": 3400,
+        "receitaSPF": 400,
+        "receitaTotal": 3800,
+        "ticket": 130000
+      },
+      "anterior": {
+        "nome": "BALÃO",
+        "fins": 0,
+        "producao": 0,
+        "receita": 0,
+        "receitaSPF": 0,
+        "receitaTotal": 0,
+        "ticket": 0
+      }
+    },
+    "ranking_lojas": {
+      "atual": [
+        {
+          "codigo": "ALPHAVILLE",
+          "nome": "ALPHAVILLE",
+          "vendas": 19,
+          "fins": 13,
+          "share": 0.6842105263157895,
+          "producao": 1740000,
+          "receita": 43400,
+          "receitaSPF": 7100,
+          "receitaTotal": 50500
+        },
+        {
+          "codigo": "EUROPA",
+          "nome": "EUROPA",
+          "vendas": 16,
+          "fins": 9,
+          "share": 0.5625,
+          "producao": 1210000,
+          "receita": 29600,
+          "receitaSPF": 4700,
+          "receitaTotal": 34300
+        },
+        {
+          "codigo": "BANDEIRANTES",
+          "nome": "BANDEIRANTES",
+          "vendas": 14,
+          "fins": 8,
+          "share": 0.5714285714285714,
+          "producao": 1048000,
+          "receita": 26100,
+          "receitaSPF": 4050,
+          "receitaTotal": 30150
+        },
+        {
+          "codigo": "ANALIA FRANCO",
+          "nome": "ANALIA FRANCO",
+          "vendas": 13,
+          "fins": 8,
+          "share": 0.6153846153846154,
+          "producao": 990000,
+          "receita": 23900,
+          "receitaSPF": 3800,
+          "receitaTotal": 27700
+        },
+        {
+          "codigo": "BARRA FUNDA",
+          "nome": "BARRA FUNDA",
+          "vendas": 11,
+          "fins": 5,
+          "share": 0.45454545454545453,
+          "producao": 668000,
+          "receita": 16700,
+          "receitaSPF": 3100,
+          "receitaTotal": 19800
+        },
+        {
+          "codigo": "GASTAO",
+          "nome": "GASTAO",
+          "vendas": 9,
+          "fins": 4,
+          "share": 0.4444444444444444,
+          "producao": 498000,
+          "receita": 12200,
+          "receitaSPF": 2600,
+          "receitaTotal": 14800
+        },
+        {
+          "codigo": "NACOES",
+          "nome": "NACOES",
+          "vendas": 8,
+          "fins": 3,
+          "share": 0.375,
+          "producao": 320000,
+          "receita": 7600,
+          "receitaSPF": 1900,
+          "receitaTotal": 9500
+        },
+        {
+          "codigo": "ABC",
+          "nome": "ABC",
+          "vendas": 6,
+          "fins": 3,
+          "share": 0.5,
+          "producao": 305000,
+          "receita": 7200,
+          "receitaSPF": 1500,
+          "receitaTotal": 8700
+        }
+      ],
+      "anterior": [
+        {
+          "codigo": "ALPHAVILLE",
+          "nome": "ALPHAVILLE",
+          "vendas": 16,
+          "fins": 10,
+          "share": 0.625,
+          "producao": 1245000,
+          "receita": 30800,
+          "receitaSPF": 6200,
+          "receitaTotal": 37000
+        },
+        {
+          "codigo": "EUROPA",
+          "nome": "EUROPA",
+          "vendas": 13,
+          "fins": 7,
+          "share": 0.5384615384615384,
+          "producao": 880000,
+          "receita": 22100,
+          "receitaSPF": 4000,
+          "receitaTotal": 26100
+        },
+        {
+          "codigo": "ANALIA FRANCO",
+          "nome": "ANALIA FRANCO",
+          "vendas": 11,
+          "fins": 7,
+          "share": 0.6363636363636364,
+          "producao": 840000,
+          "receita": 20800,
+          "receitaSPF": 3400,
+          "receitaTotal": 24200
+        },
+        {
+          "codigo": "BANDEIRANTES",
+          "nome": "BANDEIRANTES",
+          "vendas": 12,
+          "fins": 7,
+          "share": 0.5833333333333334,
+          "producao": 810000,
+          "receita": 19400,
+          "receitaSPF": 3650,
+          "receitaTotal": 23050
+        },
+        {
+          "codigo": "BARRA FUNDA",
+          "nome": "BARRA FUNDA",
+          "vendas": 9,
+          "fins": 4,
+          "share": 0.4444444444444444,
+          "producao": 465000,
+          "receita": 11400,
+          "receitaSPF": 2750,
+          "receitaTotal": 14150
+        },
+        {
+          "codigo": "GASTAO",
+          "nome": "GASTAO",
+          "vendas": 8,
+          "fins": 4,
+          "share": 0.5,
+          "producao": 420000,
+          "receita": 9800,
+          "receitaSPF": 2350,
+          "receitaTotal": 12150
+        },
+        {
+          "codigo": "NACOES",
+          "nome": "NACOES",
+          "vendas": 6,
+          "fins": 3,
+          "share": 0.5,
+          "producao": 300000,
+          "receita": 7000,
+          "receitaSPF": 1650,
+          "receitaTotal": 8650
+        },
+        {
+          "codigo": "ABC",
+          "nome": "ABC",
+          "vendas": 5,
+          "fins": 2,
+          "share": 0.4,
+          "producao": 193000,
+          "receita": 4800,
+          "receitaSPF": 1300,
+          "receitaTotal": 6100
+        }
+      ]
+    },
+    "ranking_vendedores": {
+      "atual": [
+        {
+          "Nome": "Vendedor Beta | Novos | ALPHAVILLE",
+          "vendas": 12,
+          "fin": 9,
+          "receita": 35500,
+          "receitaSPF": 5600,
+          "receitaTotal": 41100,
+          "producao": 1430000,
+          "retornoOculto": false,
+          "penetracao": 0.75,
+          "retorno": 0.02874125874125874,
+          "retornoTotal": 0.02874125874125874
+        },
+        {
+          "Nome": "Vendedor Alfa | Novos | EUROPA",
+          "vendas": 10,
+          "fin": 6,
+          "receita": 22700,
+          "receitaSPF": 3500,
+          "receitaTotal": 26200,
+          "producao": 940000,
+          "retornoOculto": false,
+          "penetracao": 0.6,
+          "retorno": 0.02787234042553191,
+          "retornoTotal": 0.02787234042553191
+        },
+        {
+          "Nome": "Vendedor Delta | Novos | BANDEIRANTES",
+          "vendas": 9,
+          "fin": 6,
+          "receita": 22700,
+          "receitaSPF": 3100,
+          "receitaTotal": 25800,
+          "producao": 913000,
+          "retornoOculto": false,
+          "penetracao": 0.6666666666666666,
+          "retorno": 0.02825848849945236,
+          "retornoTotal": 0.02825848849945236
+        },
+        {
+          "Nome": "Vendedor Gama | Novos | ANALIA FRANCO",
+          "vendas": 8,
+          "fin": 6,
+          "receita": 20700,
+          "receitaSPF": 2900,
+          "receitaTotal": 23600,
+          "producao": 860000,
+          "retornoOculto": false,
+          "penetracao": 0.75,
+          "retorno": 0.027441860465116274,
+          "retornoTotal": 0.027441860465116274
+        },
+        {
+          "Nome": "Vendedor Epsilon | Novos | BARRA FUNDA",
+          "vendas": 7,
+          "fin": 4,
+          "receita": 15000,
+          "receitaSPF": 2400,
+          "receitaTotal": 17400,
+          "producao": 603000,
+          "retornoOculto": false,
+          "penetracao": 0.5714285714285714,
+          "retorno": 0.028855721393034824,
+          "retornoTotal": 0.028855721393034824
+        },
+        {
+          "Nome": "Vendedor Zeta | Novos | GASTAO",
+          "vendas": 6,
+          "fin": 3,
+          "receita": 10700,
+          "receitaSPF": 2000,
+          "receitaTotal": 12700,
+          "producao": 438000,
+          "retornoOculto": false,
+          "penetracao": 0.5,
+          "retorno": 0.02899543378995434,
+          "retornoTotal": 0.02899543378995434
+        },
+        {
+          "Nome": "Vendedor Theta | Seminovos | ALPHAVILLE",
+          "vendas": 7,
+          "fin": 4,
+          "receita": 7900,
+          "receitaSPF": 1500,
+          "receitaTotal": 9400,
+          "producao": 310000,
+          "retornoOculto": false,
+          "penetracao": 0.5714285714285714,
+          "retorno": 0.03032258064516129,
+          "retornoTotal": 0.03032258064516129
+        },
+        {
+          "Nome": "Vendedor Eta | Seminovos | EUROPA",
+          "vendas": 6,
+          "fin": 3,
+          "receita": 6900,
+          "receitaSPF": 1200,
+          "receitaTotal": 8100,
+          "producao": 270000,
+          "retornoOculto": false,
+          "penetracao": 0.5,
+          "retorno": 0.03,
+          "retornoTotal": 0.03
+        },
+        {
+          "Nome": "Vendedor Alfa | Novos | NACOES",
+          "vendas": 5,
+          "fin": 2,
+          "receita": 6200,
+          "receitaSPF": 1400,
+          "receitaTotal": 7600,
+          "producao": 265000,
+          "retornoOculto": false,
+          "penetracao": 0.4,
+          "retorno": 0.028679245283018868,
+          "retornoTotal": 0.028679245283018868
+        },
+        {
+          "Nome": "Vendedor Beta | Novos | ABC",
+          "vendas": 4,
+          "fin": 2,
+          "receita": 6000,
+          "receitaSPF": 1100,
+          "receitaTotal": 7100,
+          "producao": 255000,
+          "retornoOculto": false,
+          "penetracao": 0.5,
+          "retorno": 0.02784313725490196,
+          "retornoTotal": 0.02784313725490196
+        }
+      ],
+      "anterior": [
+        {
+          "Nome": "Vendedor Beta | Novos | ALPHAVILLE",
+          "vendas": 10,
+          "fin": 7,
+          "receita": 24900,
+          "receitaSPF": 5000,
+          "receitaTotal": 29900,
+          "producao": 1015000,
+          "retornoOculto": false,
+          "penetracao": 0.7,
+          "retorno": 0.029458128078817734,
+          "retornoTotal": 0.029458128078817734
+        },
+        {
+          "Nome": "Vendedor Alfa | Novos | EUROPA",
+          "vendas": 8,
+          "fin": 5,
+          "receita": 18800,
+          "receitaSPF": 3000,
+          "receitaTotal": 21800,
+          "producao": 750000,
+          "retornoOculto": false,
+          "penetracao": 0.625,
+          "retorno": 0.029066666666666668,
+          "retornoTotal": 0.029066666666666668
+        },
+        {
+          "Nome": "Vendedor Gama | Novos | ANALIA FRANCO",
+          "vendas": 7,
+          "fin": 5,
+          "receita": 17800,
+          "receitaSPF": 2600,
+          "receitaTotal": 20400,
+          "producao": 720000,
+          "retornoOculto": false,
+          "penetracao": 0.7142857142857143,
+          "retorno": 0.028333333333333332,
+          "retornoTotal": 0.028333333333333332
+        },
+        {
+          "Nome": "Vendedor Delta | Novos | BANDEIRANTES",
+          "vendas": 8,
+          "fin": 5,
+          "receita": 16300,
+          "receitaSPF": 2800,
+          "receitaTotal": 19100,
+          "producao": 685000,
+          "retornoOculto": false,
+          "penetracao": 0.625,
+          "retorno": 0.027883211678832117,
+          "retornoTotal": 0.027883211678832117
+        },
+        {
+          "Nome": "Vendedor Epsilon | Novos | BARRA FUNDA",
+          "vendas": 6,
+          "fin": 3,
+          "receita": 9800,
+          "receitaSPF": 2100,
+          "receitaTotal": 11900,
+          "producao": 405000,
+          "retornoOculto": false,
+          "penetracao": 0.5,
+          "retorno": 0.029382716049382716,
+          "retornoTotal": 0.029382716049382716
+        },
+        {
+          "Nome": "Vendedor Zeta | Novos | GASTAO",
+          "vendas": 5,
+          "fin": 3,
+          "receita": 8400,
+          "receitaSPF": 1800,
+          "receitaTotal": 10200,
+          "producao": 365000,
+          "retornoOculto": false,
+          "penetracao": 0.6,
+          "retorno": 0.027945205479452055,
+          "retornoTotal": 0.027945205479452055
+        },
+        {
+          "Nome": "Vendedor Theta | Seminovos | ALPHAVILLE",
+          "vendas": 6,
+          "fin": 3,
+          "receita": 5900,
+          "receitaSPF": 1200,
+          "receitaTotal": 7100,
+          "producao": 230000,
+          "retornoOculto": false,
+          "penetracao": 0.5,
+          "retorno": 0.030869565217391304,
+          "retornoTotal": 0.030869565217391304
+        },
+        {
+          "Nome": "Vendedor Alfa | Novos | NACOES",
+          "vendas": 4,
+          "fin": 2,
+          "receita": 5800,
+          "receitaSPF": 1200,
+          "receitaTotal": 7000,
+          "producao": 250000,
+          "retornoOculto": false,
+          "penetracao": 0.5,
+          "retorno": 0.028,
+          "retornoTotal": 0.028
+        },
+        {
+          "Nome": "Vendedor Beta | Novos | ABC",
+          "vendas": 3,
+          "fin": 1,
+          "receita": 3700,
+          "receitaSPF": 900,
+          "receitaTotal": 4600,
+          "producao": 145000,
+          "retornoOculto": false,
+          "penetracao": 0.3333333333333333,
+          "retorno": 0.031724137931034485,
+          "retornoTotal": 0.031724137931034485
+        },
+        {
+          "Nome": "Vendedor Eta | Seminovos | EUROPA",
+          "vendas": 5,
+          "fin": 2,
+          "receita": 3300,
+          "receitaSPF": 1000,
+          "receitaTotal": 4300,
+          "producao": 130000,
+          "retornoOculto": false,
+          "penetracao": 0.4,
+          "retorno": 0.03307692307692308,
+          "retornoTotal": 0.03307692307692308
+        }
+      ]
+    },
+    "novos_por_loja": {
+      "atual": [
+        {
+          "Loja": "ALPHAVILLE",
+          "Vendidos": 12,
+          "Financiados": 9,
+          "Balao": 2,
+          "BalaoPct": 0.2222222222222222,
+          "Subsidiada": 3,
+          "Coparticipada": 1,
+          "Reversao": 1,
+          "Linear": 2,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 170000,
+              "receita": 4300,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 170000,
+              "receita": 4300,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 170000,
+              "receita": 4300,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 125000,
+              "receita": 2600,
+              "receitaSPF": 622.22,
+              "origem": {}
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 125000,
+              "receita": 2600,
+              "receitaSPF": 622.22,
+              "origem": {}
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 165000,
+              "receita": 4300,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 175000,
+              "receita": 4600,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "balaoValor": 25000
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 175000,
+              "receita": 4600,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "balaoValor": 25000
+            }
+          ]
+        },
+        {
+          "Loja": "EUROPA",
+          "Vendidos": 10,
+          "Financiados": 6,
+          "Balao": 1,
+          "BalaoPct": 0.16666666666666666,
+          "Subsidiada": 2,
+          "Coparticipada": 1,
+          "Reversao": 1,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 152500,
+              "receita": 3850,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 152500,
+              "receita": 3850,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 155000,
+              "receita": 2500,
+              "receitaSPF": 583.33,
+              "origem": {}
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 160000,
+              "receita": 4200,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 170000,
+              "receita": 4500,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "balaoValor": 25000
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            }
+          ]
+        },
+        {
+          "Loja": "BANDEIRANTES",
+          "Vendidos": 9,
+          "Financiados": 6,
+          "Balao": 0,
+          "BalaoPct": 0,
+          "Subsidiada": 2,
+          "Coparticipada": 2,
+          "Reversao": 1,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 165000,
+              "receita": 4150,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 165000,
+              "receita": 4150,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 148000,
+              "receita": 3700,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 160000,
+              "receita": 4150,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 160000,
+              "receita": 4150,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2400,
+              "receitaSPF": 516.67,
+              "origem": {}
+            }
+          ]
+        },
+        {
+          "Loja": "ANALIA FRANCO",
+          "Vendidos": 8,
+          "Financiados": 6,
+          "Balao": 1,
+          "BalaoPct": 0.16666666666666666,
+          "Subsidiada": 2,
+          "Coparticipada": 1,
+          "Reversao": 0,
+          "Linear": 2,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 160000,
+              "receita": 4000,
+              "receitaSPF": 483.33,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 160000,
+              "receita": 4000,
+              "receitaSPF": 483.33,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 160000,
+              "receita": 4100,
+              "receitaSPF": 483.33,
+              "origem": {},
+              "balaoValor": 20000
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 483.33,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2400,
+              "receitaSPF": 483.33,
+              "origem": {}
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2400,
+              "receitaSPF": 483.33,
+              "origem": {}
+            }
+          ]
+        },
+        {
+          "Loja": "BARRA FUNDA",
+          "Vendidos": 7,
+          "Financiados": 4,
+          "Balao": 1,
+          "BalaoPct": 0.25,
+          "Subsidiada": 1,
+          "Coparticipada": 0,
+          "Reversao": 1,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 170000,
+              "receita": 4300,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 118000,
+              "receita": 2500,
+              "receitaSPF": 600,
+              "origem": {}
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 165000,
+              "receita": 4400,
+              "receitaSPF": 600,
+              "origem": {},
+              "balaoValor": 22000
+            }
+          ]
+        },
+        {
+          "Loja": "GASTAO",
+          "Vendidos": 6,
+          "Financiados": 3,
+          "Balao": 0,
+          "BalaoPct": 0,
+          "Subsidiada": 1,
+          "Coparticipada": 1,
+          "Reversao": 0,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 160000,
+              "receita": 4100,
+              "receitaSPF": 666.67,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 120000,
+              "receita": 2600,
+              "receitaSPF": 666.67,
+              "origem": {}
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 158000,
+              "receita": 4000,
+              "receitaSPF": 666.67,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            }
+          ]
+        },
+        {
+          "Loja": "NACOES",
+          "Vendidos": 5,
+          "Financiados": 2,
+          "Balao": 0,
+          "BalaoPct": 0,
+          "Subsidiada": 1,
+          "Coparticipada": 0,
+          "Reversao": 0,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "NACOES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 700,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "NACOES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 110000,
+              "receita": 2300,
+              "receitaSPF": 700,
+              "origem": {}
+            }
+          ]
+        },
+        {
+          "Loja": "ABC",
+          "Vendidos": 4,
+          "Financiados": 2,
+          "Balao": 0,
+          "BalaoPct": 0,
+          "Subsidiada": 1,
+          "Coparticipada": 0,
+          "Reversao": 0,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "ABC",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 550,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ABC",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 105000,
+              "receita": 2200,
+              "receitaSPF": 550,
+              "origem": {}
+            }
+          ]
+        },
+        {
+          "Loja": "TOTAL GERAL",
+          "Vendidos": 61,
+          "Financiados": 38,
+          "Balao": 5,
+          "BalaoPct": 0.13157894736842105,
+          "Subsidiada": 13,
+          "Coparticipada": 6,
+          "Reversao": 4,
+          "Linear": 10,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 170000,
+              "receita": 4300,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 170000,
+              "receita": 4300,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 170000,
+              "receita": 4300,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 125000,
+              "receita": 2600,
+              "receitaSPF": 622.22,
+              "origem": {}
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 125000,
+              "receita": 2600,
+              "receitaSPF": 622.22,
+              "origem": {}
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 165000,
+              "receita": 4300,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 175000,
+              "receita": 4600,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "balaoValor": 25000
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 175000,
+              "receita": 4600,
+              "receitaSPF": 622.22,
+              "origem": {},
+              "balaoValor": 25000
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 152500,
+              "receita": 3850,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 152500,
+              "receita": 3850,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 155000,
+              "receita": 2500,
+              "receitaSPF": 583.33,
+              "origem": {}
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 160000,
+              "receita": 4200,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 170000,
+              "receita": 4500,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "balaoValor": 25000
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 583.33,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 165000,
+              "receita": 4150,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 165000,
+              "receita": 4150,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 148000,
+              "receita": 3700,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 160000,
+              "receita": 4150,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 160000,
+              "receita": 4150,
+              "receitaSPF": 516.67,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2400,
+              "receitaSPF": 516.67,
+              "origem": {}
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 160000,
+              "receita": 4000,
+              "receitaSPF": 483.33,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 160000,
+              "receita": 4000,
+              "receitaSPF": 483.33,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 160000,
+              "receita": 4100,
+              "receitaSPF": 483.33,
+              "origem": {},
+              "balaoValor": 20000
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 483.33,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2400,
+              "receitaSPF": 483.33,
+              "origem": {}
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2400,
+              "receitaSPF": 483.33,
+              "origem": {}
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 170000,
+              "receita": 4300,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 118000,
+              "receita": 2500,
+              "receitaSPF": 600,
+              "origem": {}
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 165000,
+              "receita": 4400,
+              "receitaSPF": 600,
+              "origem": {},
+              "balaoValor": 22000
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 160000,
+              "receita": 4100,
+              "receitaSPF": 666.67,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 120000,
+              "receita": 2600,
+              "receitaSPF": 666.67,
+              "origem": {}
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 158000,
+              "receita": 4000,
+              "receitaSPF": 666.67,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "NACOES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 700,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "NACOES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 110000,
+              "receita": 2300,
+              "receitaSPF": 700,
+              "origem": {}
+            },
+            {
+              "loja": "ABC",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 550,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ABC",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 105000,
+              "receita": 2200,
+              "receitaSPF": 550,
+              "origem": {}
+            }
+          ],
+          "_total": true
+        }
+      ],
+      "anterior": [
+        {
+          "Loja": "ALPHAVILLE",
+          "Vendidos": 10,
+          "Financiados": 7,
+          "Balao": 0,
+          "BalaoPct": 0,
+          "Subsidiada": 3,
+          "Coparticipada": 1,
+          "Reversao": 1,
+          "Linear": 2,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 161666.67,
+              "receita": 4100,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 161666.67,
+              "receita": 4100,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 161666.67,
+              "receita": 4100,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 150000,
+              "receita": 3900,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2450,
+              "receitaSPF": 714.29,
+              "origem": {}
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2450,
+              "receitaSPF": 714.29,
+              "origem": {}
+            }
+          ]
+        },
+        {
+          "Loja": "BANDEIRANTES",
+          "Vendidos": 8,
+          "Financiados": 5,
+          "Balao": 0,
+          "BalaoPct": 0,
+          "Subsidiada": 1,
+          "Coparticipada": 1,
+          "Reversao": 1,
+          "Linear": 2,
+          "PlanoDestaque": "LINEAR",
+          "_regs": [
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 160000,
+              "receita": 4100,
+              "receitaSPF": 560,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 112500,
+              "receita": 2350,
+              "receitaSPF": 560,
+              "origem": {}
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 112500,
+              "receita": 2350,
+              "receitaSPF": 560,
+              "origem": {}
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 560,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 145000,
+              "receita": 3600,
+              "receitaSPF": 560,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            }
+          ]
+        },
+        {
+          "Loja": "EUROPA",
+          "Vendidos": 8,
+          "Financiados": 5,
+          "Balao": 1,
+          "BalaoPct": 0.2,
+          "Subsidiada": 1,
+          "Coparticipada": 1,
+          "Reversao": 1,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 150000,
+              "receita": 3600,
+              "receitaSPF": 600,
+              "origem": {}
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 165000,
+              "receita": 4300,
+              "receitaSPF": 600,
+              "origem": {},
+              "balaoValor": 24000
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 145000,
+              "receita": 3600,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 140000,
+              "receita": 3500,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            }
+          ]
+        },
+        {
+          "Loja": "ANALIA FRANCO",
+          "Vendidos": 7,
+          "Financiados": 5,
+          "Balao": 1,
+          "BalaoPct": 0.2,
+          "Subsidiada": 2,
+          "Coparticipada": 1,
+          "Reversao": 0,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 520,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 520,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 155000,
+              "receita": 4000,
+              "receitaSPF": 520,
+              "origem": {},
+              "balaoValor": 19000
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2500,
+              "receitaSPF": 520,
+              "origem": {}
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 140000,
+              "receita": 3500,
+              "receitaSPF": 520,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            }
+          ]
+        },
+        {
+          "Loja": "BARRA FUNDA",
+          "Vendidos": 6,
+          "Financiados": 3,
+          "Balao": 1,
+          "BalaoPct": 0.3333333333333333,
+          "Subsidiada": 1,
+          "Coparticipada": 0,
+          "Reversao": 0,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 700,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 105000,
+              "receita": 2200,
+              "receitaSPF": 700,
+              "origem": {}
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 700,
+              "origem": {},
+              "balaoValor": 21000
+            }
+          ]
+        },
+        {
+          "Loja": "GASTAO",
+          "Vendidos": 5,
+          "Financiados": 3,
+          "Balao": 0,
+          "BalaoPct": 0,
+          "Subsidiada": 1,
+          "Coparticipada": 0,
+          "Reversao": 0,
+          "Linear": 2,
+          "PlanoDestaque": "LINEAR",
+          "_regs": [
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3900,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 107500,
+              "receita": 2250,
+              "receitaSPF": 600,
+              "origem": {}
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 107500,
+              "receita": 2250,
+              "receitaSPF": 600,
+              "origem": {}
+            }
+          ]
+        },
+        {
+          "Loja": "NACOES",
+          "Vendidos": 4,
+          "Financiados": 2,
+          "Balao": 0,
+          "BalaoPct": 0,
+          "Subsidiada": 1,
+          "Coparticipada": 0,
+          "Reversao": 0,
+          "Linear": 1,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "NACOES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "NACOES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 100000,
+              "receita": 2000,
+              "receitaSPF": 600,
+              "origem": {}
+            }
+          ]
+        },
+        {
+          "Loja": "ABC",
+          "Vendidos": 3,
+          "Financiados": 1,
+          "Balao": 0,
+          "BalaoPct": 0,
+          "Subsidiada": 1,
+          "Coparticipada": 0,
+          "Reversao": 0,
+          "Linear": 0,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "ABC",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 145000,
+              "receita": 3700,
+              "receitaSPF": 900,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            }
+          ]
+        },
+        {
+          "Loja": "TOTAL GERAL",
+          "Vendidos": 51,
+          "Financiados": 31,
+          "Balao": 3,
+          "BalaoPct": 0.0967741935483871,
+          "Subsidiada": 11,
+          "Coparticipada": 4,
+          "Reversao": 3,
+          "Linear": 10,
+          "PlanoDestaque": "SUBSIDIADO",
+          "_regs": [
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 161666.67,
+              "receita": 4100,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 161666.67,
+              "receita": 4100,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 161666.67,
+              "receita": 4100,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 150000,
+              "receita": 3900,
+              "receitaSPF": 714.29,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2450,
+              "receitaSPF": 714.29,
+              "origem": {}
+            },
+            {
+              "loja": "ALPHAVILLE",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2450,
+              "receitaSPF": 714.29,
+              "origem": {}
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 160000,
+              "receita": 4100,
+              "receitaSPF": 560,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 112500,
+              "receita": 2350,
+              "receitaSPF": 560,
+              "origem": {}
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 112500,
+              "receita": 2350,
+              "receitaSPF": 560,
+              "origem": {}
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 560,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "BANDEIRANTES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Delta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 145000,
+              "receita": 3600,
+              "receitaSPF": 560,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 150000,
+              "receita": 3600,
+              "receitaSPF": 600,
+              "origem": {}
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 165000,
+              "receita": 4300,
+              "receitaSPF": 600,
+              "origem": {},
+              "balaoValor": 24000
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 145000,
+              "receita": 3600,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "EUROPA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "REVERSÃO",
+              "producao": 140000,
+              "receita": 3500,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "REVERSÃO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 520,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 155000,
+              "receita": 3900,
+              "receitaSPF": 520,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 155000,
+              "receita": 4000,
+              "receitaSPF": 520,
+              "origem": {},
+              "balaoValor": 19000
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 115000,
+              "receita": 2500,
+              "receitaSPF": 520,
+              "origem": {}
+            },
+            {
+              "loja": "ANALIA FRANCO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Gama",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "COPARTICIPADO",
+              "producao": 140000,
+              "receita": 3500,
+              "receitaSPF": 520,
+              "origem": {},
+              "planoClassificado": "COPARTICIPADO"
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 700,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 105000,
+              "receita": 2200,
+              "receitaSPF": 700,
+              "origem": {}
+            },
+            {
+              "loja": "BARRA FUNDA",
+              "dept": "Novos",
+              "vendedor": "Vendedor Epsilon",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "BALÃO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 700,
+              "origem": {},
+              "balaoValor": 21000
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3900,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 107500,
+              "receita": 2250,
+              "receitaSPF": 600,
+              "origem": {}
+            },
+            {
+              "loja": "GASTAO",
+              "dept": "Novos",
+              "vendedor": "Vendedor Zeta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 107500,
+              "receita": 2250,
+              "receitaSPF": 600,
+              "origem": {}
+            },
+            {
+              "loja": "NACOES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 150000,
+              "receita": 3800,
+              "receitaSPF": 600,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            },
+            {
+              "loja": "NACOES",
+              "dept": "Novos",
+              "vendedor": "Vendedor Alfa",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "LINEAR",
+              "producao": 100000,
+              "receita": 2000,
+              "receitaSPF": 600,
+              "origem": {}
+            },
+            {
+              "loja": "ABC",
+              "dept": "Novos",
+              "vendedor": "Vendedor Beta",
+              "agregadoLoja": false,
+              "retornoOculto": false,
+              "planType": "SUBSIDIADO",
+              "producao": 145000,
+              "receita": 3700,
+              "receitaSPF": 900,
+              "origem": {},
+              "planoClassificado": "SUBSIDIADO"
+            }
+          ],
+          "_total": true
+        }
+      ]
+    }
+  }
+}
