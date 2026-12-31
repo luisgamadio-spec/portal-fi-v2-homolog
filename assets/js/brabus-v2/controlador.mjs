@@ -161,7 +161,7 @@ function sinal(classe, direcao, texto) {
   return no;
 }
 
-/* A variação e, pequeno ao lado ou abaixo, o valor do período anterior: "▼ −46,6%  nov: 116". */
+/* A variação e, pequeno ao lado ou abaixo, o valor do período anterior: "▼ −20,0%  nov: 100". */
 function comparacao(classe, item, quando) {
   const no = el('span', 'bv2Comparacao');
   no.append(sinal(classe, item.direcao, item.variacao));

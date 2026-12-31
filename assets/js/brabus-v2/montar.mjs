@@ -71,7 +71,7 @@ export function variar(nome, atual, anterior, contra) {
   };
 }
 
-/* O valor que gerou a variação, escrito: "116", "R$ 142.850,62". Vazio quando ele não existe: sem o dado, ou média de um
+/* O valor que gerou a variação, escrito: "100", "R$ 1.234,56". Vazio quando ele não existe: sem o dado, ou média de um
    período sem nada para dividir (o zero ali é só falta de base). Zero de verdade sai como zero. */
 const BASE_DA_MEDIA = { share: 'vendas', retorno: 'producao', participacao: 'totalFins', ticket: 'fins', pmt: 'fins', prazo: 'fins', entrada: 'entrada' };
 function valorAnterior(nome, b) {
