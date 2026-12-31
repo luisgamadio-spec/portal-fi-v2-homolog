@@ -280,6 +280,7 @@ export function criarVoz(avisos, deps) {
       audio.onended = () => terminar();
       audio.onerror = () => terminar('FALA_FALHOU');
       audio.src = 'data:' + (corpo.mime || 'audio/mpeg') + ';base64,' + corpo.audio_base64;
+      if (!vale()) return terminar(); // última conferência, colada no play
       await audio.play();
       if (!vale()) return terminar();
       if (!audio.paused) avisar(true);

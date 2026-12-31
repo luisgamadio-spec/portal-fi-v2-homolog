@@ -2,7 +2,7 @@
    Função pura: texto → Pedido | Dúvida | Recusa | Fora do escopo.
    Regra da casa: o que não for entendido vira pergunta de volta. Um filtro
    citado e não reconhecido nunca é respondido como se fosse o Grupo. */
-import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v5';
+import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v8';
 
 const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES_RE = '(?:' + MESES.concat(MESES.map((m) => m.slice(0, 3))).join('|') + ')';
@@ -147,6 +147,9 @@ function comoData(hoje) {
   const d = hoje instanceof Date ? hoje : new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
+
+/* Data (Date ou texto) → "2026-12-31". */
+export const diaIso = (hoje) => iso(comoData(hoje));
 
 /* "01 a 30/12/2026": o período aparece sempre por extenso, nunca subentendido. */
 export function rotuloDatas(inicio, fim) {

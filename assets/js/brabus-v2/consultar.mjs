@@ -3,8 +3,8 @@
    modelRowsForFamily) e mesmas funções de agregação da tela. Aqui só se filtra,
    se escolhe e se soma o que a Análise Geral já devolve.
    `deps` permite injetar tudo nos testes: { provider, viewModel, adapter, display, chamarSpf, agora }. */
-import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v5';
-import { norm, tresMeses } from './interpretar.mjs?v=20261231v5';
+import { LIMITES, validarPedido } from './contratos.mjs?v=20261231v8';
+import { diaIso, norm, tresMeses } from './interpretar.mjs?v=20261231v8';
 
 export const FAMILIAS_NOVOS = ['ECLIPSE CROSS', 'TRITON', 'OUTLANDER'];
 const PLANO_QTD = { SUBSIDIADO: 'subsidiadoQtd', 'REVERSÃO': 'reversaoQtd', COPARTICIPADO: 'coparticipadoQtd', 'BALÃO': 'balaoQtd', LINEAR: 'linearQtd' };
@@ -34,6 +34,16 @@ function carregarPeriodo(inicio, fim, d) {
     .catch((erro) => { if (cache.get(chave) === entrada) cache.delete(chave); throw erro; });
   cache.set(chave, entrada);
   return entrada.promessa;
+}
+
+/* Os três meses até `hoje`: o que as perguntas do mês, a comparação com o anterior e a tendência leem. Vai para o mesmo
+   cache de consultar(), então a pergunta que chegar no meio espera estas chamadas em vez de repetir. Nunca falha: um mês
+   que não veio é buscado de novo pela pergunta. */
+export function prebuscar(hoje, deps) {
+  let d;
+  try { d = resolver(deps); } catch (erro) { return Promise.resolve(); }
+  const dia = diaIso(hoje);
+  return Promise.all(tresMeses(dia.slice(0, 8) + '01', dia).reverse().map((m) => carregarPeriodo(m.inicio, m.fim, d).catch(() => null))).then(() => {});
 }
 
 /* Igual ao applyStoreFilter da Análise Geral (dashbi.js). */

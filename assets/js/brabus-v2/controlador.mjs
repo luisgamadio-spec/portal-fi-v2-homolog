@@ -1,17 +1,18 @@
 /* Brabus Resultados v2 — dono único do estado.
    Toda mudança passa por despachar(evento) → reduzir(estado, evento) → desenhar.
    Cada pergunta ganha um pedidoId; resposta de pedido antigo é descartada.
+   Só um controlador vive no documento (window.__BRV2_CONTROLADOR); o substituído não pergunta nem fala.
    Não existe temporizador aqui: a tela só muda por ação da pessoa ou pela
    chegada da resposta que ela pediu. O palco 3D só é importado quando for usado. */
-import { ESTADOS } from './contratos.mjs?v=20261231v5';
-import { interpretar } from './interpretar.mjs?v=20261231v5';
-import { consultar, limparCache } from './consultar.mjs?v=20261231v5';
-import { montar, veiculoDe } from './montar.mjs?v=20261231v6';
-import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v5';
-import { criarGestorDePalco } from './modo.mjs?v=20261231v5';
-import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v5';
+import { ESTADOS } from './contratos.mjs?v=20261231v8';
+import { interpretar } from './interpretar.mjs?v=20261231v8';
+import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v8';
+import { montar, veiculoDe } from './montar.mjs?v=20261231v8';
+import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v8';
+import { criarGestorDePalco } from './modo.mjs?v=20261231v8';
+import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v8';
 
-const VERSAO_3D = '20261231v5';
+const VERSAO_3D = '20261231v8';
 
 const INICIO = [
   { rotulo: 'Grupo neste mês', pergunta: 'Resultado do grupo neste mês' },
@@ -104,7 +105,10 @@ function casca() {
   const painel = el('section', 'bv2Painel', null, { 'aria-live': 'polite', 'aria-label': 'Resposta', tabindex: '0' }); // rola por dentro: precisa do teclado
   const palco = el('section', 'bv2Palco');
   const rotulos = el('div', 'bv2Rotulos');
-  palco.append(rotulos);
+  // Só para os olhos: o painel, que é aria-live, já anuncia a leitura.
+  const carregando = el('div', 'bv2Carregando', null, { 'aria-hidden': 'true' }), carregandoPergunta = el('span', 'bv2CarregandoPergunta', '');
+  carregando.append(el('strong', '', 'Carregando…'), carregandoPergunta, el('i', 'bv2CarregandoBarra'));
+  palco.append(rotulos, carregando);
   // Um canvas não troca de 2D para WebGL: cada palco recebe o seu e o anterior sai.
   const novoCanvas = () => {
     palco.querySelectorAll('canvas').forEach((c) => c.remove());
@@ -126,7 +130,7 @@ function casca() {
 
   app.append(topo, meio, doca);
   raiz.append(app);
-  return { raiz, painel, novoCanvas, rotulos, status, sugestoes, form, campo, mic, ouvir, ouvirTexto, leve, fechar };
+  return { raiz, painel, novoCanvas, rotulos, carregandoPergunta, status, sugestoes, form, campo, mic, ouvir, ouvirTexto, leve, fechar };
 }
 
 const SETAS = { subindo: '▲', caindo: '▼', estavel: '●' };
@@ -279,10 +283,12 @@ function posicionarRotulos(lista, medidas) {
 /* opcoes: { aoFechar(), aoEncerrar(), rotaAtiva(), deps, depsVoz, hoje(), urlCarro } */
 export function abrir(opcoes) {
   const op = opcoes || {};
+  if (window.__BRV2_CONTROLADOR) window.__BRV2_CONTROLADOR.fechar(false); // inclusive o de outra cópia deste arquivo
   const dom = casca();
   const focoAntes = document.activeElement;
   let estado = estadoInicial();
   let rotulos = [], fechado = false, falando = false;
+  const vivo = () => !fechado && window.__BRV2_CONTROLADOR === eu;
 
   const gestor = criarGestorDePalco({
     novoCanvas: dom.novoCanvas,
@@ -304,7 +310,7 @@ export function abrir(opcoes) {
     },
     aoErro: (mensagem) => despachar({ tipo: 'STATUS', mensagem }),
     aoFalando: (ativo) => { falando = ativo; manterVivo(); },
-    pedidoAtual: () => (fechado ? null : estado.pedidoId)
+    pedidoAtual: () => (vivo() ? estado.pedidoId : null)
   }, op.depsVoz);
 
   /* A cena não para enquanto a voz toca nem enquanto a resposta não chega. Quem diz que a voz toca é o próprio player. */
@@ -338,6 +344,7 @@ export function abrir(opcoes) {
     if (antes && antes.nome === estado.nome && antes.pedidoId === estado.pedidoId && antes.tela === estado.tela) return;
 
     desenharPainel(dom.painel, estado);
+    dom.carregandoPergunta.textContent = estado.nome === ESTADOS.BUSCANDO ? estado.pergunta : ''; // o CSS mostra pelo data-estado
     dom.painel.setAttribute('aria-busy', String(estado.nome === ESTADOS.BUSCANDO));
     dom.sugestoes.replaceChildren(...estado.sugestoes.map((s) => el('button', 'bv2Sugestao', s.rotulo, { type: 'button', 'data-pergunta': s.pergunta })));
     rotulos = criarRotulos(dom.rotulos, estado.tela);
@@ -347,7 +354,7 @@ export function abrir(opcoes) {
   }
 
   function despachar(evento) {
-    if (fechado) return estado;
+    if (!vivo()) return estado;
     const antes = estado;
     estado = reduzir(estado, evento);
     if (estado !== antes) { desenhar(antes); narrar(antes); }
@@ -356,7 +363,8 @@ export function abrir(opcoes) {
 
   async function perguntar(textoCru) {
     const texto = String(textoCru == null ? '' : textoCru).trim();
-    if (fechado || !texto) { if (!fechado) dom.campo.focus(); return estado; }
+    if (!vivo()) return estado;
+    if (!texto) { dom.campo.focus(); return estado; }
     voz.cancelarMicrofone(); // perguntou por escrito: a gravação em curso não vale mais
     voz.calar();             // pergunta nova: a resposta anterior se cala antes de qualquer outra coisa
     let pedido = null, falha = null;
@@ -371,7 +379,7 @@ export function abrir(opcoes) {
       if (pedido.tipo === 'fora_escopo') return despachar({ tipo: 'FORA_ESCOPO', pedidoId, mensagem: pedido.mensagem });
       if (pedido.tipo === 'duvida') return despachar({ tipo: 'DUVIDA', pedidoId, mensagem: pedido.mensagem, sugestoes: pedido.opcoes });
       const dados = await consultar(pedido, op.deps);
-      if (fechado || pedidoId !== estado.pedidoId) return estado;
+      if (!vivo() || pedidoId !== estado.pedidoId) return estado;
       return despachar({ tipo: 'RESPOSTA', pedidoId, tela: montar(dados) });
     } catch (erro) {
       const sessao = erro && erro.state === 'SESSION_EXPIRED';
@@ -392,6 +400,7 @@ export function abrir(opcoes) {
     voz.destruir();
     gestor.destruir();
     dom.raiz.remove();
+    if (window.__BRV2_CONTROLADOR === eu) window.__BRV2_CONTROLADOR = null;
     document.body.classList.remove('bv2Aberto');
     limparCache();
     if (focoAntes && focoAntes.isConnected && focoAntes.focus) focoAntes.focus({ preventScroll: true });
@@ -443,14 +452,7 @@ export function abrir(opcoes) {
   document.addEventListener('keydown', aoTeclar, true);
   document.addEventListener('focusin', aoFocar);
 
-  document.body.appendChild(dom.raiz);
-  document.body.classList.add('bv2Aberto');
-  desenhar(null);
-  dom.campo.focus({ preventScroll: true });
-  despachar({ tipo: 'PRONTO' });
-  gestor.iniciar(); // depois do PRONTO, que limpa o status: o motivo do modo leve precisa aparecer
-
-  return {
+  const eu = {
     raiz: dom.raiz,
     despachar,
     perguntar,
@@ -461,4 +463,15 @@ export function abrir(opcoes) {
     animando: () => gestor.animando(),     // há quadros sendo desenhados agora
     transicoes: () => gestor.transicoes()  // quantas trocas de cena já se animaram nesta abertura
   };
+  window.__BRV2_CONTROLADOR = eu;
+
+  document.body.appendChild(dom.raiz);
+  document.body.classList.add('bv2Aberto');
+  desenhar(null);
+  dom.campo.focus({ preventScroll: true });
+  despachar({ tipo: 'PRONTO' });
+  gestor.iniciar(); // depois do PRONTO, que limpa o status: o motivo do modo leve precisa aparecer
+  prebuscar(op.hoje ? op.hoje() : new Date(), op.deps); // sem esperar: a tela já aceita perguntas
+
+  return eu;
 }

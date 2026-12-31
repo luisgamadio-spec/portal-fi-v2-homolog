@@ -226,7 +226,8 @@ function portaDeEntrada() {
     location: { search: '?brv2=1', hash: '#/resultado-mes' }, URL,
     document: {
       baseURI: 'http://127.0.0.1/portal/', head: { appendChild: (l) => p.links.push(l) },
-      createElement: () => { const l = { remove: () => p.links.splice(p.links.indexOf(l), 1) }; return l; }
+      createElement: () => { const l = { remove: () => p.links.splice(p.links.indexOf(l), 1) }; return l; },
+      body: { classList: { contains: () => false, remove() {} } }, querySelector: () => null, querySelectorAll: () => []
     },
     NX_AUTH_CORE: { getContext: () => ({ isMaster: true }) }, NX_ENVIRONMENT: { name: 'LOCAL_DEV' },
     NX_BRABUS_AGENTE: { fechar: () => { p.agenteFechou += 1; } }, __BRV2_AUDIO_SINGLETON: { calar: () => { p.calou += 1; } },
@@ -515,6 +516,7 @@ test('salário e comissão: recusados antes de qualquer consulta', async (t) => 
   let consultas = 0;
   const deps = dependencias(); deps.provider = { loadMetrics: async () => { consultas += 1; }, loadModels: async () => { consultas += 1; } };
   const v2 = abrir({ urlCarro: null, hoje: () => HOJE, deps, depsVoz: somDeMentira().deps });
+  await passar(); consultas = 0; // a pré-busca da abertura não é da pergunta
   for (const f of ['salário da Europa', 'comissão dos vendedores nos últimos 3 meses']) { await v2.perguntar(f); assert.equal(v2.estado().nome, 'RECUSA', f); }
   assert.equal(consultas, 0);
   v2.fechar(false);

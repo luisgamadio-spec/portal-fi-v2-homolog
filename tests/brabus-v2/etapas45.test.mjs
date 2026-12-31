@@ -50,7 +50,7 @@ function abrirEntrada({ busca = '?brv2=1', master = true, ambiente = { name: 'AU
     location: { search: busca, hash: '#/resultado-mes' }, URL, Promise, Object, Error,
     document: {
       baseURI: 'http://127.0.0.1/portal/', createElement: () => ({ remove() { links.splice(links.indexOf(this), 1); } }),
-      head: { appendChild: (l) => links.push(l) }
+      head: { appendChild: (l) => links.push(l) }, body: { classList: { contains: () => false, remove() {} } }, querySelector: () => null, querySelectorAll: () => []
     },
     NX_AUTH_CORE: { getContext: () => ({ isMaster: master }) }, NX_ENVIRONMENT: ambiente || undefined
   };

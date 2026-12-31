@@ -114,9 +114,14 @@
     };
   }
 
+  // Com a v2 na tela, quem fala é só ela.
+  function v2Aberta() {
+    return document.body.classList.contains('bv2Aberto') || !!document.getElementById('bv2Raiz');
+  }
+
   function tocarFalas(estado) {
     var falas = estado.resposta.falas || [];
-    if (!falas.length) return;
+    if (!falas.length || v2Aberta()) return;
     var cfg = window.NX_INTELLIGENCE_CONFIG || {};
     if (!cfg.supabaseUrl || !window.NX_AUTH) return;
     window.NX_AUTH.getAccessToken().then(function (token) {
@@ -126,7 +131,7 @@
         headers: { 'Content-Type': 'application/json', apikey: cfg.supabasePublishableKey, Authorization: 'Bearer ' + token },
         body: JSON.stringify({ acao: 'narrar', frases: falas })
       }).then(function (r) { return r.ok ? r.json() : null; }).then(function (body) {
-        if (!body || !body.audio_base64 || !aberta) return;
+        if (!body || !body.audio_base64 || !aberta || v2Aberta()) return;
         var audio = new Audio('data:audio/mpeg;base64,' + body.audio_base64);
         estado.audio = audio;
         audio.play().catch(function () {});
