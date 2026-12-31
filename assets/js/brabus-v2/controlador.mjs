@@ -4,15 +4,15 @@
    Só um controlador vive no documento (window.__BRV2_CONTROLADOR); o substituído não pergunta nem fala.
    Não existe temporizador aqui: a tela só muda por ação da pessoa ou pela
    chegada da resposta que ela pediu. O palco 3D só é importado quando for usado. */
-import { ESTADOS } from './contratos.mjs?v=20261231v9';
-import { interpretar } from './interpretar.mjs?v=20261231v9';
-import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v9';
-import { montar, veiculoDe } from './montar.mjs?v=20261231v9';
-import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v9';
-import { criarGestorDePalco } from './modo.mjs?v=20261231v9';
-import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v9';
+import { ESTADOS } from './contratos.mjs?v=20261231v10';
+import { interpretar } from './interpretar.mjs?v=20261231v10';
+import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v10';
+import { montar, veiculoDe } from './montar.mjs?v=20261231v10';
+import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v10';
+import { criarGestorDePalco } from './modo.mjs?v=20261231v10';
+import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v10';
 
-const VERSAO_3D = '20261231v9';
+const VERSAO_3D = '20261231v10';
 
 const INICIO = [
   { rotulo: 'Grupo neste mês', pergunta: 'Resultado do grupo neste mês' },

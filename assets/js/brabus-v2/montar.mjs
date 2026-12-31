@@ -2,8 +2,8 @@
    Função pura. Um herói com a variação, os KPIs, os três meses, o detalhamento do recorte e os alertas:
    tudo na mesma tela, sem clique. Os números chegam prontos de consultar.mjs; aqui só se escolhe e se escreve.
    O valor exato, no centavo, está sempre no painel; o rótulo do gráfico é que vem abreviado ("R$ 34,1 mil"). */
-import { LIMITES, validarTela } from './contratos.mjs?v=20261231v9';
-import { mesCurto, rotuloDatas, rotuloMes } from './interpretar.mjs?v=20261231v9';
+import { LIMITES, validarTela } from './contratos.mjs?v=20261231v10';
+import { mesCurto, rotuloDatas, rotuloMes } from './interpretar.mjs?v=20261231v10';
 
 export const cent = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const uma = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

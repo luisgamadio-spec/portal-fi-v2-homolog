@@ -10,7 +10,7 @@
 @font-face{font-family:"Titillium Web";src:url("./vendor/fontes-lab/titillium-web-700.woff2") format("woff2");font-weight:700;font-display:swap}
 
 body.bv2Aberto{overflow:hidden}
-#bv2Raiz{--fundo:#0a0a0a;--bloco:#111111;--bloco-2:#161616;--texto:#eef0f1;--suave:#9a9da2;--mudo:#808080;--linha:rgba(255,255,255,.085);--linha-forte:rgba(255,255,255,.16);--sobe:#57b98a;--atencao:#dba648;--acao:#ee4b57;--foco:#ee4b57;--lado:clamp(16px,1.7vw,40px);
+#bv2Raiz{--fundo:#0a0a0a;--bloco:#111111;--bloco-2:#161616;--texto:#eef0f1;--suave:#9a9da2;--mudo:#808080;--linha:rgba(255,255,255,.085);--linha-forte:rgba(255,255,255,.16);--sobe:#57b98a;--atencao:#dba648;--acao:#ee4b57;--foco:var(--texto);--lado:clamp(16px,1.7vw,40px);
   position:fixed;inset:0;z-index:9400;box-sizing:border-box;background:var(--fundo);color:var(--texto);font-family:"Titillium Web",system-ui,sans-serif;font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased}
 #bv2Raiz :where(*){box-sizing:border-box}
 #bv2Raiz :where(p,h1,h2,dl,dd,ol,ul){margin:0;padding:0}
@@ -130,7 +130,7 @@ body.bv2Aberto{overflow:hidden}
 
 #bv2Raiz :is(.bv2Botao,.bv2Sugestao,.bv2Mic):hover{color:var(--texto)}
 #bv2Raiz .bv2Enviar:hover{filter:brightness(1.08)}
-/* ligado: inverte para claro, como o .dbBtnActive do portal; o vermelho é só do carro, do foco e do Perguntar */
+/* ligado: inverte para claro, como o .dbBtnActive do portal; o vermelho é só do carro e do Perguntar; o contorno de foco é claro */
 #bv2Raiz :is(.bv2Botao,.bv2Mic)[aria-pressed=true]{color:var(--fundo);background:var(--texto);border-color:var(--texto)}
 
 /* painel estreito: quatro KPIs não cabem numa linha, então vão dois a dois */

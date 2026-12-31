@@ -169,6 +169,13 @@ async function abreCaladaEResponde(p, conferir) {
   conferir(tts === 0, 'pediu voz sem pergunta: ' + p.tts.join(', '));
   if (a.estado !== 'PRONTO') return { abertura: a, tts: p.tts };
 
+  // o campo abre com o foco: contorno visível e neutro, porque vermelho é só do carro e do Perguntar
+  const foco = await p.page.evaluate(() => {
+    const e = getComputedStyle(document.activeElement);
+    return { campo: document.activeElement.matches('.bv2Campo:focus-visible'), contorno: [e.outlineStyle, e.outlineWidth, e.outlineOffset, e.outlineColor].join(' '), borda: e.borderTopColor };
+  });
+  conferir(foco.campo && foco.contorno === 'solid 2px 2px rgb(238, 240, 241)' && foco.borda === 'rgba(255, 255, 255, 0.16)', 'foco do campo na abertura: ' + JSON.stringify(foco));
+
   // o portal redesenha a rota com a tela aberta: continua a mesma, calada
   await p.page.evaluate(() => { window.__tela = document.querySelector('#bv2Raiz'); window.NX_ROUTER.navigate('resultado-mes'); window.NX_ROUTER.resolveInitial(); });
   await esperar(1000);
