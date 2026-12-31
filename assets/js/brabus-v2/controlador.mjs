@@ -4,15 +4,15 @@
    Só um controlador vive no documento (window.__BRV2_CONTROLADOR); o substituído não pergunta nem fala.
    A tela só muda por ação da pessoa ou pela chegada da resposta que ela pediu. O único temporizador é o
    limite da leitura: sem ele, uma consulta que nunca volta deixaria o Perguntar desabilitado para sempre. O palco 3D só é importado quando for usado. */
-import { ESTADOS } from './contratos.mjs?v=20261231v12';
-import { interpretar } from './interpretar.mjs?v=20261231v12';
-import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v12';
-import { montar, veiculoDe } from './montar.mjs?v=20261231v12';
-import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v12';
-import { criarGestorDePalco } from './modo.mjs?v=20261231v12';
-import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v12';
+import { ESTADOS } from './contratos.mjs?v=20261231v13';
+import { interpretar } from './interpretar.mjs?v=20261231v13';
+import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v13';
+import { montar, veiculoDe } from './montar.mjs?v=20261231v13';
+import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v13';
+import { criarGestorDePalco } from './modo.mjs?v=20261231v13';
+import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v13';
 
-const VERSAO_3D = '20261231v12';
+const VERSAO_3D = '20261231v13';
 
 const LIMITE_LEITURA_MS = 60000;
 
@@ -161,24 +161,34 @@ function sinal(classe, direcao, texto) {
   return no;
 }
 
+/* A variação e, pequeno ao lado ou abaixo, o valor do período anterior: "▼ −20,0%  nov: 100". */
+function comparacao(classe, item, quando) {
+  const no = el('span', 'bv2Comparacao');
+  no.append(sinal(classe, item.direcao, item.variacao));
+  if (item.anterior && quando) no.append(el('span', 'bv2Anterior', quando + ': ' + item.anterior));
+  return no;
+}
+
 function blocoHeroi(tela) {
   const caixa = el('header', 'bv2Topico bv2BlocoHeroi');
   caixa.append(el('h1', 'bv2Titulo', tela.titulo), el('p', 'bv2HeroiRotulo', tela.heroi.rotulo), comCru(el('p', 'bv2Heroi', tela.heroi.valor), tela.heroi.cru));
   if (tela.variacao) {
     const linha = el('p', 'bv2Variacao', null, { 'data-direcao': tela.variacao.direcao });
-    linha.append(sinal('bv2VariacaoValor', tela.variacao.direcao, tela.variacao.valor), el('span', 'bv2VariacaoContra', tela.variacao.contra));
+    const contra = el('span', 'bv2VariacaoContra', tela.variacao.contra);
+    if (tela.variacao.contra && tela.variacao.anterior) contra.append(el('span', 'bv2VariacaoAnterior', ' (' + tela.variacao.anterior + ')'));
+    linha.append(sinal('bv2VariacaoValor', tela.variacao.direcao, tela.variacao.valor), contra);
     caixa.append(comCru(linha, tela.variacao.cru));
   }
   if (tela.frase) caixa.append(el('p', 'bv2Frase', tela.frase));
   return caixa;
 }
 
-function blocoKpis(kpis) {
+function blocoKpis(kpis, quando) {
   const lista = el('dl', 'bv2Topico bv2Kpis');
   kpis.forEach((k) => {
     const item = el('div', 'bv2Kpi'), valor = el('dd', 'bv2KpiValor');
     valor.append(comCru(el('strong', '', k.valor), k.cru));
-    if (k.variacao && k.direcao) valor.append(sinal('bv2KpiVariacao', k.direcao, k.variacao));
+    if (k.variacao && k.direcao) valor.append(comparacao('bv2KpiVariacao', k, quando));
     item.append(el('dt', '', k.rotulo), valor);
     lista.append(item);
   });
@@ -204,13 +214,13 @@ function blocoTendencia(t) {
   return caixa;
 }
 
-function blocoDetalhe(b) {
+function blocoDetalhe(b, quando) {
   const caixa = el('section', 'bv2Topico bv2Detalhe'), lista = el('ul', 'bv2Linhas');
   b.linhas.forEach((l) => {
     const item = el('li', 'bv2Linha' + (l.destaque ? ' destaque' : '')), cabeca = el('div', 'bv2LinhaTopo'), pe = el('div', 'bv2LinhaPe');
     cabeca.append(el('span', 'bv2LinhaNome', l.nome), comCru(el('strong', '', l.valor), l.cru));
     pe.append(el('span', '', l.apoio.join(' · ')));
-    if (l.variacao && l.direcao) pe.append(sinal('bv2LinhaSinal', l.direcao, l.variacao));
+    if (l.variacao && l.direcao) pe.append(comparacao('bv2LinhaSinal', l, quando));
     const trilho = el('div', 'bv2Trilho', null, { 'aria-hidden': 'true' }), barra = el('i', '');
     barra.style.width = (l.parte * 100).toFixed(1) + '%';
     trilho.append(barra);
@@ -231,12 +241,12 @@ function desenharPainel(painel, e) {
   const tela = e.tela;
   if (tela) {
     nos.push(blocoHeroi(tela));
-    if (tela.kpis.length) nos.push(blocoKpis(tela.kpis));
+    if (tela.kpis.length) nos.push(blocoKpis(tela.kpis, tela.periodoAnterior));
     if (tela.alertas.length) nos.push(blocoAlertas(tela.alertas));
     if (tela.tendencia3m) nos.push(blocoTendencia(tela.tendencia3m));
     if (tela.detalhes.length) {
       const caixa = el('div', 'bv2Detalhes'); // grade própria: um bloco só ocupa a largura toda
-      caixa.append(...tela.detalhes.map(blocoDetalhe));
+      caixa.append(...tela.detalhes.map((b) => blocoDetalhe(b, tela.periodoAnterior)));
       nos.push(caixa);
     }
     if (tela.aviso) nos.push(el('p', 'bv2Aviso', tela.aviso));

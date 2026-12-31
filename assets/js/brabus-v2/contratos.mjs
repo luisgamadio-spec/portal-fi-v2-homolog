@@ -12,11 +12,12 @@
 
    Tela (saída de montar.mjs): UMA por pergunta, completa, sem nada escondido atrás de clique
      { intencao, titulo, veiculo: 'picape' | 'suv',
+       periodoAnterior: de quando são os valores `anterior` ('nov'; vazio sem comparação),
        heroi: { rotulo, valor, cru },
-       variacao: { direcao, valor, contra, fala, cru, pct } | null,
-       kpis: [{ rotulo, valor, cru, variacao, direcao }],
+       variacao: { direcao, valor, contra, anterior, fala, cru, pct } | null,
+       kpis: [{ rotulo, valor, cru, variacao, direcao, anterior }],
        tendencia3m: { rotulo, medida, meses: [{ nome, periodo, valor, cru, vendas, fins, share, apoio, direcao, atual }] } | null,
-       detalhes: [{ titulo, linhas: [{ nome, valor, cru, vendidos, financiados, share, receita, apoio, variacao, direcao, parte, destaque }] }],
+       detalhes: [{ titulo, linhas: [{ nome, valor, cru, vendidos, financiados, share, receita, apoio, variacao, direcao, anterior, parte, destaque }] }],
        alertas: [{ tipo: 'destaque' | 'atencao', texto }],
        forma, itens: [{ nome, valor, texto, heroi }],
        frase, fala (opcional: o que a voz diz no lugar da frase), aviso, sugestoes: [{ rotulo, pergunta }] } */
@@ -78,7 +79,7 @@ function variacaoValida(v) {
   if (v == null) return null;
   if (!texto(v.valor) || !texto(v.direcao)) throw new Error('Variação incompleta');
   return {
-    direcao: direcaoValida(v.direcao, 'Variação'), valor: texto(v.valor), contra: texto(v.contra), fala: texto(v.fala),
+    direcao: direcaoValida(v.direcao, 'Variação'), valor: texto(v.valor), contra: texto(v.contra), anterior: texto(v.anterior), fala: texto(v.fala),
     cru: numeroValido(v.cru, 'Variação'), pct: numeroValido(v.pct, 'Variação')
   };
 }
@@ -104,7 +105,7 @@ function linhaValida(l) {
   return {
     nome: texto(l.nome), valor: texto(l.valor), cru: n(l.cru),
     vendidos: n(l.vendidos), financiados: n(l.financiados), share: n(l.share), receita: n(l.receita),
-    apoio: (l.apoio || []).map(texto).filter(Boolean), variacao: texto(l.variacao), direcao: direcaoValida(l.direcao, 'Detalhe'),
+    apoio: (l.apoio || []).map(texto).filter(Boolean), variacao: texto(l.variacao), direcao: direcaoValida(l.direcao, 'Detalhe'), anterior: texto(l.anterior),
     parte: Math.min(1, Math.max(0, n(l.parte) || 0)), destaque: l.destaque === true
   };
 }
@@ -133,7 +134,7 @@ export function validarTela(tela) {
   if (forma !== 'carro' && itens.length < 1) throw new Error('Gráfico sem itens');
 
   const kpis = (tela.kpis || []).map((k) => Object.assign(medidaValida(k, 'KPI'), {
-    variacao: texto(k.variacao), direcao: direcaoValida(k.direcao, 'KPI')
+    variacao: texto(k.variacao), direcao: direcaoValida(k.direcao, 'KPI'), anterior: texto(k.anterior)
   }));
   if (kpis.length > LIMITES.MAX_KPIS) throw new Error('KPIs demais na tela');
 
@@ -149,7 +150,7 @@ export function validarTela(tela) {
   return Object.assign({}, tela, {
     forma, titulo: texto(tela.titulo), heroi: medidaValida(tela.heroi, 'Herói'), variacao: variacaoValida(tela.variacao),
     kpis, tendencia3m: tendenciaValida(tela.tendencia3m), detalhes: (tela.detalhes || []).map(detalheValido).filter((b) => b.linhas.length),
-    alertas, itens, sugestoes, frase: texto(tela.frase), aviso: texto(tela.aviso)
+    alertas, itens, sugestoes, periodoAnterior: texto(tela.periodoAnterior), frase: texto(tela.frase), aviso: texto(tela.aviso)
   });
 }
 

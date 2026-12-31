@@ -2,8 +2,8 @@
    Função pura. Um herói com a variação, os KPIs, os três meses, o detalhamento do recorte e os alertas:
    tudo na mesma tela, sem clique. Os números chegam prontos de consultar.mjs; aqui só se escolhe e se escreve.
    O valor exato, no centavo, está sempre no painel; o rótulo do gráfico é que vem abreviado ("R$ 34,1 mil"). */
-import { LIMITES, validarTela } from './contratos.mjs?v=20261231v12';
-import { mesCurto, rotuloDatas, rotuloMes } from './interpretar.mjs?v=20261231v12';
+import { LIMITES, validarTela } from './contratos.mjs?v=20261231v13';
+import { mesCurto, rotuloDatas, rotuloMes } from './interpretar.mjs?v=20261231v13';
 
 export const cent = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const uma = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -69,6 +69,33 @@ export function variar(nome, atual, anterior, contra) {
     direcao, valor: p + ' (' + comSinal(dif, fmt) + ')', curto: p, contra: contra ? 'vs. ' + contra : '',
     fala: verbo + p.replace(/^[+−]/, '') + ', ou ' + fmt(Math.abs(dif)) + periodo + '.', cru: dif, pct: (a - b) / Math.abs(b)
   };
+}
+
+/* O valor que gerou a variação, escrito: "100", "R$ 1.234,56". Vazio quando ele não existe: sem o dado, ou média de um
+   período sem nada para dividir (o zero ali é só falta de base). Zero de verdade sai como zero. */
+const BASE_DA_MEDIA = { share: 'vendas', retorno: 'producao', participacao: 'totalFins', ticket: 'fins', pmt: 'fins', prazo: 'fins', entrada: 'entrada' };
+function valorAnterior(nome, b) {
+  if (b[nome] == null || (!b[nome] && b[BASE_DA_MEDIA[nome]] === 0)) return '';
+  return MEDIDAS[nome].fmt(b[nome]);
+}
+
+/* A variação entre dois recortes, com o valor anterior junto. */
+function variarDe(nome, n, b, contra) {
+  const v = b ? variar(nome, n[nome], b[nome] == null ? 0 : b[nome], contra) : null;
+  return v && Object.assign(v, { anterior: valorAnterior(nome, b) });
+}
+const camposDaVariacao = (v) => ({ variacao: v ? v.curto : '', direcao: v ? v.direcao : '', anterior: v ? v.anterior : '' });
+
+/* De quando é o valor anterior, em poucas letras: "nov"; "dez/25" quando é de um ano antes ou mais; "1 a 5/12" dentro do mesmo mês. */
+export function periodoCurto(p) {
+  if (!p.comparacaoInicio) return '';
+  const ini = p.comparacaoInicio, fim = p.comparacaoFim, mes = (d) => mesCurto(d).toLowerCase();
+  const ordem = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)), meses = Math.abs(ordem(p.inicio) - ordem(ini));
+  if (!meses && ini.slice(0, 7) === fim.slice(0, 7)) {
+    const d1 = Number(ini.slice(8)), d2 = Number(fim.slice(8));
+    return (d1 === d2 ? d1 : d1 + ' a ' + d2) + '/' + ini.slice(5, 7);
+  }
+  return (ini.slice(0, 7) === fim.slice(0, 7) ? '' : mes(ini) + ' a ') + mes(fim) + (meses >= 12 ? '/' + fim.slice(2, 4) : '');
 }
 
 const contraDe = (p) => (p.comparacaoInicio ? rotuloMes(p.comparacaoInicio, p.comparacaoFim, p.inicio.slice(0, 4)) : '');
@@ -179,8 +206,7 @@ const ordenar = (lista, p) => ordenarPor(lista, p.plano ? 'fins' : nomeMedida(p)
 
 function kpisDe(nomes, n, b) {
   return nomes.filter((nome) => n[nome] != null).map((nome) => {
-    const v = b ? variar(nome, n[nome], b[nome] == null ? 0 : b[nome]) : null;
-    return Object.assign(medida(nome, n), { rotulo: ROTULO_KPI[nome] || MEDIDAS[nome].rotulo, variacao: v ? v.curto : '', direcao: v ? v.direcao : '' });
+    return Object.assign(medida(nome, n), { rotulo: ROTULO_KPI[nome] || MEDIDAS[nome].rotulo }, camposDaVariacao(variarDe(nome, n, b)));
   });
 }
 
@@ -195,14 +221,13 @@ function nomesDeKpi(p, heroi) {
 /* Uma linha do detalhamento: vendidos, financiados, share e receita, com o valor principal em destaque. */
 function linhaDe(nome, n, b, op) {
   const o = op || {}, principal = o.medida || 'receitaTotal';
-  const v = b ? variar(principal, n[principal], b[principal] == null ? 0 : b[principal]) : null;
   const apoio = [contar(n.vendas, 'vendido', 'vendidos'), contar(n.fins, 'financiado', 'financiados'), pct(n.share) + ' de share'];
   if (principal !== 'receitaTotal') apoio.push(cent(n.receitaTotal) + ' de receita');
-  return {
+  return Object.assign({
     nome, valor: MEDIDAS[principal].fmt(n[principal]), cru: n[principal] || 0,
     vendidos: n.vendas || 0, financiados: n.fins || 0, share: n.share || 0, receita: n.receitaTotal || 0,
-    apoio, variacao: v ? v.curto : '', direcao: v ? v.direcao : '', destaque: !!o.destaque
-  };
+    apoio, destaque: !!o.destaque
+  }, camposDaVariacao(variarDe(principal, n, b)));
 }
 
 function bloco(tituloDoBloco, linhas) {
@@ -220,11 +245,11 @@ const deptosDe = (dados) => dados.departamentos.map((x) => Object.assign({}, x, 
 function blocoDePlanos(planos, antes, destaque) {
   const lista = planosEmOrdem(planos), total = lista.reduce((s, x) => s + x.qtd, 0);
   return bloco('Planos de Novos', lista.map((x) => {
-    const v = antes ? variar('fins', x.qtd, antes[x.k] || 0) : null;
-    return {
+    const v = antes ? variarDe('fins', { fins: x.qtd }, { fins: antes[x.k] || 0 }) : null;
+    return Object.assign({
       nome: PLANO_NOME[x.k], valor: contar(x.qtd, 'contrato', 'contratos'), cru: x.qtd, vendidos: null, financiados: x.qtd, share: null, receita: null,
-      apoio: [pct(x.qtd / total) + ' dos financiamentos'], variacao: v ? v.curto : '', direcao: v ? v.direcao : '', destaque: x.k === destaque
-    };
+      apoio: [pct(x.qtd / total) + ' dos financiamentos'], destaque: x.k === destaque
+    }, camposDaVariacao(v));
   }));
 }
 
@@ -326,7 +351,7 @@ function executiva(p, dados, assunto, nome) {
   const ler = leitorDe(p, dados);
   const n = ler(dados.atual), b = dados.anterior ? ler(dados.anterior) : null;
   return {
-    titulo: titulo(assunto, p, dados), heroi: medida(nome, n), variacao: b ? variar(nome, n[nome], b[nome] || 0, contraDe(p)) : null,
+    titulo: titulo(assunto, p, dados), heroi: medida(nome, n), variacao: variarDe(nome, n, b, contraDe(p)),
     kpis: kpisDe(nomesDeKpi(p, nome), n, b), tendencia3m: tendenciaDe(dados.tendencia, nome, ler),
     detalhes: [], alertas: [], forma: 'carro', itens: [], frase: '', aviso: n.vendas || n.fins ? '' : 'Nenhuma venda neste recorte.'
   };
@@ -449,7 +474,7 @@ function telaDuasLojas(p, dados) {
   const tela = {
     titulo: titulo(x.nome + ' contra ' + y.nome, p, dados),
     heroi: { rotulo: rotulo + ' · ' + frente.nome, valor: fmt(frente.valor), cru: frente.valor },
-    variacao: frente.lado.antes ? variar(nome, frente.valor, ler(frente.lado.antes)[nome] || 0, contra) : null,
+    variacao: variarDe(nome, ler(frente.lado), frente.lado.antes && ler(frente.lado.antes), contra),
     kpis: [{ rotulo: 'Diferença entre as lojas', valor: fmt(dif), cru: dif, variacao: '', direcao: '' }],
     tendencia3m: tendenciaDe(frente.lado.tendencia, nome, ler, frente.nome),
     detalhes: [bloco('Lado a lado', lados.map((l) => linhaDe(l.nome, l.lado.numeros, l.lado.antes && l.lado.antes.numeros, { destaque: l === frente })))],
@@ -475,7 +500,7 @@ function telaRanking(p, dados, lista, assunto, tituloDaLista) {
   const tela = {
     titulo: titulo(assunto, p, dados),
     heroi: { rotulo: rotulo + ' · ' + primeiro.nome, valor: MEDIDAS[nome].fmt(primeiro.numeros[nome]), cru: primeiro.numeros[nome] || 0 },
-    variacao: primeiro.antes ? variar(nome, primeiro.numeros[nome], primeiro.antes[nome] || 0, contra) : null,
+    variacao: variarDe(nome, primeiro.numeros, primeiro.antes, contra),
     kpis: kpisDe(p.plano ? ['producao', 'ticket'] : nomesDeKpi(p, nome), primeiro.numeros, primeiro.antes),
     tendencia3m: tendenciaDe(dados.tendencia, nome, leitorDe(p, dados), recorte(p, dados)),
     detalhes: [], alertas: [], forma: 'carro', itens: [], aviso: '',
@@ -509,7 +534,7 @@ function telaPlanos(p, dados) {
   };
   return comGrafico({
     titulo: titulo('Planos', p, dados), heroi: { rotulo: 'Contratos no ' + nome, valor: inteiro(lista[0].qtd), cru: lista[0].qtd },
-    variacao: antes ? variar('fins', lista[0].qtd, antes[k] || 0, contraDe(p)) : null,
+    variacao: antes ? variarDe('fins', { fins: lista[0].qtd }, { fins: antes[k] || 0 }, contraDe(p)) : null,
     kpis: kpisDe(['vendas', 'fins', 'share', 'producao'], dados.atual.numeros, dados.anterior && dados.anterior.numeros),
     tendencia3m: tendenciaDe(dados.tendencia, 'fins', doPlano, 'Plano ' + nome),
     detalhes: [blocoDePlanos(dados.atual.planos, antes, k)], alertas: [], forma: 'carro', itens: [], aviso: '',
@@ -521,7 +546,7 @@ function telaPlano(p, dados) {
   const a = dados.atual.plano, b = dados.anterior && dados.anterior.plano, nome = PLANO_NOME[p.plano], outros = a.totalFins - a.fins;
   const tela = {
     titulo: titulo('Plano ' + nome, p, dados), heroi: { rotulo: 'Contratos no ' + nome, valor: inteiro(a.fins), cru: a.fins },
-    variacao: b ? variar('fins', a.fins, b.fins, contraDe(p)) : null,
+    variacao: variarDe('fins', a, b, contraDe(p)),
     kpis: kpisDe(['participacao', 'producao', 'receita', 'ticket'], a, b), // por modelo, a RPC só traz a contagem: os demais somem
     tendencia3m: tendenciaDe(dados.tendencia, 'fins', leitorDe(p, dados)),
     detalhes: [blocoDePlanos(dados.atual.planos, dados.anterior && dados.anterior.planos, p.plano)],
@@ -571,6 +596,6 @@ export function montar(dados) {
   else if (dados.tendencia.some((m) => !m.lado)) avisos.push('Um dos três meses não carregou.');
   if (!semVendedor && seguroSemContagem(p, dados)) avisos.push(AVISO_SEGURO);
   return validarTela(Object.assign(tela, {
-    aviso: avisos.filter(Boolean).join(' '), intencao: p.intencao, veiculo: veiculoDe(p), sugestoes: sugestoes(p, dados)
+    aviso: avisos.filter(Boolean).join(' '), intencao: p.intencao, veiculo: veiculoDe(p), periodoAnterior: periodoCurto(p), sugestoes: sugestoes(p, dados)
   }));
 }
