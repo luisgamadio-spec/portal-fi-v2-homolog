@@ -6,7 +6,7 @@
 import { ESTADOS } from './contratos.mjs?v=20261231v5';
 import { interpretar } from './interpretar.mjs?v=20261231v5';
 import { consultar, limparCache } from './consultar.mjs?v=20261231v5';
-import { montar, veiculoDe } from './montar.mjs?v=20261231v5';
+import { montar, veiculoDe } from './montar.mjs?v=20261231v6';
 import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v5';
 import { criarGestorDePalco } from './modo.mjs?v=20261231v5';
 import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v5';

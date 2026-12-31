@@ -112,7 +112,9 @@ test('telas: limites, título e ida e volta das sugestões', async () => {
     assert.ok(t.kpis.length <= 4, f); assert.ok(t.alertas.length <= 3, f); assert.ok(t.itens.length <= 5, f); assert.ok(t.sugestoes.length <= 3);
     assert.match(t.titulo, /\d{4}$/);
     const h = t.itens.find((i) => i.heroi); if (h && mesmoHeroi.includes(t.intencao)) assert.equal(h.valor, t.heroi.cru, f);
-    if (t.heroi.cru) { assert.equal(t.tendencia3m.meses.length, 3, f); assert.ok(t.detalhes.length || t.intencao === 'comparacao_3m', f + ' sem detalhamento'); }
+    // resumo só de Seminovos não tem Novos vs. Seminovos nem modelos: o detalhamento é o gráfico das lojas
+    const soGrafico = t.intencao === 'comparacao_3m' || (f === 'share de seminovos' && t.forma === 'colunas');
+    if (t.heroi.cru) { assert.equal(t.tendencia3m.meses.length, 3, f); assert.ok(t.detalhes.length || soGrafico, f + ' sem detalhamento'); }
     for (const s of t.sugestoes) { const r = q(s.pergunta); assert.equal(r.tipo, 'analise', f + ' → ' + s.pergunta + ' ' + r.mensagem); await tela(s.pergunta); }
   }
 });

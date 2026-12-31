@@ -10,7 +10,7 @@
 @font-face{font-family:"Titillium Web";src:url("./vendor/fontes-lab/titillium-web-700.woff2") format("woff2");font-weight:700;font-display:swap}
 
 body.bv2Aberto{overflow:hidden}
-#bv2Raiz{--fundo:#070a11;--texto:#f4f7fc;--suave:#a9b7cc;--linha:rgba(169,183,204,.24);--sobe:#6fd3a0;--atencao:#f0b35a;--acao:#ff253a;
+#bv2Raiz{--fundo:#070a11;--texto:#f4f7fc;--suave:#a9b7cc;--rotulo:#c5d0e0;--bloco:rgba(169,183,204,.07);--linha:rgba(169,183,204,.24);--sobe:#6fd3a0;--atencao:#f0b35a;--acao:#ff253a;
   position:fixed;inset:0;z-index:9400;box-sizing:border-box;background:var(--fundo);color:var(--texto);font-family:"Titillium Web",system-ui,sans-serif;font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased}
 #bv2Raiz :where(*){box-sizing:border-box}
 #bv2Raiz :where(p,h1,h2,dl,dd,ol,ul){margin:0;padding:0}
@@ -39,7 +39,7 @@ body.bv2Aberto{overflow:hidden}
 
 /* a mensagem principal */
 #bv2Raiz .bv2HeroiRotulo{margin-top:12px;font-size:20px}
-#bv2Raiz .bv2Heroi{font-size:clamp(44px,4vw,96px);font-weight:700;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
+#bv2Raiz .bv2Heroi{font-size:clamp(45px,4.2vw,100px);font-weight:700;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
 #bv2Raiz .bv2Variacao{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:8px;font-size:clamp(19px,1.25vw,28px)}
 #bv2Raiz .bv2VariacaoValor{font-weight:600}
 #bv2Raiz .bv2VariacaoContra{color:var(--suave)}
@@ -49,12 +49,13 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2Sinal.subindo{color:var(--sobe)}
 #bv2Raiz .bv2Sinal.caindo{color:var(--atencao)}
 
-#bv2Raiz .bv2Kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 24px;padding:14px 0;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
-#bv2Raiz .bv2Kpi{min-width:0}
-#bv2Raiz .bv2Kpi dt{color:var(--suave);font-size:15px}
-#bv2Raiz .bv2KpiValor{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
-#bv2Raiz .bv2KpiValor strong{font-size:clamp(22px,1.45vw,34px);font-weight:600;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
-#bv2Raiz .bv2KpiVariacao{font-size:15px}
+/* cada bloco parte da largura do conteúdo: um valor em milhões ganha espaço em vez de vazar */
+#bv2Raiz .bv2Kpis{display:flex;flex-wrap:wrap;gap:12px}
+#bv2Raiz .bv2Kpi{flex:1 1 auto;min-width:130px;padding:12px 16px;border-radius:14px;background:var(--bloco)}
+#bv2Raiz .bv2Kpi dt{color:var(--rotulo);font-size:15px}
+#bv2Raiz .bv2KpiValor{display:grid;justify-items:start}
+#bv2Raiz .bv2KpiValor strong{font-size:clamp(23px,1.5vw,38px);font-weight:600;line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bv2Raiz .bv2KpiVariacao{font-size:16px}
 
 #bv2Raiz .bv2Alertas{display:grid;gap:6px}
 #bv2Raiz .bv2Alerta{display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;font-size:17px;line-height:1.35}
@@ -64,23 +65,25 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2Subtitulo{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin-bottom:8px;font-size:17px;font-weight:600}
 #bv2Raiz .bv2Subtitulo span{color:var(--suave);font-size:15px;font-weight:400}
 
-#bv2Raiz .bv2Meses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.4vw,32px)}
-#bv2Raiz .bv2Mes{min-width:0;padding-top:8px;border-top:2px solid var(--linha);color:var(--suave);font-size:14px}
+#bv2Raiz .bv2Meses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.5vw,40px)}
+#bv2Raiz .bv2Mes{min-width:0;padding-top:10px;border-top:2px solid var(--linha);color:var(--suave);font-size:15px}
 #bv2Raiz .bv2Mes.atual{border-top-color:var(--texto)}
-#bv2Raiz .bv2MesNome{display:flex;gap:8px;font-size:15px}
-#bv2Raiz .bv2MesValor{display:block;color:var(--texto);font-size:clamp(18px,1.2vw,28px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bv2Raiz .bv2MesNome{display:flex;gap:8px;color:var(--rotulo);font-size:16px}
+#bv2Raiz .bv2MesValor{display:block;margin:2px 0 4px;color:var(--texto);font-size:clamp(19px,1.3vw,34px);font-weight:600;line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums}
 
-/* o detalhamento: nome e valor em destaque, o resto em apoio e uma barra fina de proporção */
-#bv2Raiz .bv2Detalhes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px clamp(24px,2vw,48px);align-items:start}
+/* o detalhamento em cartões: nome e valor grandes, a variação logo abaixo do valor e uma barra fina de proporção */
+#bv2Raiz .bv2Detalhes{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(18px,2vh,30px)}
 #bv2Raiz .bv2Detalhe{min-width:0}
-#bv2Raiz .bv2Linhas{display:grid;gap:10px}
-#bv2Raiz .bv2LinhaTopo,#bv2Raiz .bv2LinhaPe{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-#bv2Raiz .bv2LinhaNome{min-width:0;overflow-wrap:anywhere}
-#bv2Raiz .bv2LinhaTopo strong{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-#bv2Raiz .bv2Linha.destaque .bv2LinhaNome{font-weight:700}
-#bv2Raiz .bv2LinhaPe{color:var(--suave);font-size:14px;line-height:1.35}
-#bv2Raiz .bv2LinhaSinal{white-space:nowrap}
-#bv2Raiz .bv2Trilho{height:3px;margin-top:5px;border-radius:2px;background:rgba(169,183,204,.14);overflow:hidden}
+#bv2Raiz .bv2Linhas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+#bv2Raiz .bv2Linha{min-width:0;padding:12px 16px;border-radius:14px;background:var(--bloco)}
+#bv2Raiz .bv2Linha.destaque{background:rgba(169,183,204,.15)}
+#bv2Raiz .bv2LinhaTopo,#bv2Raiz .bv2LinhaPe{display:flex;justify-content:space-between;align-items:baseline;gap:2px 10px}
+#bv2Raiz .bv2LinhaTopo{flex-wrap:wrap;font-size:19px;line-height:1.3}
+#bv2Raiz .bv2LinhaNome{min-width:0;font-weight:600;overflow-wrap:anywhere}
+#bv2Raiz .bv2LinhaTopo strong{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bv2Raiz .bv2LinhaPe{margin-top:2px;color:var(--rotulo);font-size:15px;line-height:1.4}
+#bv2Raiz .bv2LinhaSinal{font-size:1.07em;font-weight:600;white-space:nowrap}
+#bv2Raiz .bv2Trilho{height:4px;margin-top:8px;border-radius:2px;background:rgba(169,183,204,.14);overflow:hidden}
 #bv2Raiz .bv2Trilho i{display:block;height:100%;border-radius:2px;background:#7f92b0}
 #bv2Raiz .bv2Linha.destaque .bv2Trilho i{background:var(--texto)}
 #bv2Raiz .bv2Aviso{padding:10px 14px;border:1px solid var(--linha);border-radius:10px;font-size:15px}
@@ -112,6 +115,29 @@ body.bv2Aberto{overflow:hidden}
 /* ligado: inverte para claro, porque o vermelho é só do carro e do Perguntar */
 #bv2Raiz :is(.bv2Botao,.bv2Mic)[aria-pressed=true]{color:var(--fundo);background:var(--texto);border-color:var(--texto)}
 
+/* painel estreito: quatro KPIs não cabem numa linha, então vão dois a dois */
+@media (max-width:1499px){
+  #bv2Raiz .bv2Kpi{min-width:calc(50% - 6px)}
+}
+/* telas grandes: os textos de apoio crescem junto com os valores e os cartões ficam em duas colunas */
+@media (min-width:1600px){
+  #bv2Raiz .bv2Titulo{font-size:clamp(18px,.95vw,26px)}
+  #bv2Raiz .bv2HeroiRotulo{font-size:clamp(20px,1.05vw,30px)}
+  #bv2Raiz .bv2Variacao{font-size:clamp(20px,1.3vw,34px)}
+  #bv2Raiz .bv2Frase,#bv2Raiz .bv2Alerta{font-size:clamp(17px,.95vw,25px)}
+  #bv2Raiz .bv2Subtitulo{font-size:clamp(18px,1vw,26px)}
+  #bv2Raiz .bv2Subtitulo span,#bv2Raiz .bv2Kpi dt,#bv2Raiz .bv2KpiVariacao,#bv2Raiz .bv2MesNome{font-size:clamp(16px,.85vw,22px)}
+  #bv2Raiz .bv2Mes,#bv2Raiz .bv2LinhaPe{font-size:clamp(15px,.8vw,20px)}
+  #bv2Raiz .bv2LinhaTopo{font-size:clamp(20px,1.15vw,28px)}
+  #bv2Raiz .bv2Linhas{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bv2Raiz .bv2Linha:only-child{grid-column:1/-1}
+}
+@media (min-width:2400px) and (min-height:1200px){
+  #bv2Raiz .bv2Painel{gap:22px}
+  #bv2Raiz .bv2Kpis,#bv2Raiz .bv2Linhas{gap:14px}
+  #bv2Raiz .bv2Kpi,#bv2Raiz .bv2Linha{padding:12px 24px}
+}
+
 @media (max-width:860px){
   #bv2Raiz .bv2App{gap:10px;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
   #bv2Raiz .bv2Marca{font-size:16px}
@@ -127,14 +153,17 @@ body.bv2Aberto{overflow:hidden}
   #bv2Raiz .bv2Heroi{font-size:clamp(32px,10.5vw,52px)}
   #bv2Raiz .bv2Variacao{margin-top:4px;font-size:17px}
   #bv2Raiz .bv2Frase{margin-top:4px;font-size:15px}
-  #bv2Raiz .bv2Kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;padding:10px 0}
+  #bv2Raiz .bv2Kpis,#bv2Raiz .bv2Linhas{gap:8px}
+  #bv2Raiz .bv2Kpi{min-width:calc(50% - 4px);padding:8px 12px}
   #bv2Raiz .bv2Kpi dt{font-size:14px}
-  #bv2Raiz .bv2KpiValor strong{font-size:20px}
-  #bv2Raiz .bv2KpiVariacao{font-size:14px}
+  #bv2Raiz .bv2KpiValor strong{font-size:21px}
+  #bv2Raiz .bv2KpiVariacao{font-size:15px}
+  #bv2Raiz .bv2Linha{padding:10px 14px}
+  #bv2Raiz .bv2LinhaTopo{font-size:18px}
   #bv2Raiz .bv2Alerta{font-size:15px}
   #bv2Raiz .bv2Meses{gap:10px}
   #bv2Raiz .bv2Mes{font-size:13px}
-  #bv2Raiz .bv2MesValor{font-size:clamp(13px,3.8vw,18px)}
+  #bv2Raiz .bv2MesValor{font-size:clamp(13px,3.8vw,20px)}
   #bv2Raiz .bv2Aviso{padding:6px 10px;font-size:14px}
   #bv2Raiz .bv2Rotulo strong{font-size:clamp(11px,3.1vw,15px)}
   #bv2Raiz .bv2RotuloNome{font-size:12px}

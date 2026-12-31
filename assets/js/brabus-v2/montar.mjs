@@ -339,12 +339,12 @@ function graficoOuPeriodos(p, dados, tela, nome, forma, itens) {
   return comGrafico(tela, forma, itens);
 }
 
+/* As lojas ficam no gráfico, que é o protagonista, e nos alertas: repeti-las em lista no painel virava planilha. */
 function telaGrupo(p, dados) {
   const nome = nomeMedida(p), tela = executiva(p, dados, '', nome);
   if (dados.departamentos) tela.detalhes.push(blocoDe('Novos e Seminovos', deptosDe(dados)));
   if (dados.familias) tela.detalhes.push(blocoDe('Modelos', familiasDe(dados)));
-  tela.detalhes.push(blocoDe('Ranking das lojas', ordenarPor(dados.lojas, nome), { medida: nome }));
-  tela.alertas = limitarAlertas(alertasDe(dados.lojas, dados.atual.numeros, contraDe(p)));
+  tela.alertas = alertasDe(dados.lojas, dados.atual.numeros, contraDe(p)).slice(0, 2);
   return graficoOuPeriodos(p, dados, tela, nome, 'colunas', itensDaLista(dados.lojas, nome));
 }
 

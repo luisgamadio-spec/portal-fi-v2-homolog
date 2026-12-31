@@ -480,11 +480,16 @@ test('grupo e loja: KPIs, três meses, Novos e Seminovos e ranking batem com a A
   const g = await tela('como está o grupo');
   assert.equal(Math.round(g.heroi.cru * 100), 19545000); assert.equal(Math.round(g.variacao.cru * 100), 4405000);
   ['2026-10', '2026-11', '2026-12'].forEach((mes, i) => centavos(g.tendencia3m.meses[i].cru, kpi(mes, 'Grupo').receitaTotal, mes));
-  const [deptos] = g.detalhes, lojas = g.detalhes.at(-1);
+  assert.deepEqual(g.detalhes.map((d) => d.titulo), ['Novos e Seminovos'], 'sem lista de lojas no painel: o ranking é o gráfico');
+  const [deptos] = g.detalhes;
   assert.deepEqual(deptos.linhas.map((l) => l.nome), ['Novos', 'Seminovos']);
   deptos.linhas.forEach((l) => centavos(l.receita, kpi('2026-12', l.nome).receitaTotal, l.nome));
-  assert.equal(lojas.titulo, 'Ranking das lojas'); assert.equal(lojas.linhas.length, 8);
-  centavos(lojas.linhas.reduce((s, l) => s + l.receita, 0), g.heroi.cru, 'as lojas fecham com o grupo');
+  assert.ok(g.alertas.length >= 1 && g.alertas.length <= 2);
+  const r = await tela('ranking de lojas em dezembro'), lojas = r.detalhes[0].linhas;
+  assert.equal(r.intencao, 'ranking_lojas'); assert.equal(lojas.length, 8, 'a lista completa fica na pergunta de ranking');
+  centavos(lojas.reduce((s, l) => s + l.receita, 0), g.heroi.cru, 'as lojas fecham com o grupo');
+  assert.equal(g.forma, 'colunas'); assert.equal(g.itens.length, 5); assert.equal(g.itens[0].heroi, true);
+  g.itens.forEach((i, k) => { assert.equal(i.nome, lojas[k].nome); centavos(i.valor, lojas[k].cru, i.nome); });
 
   const e = await tela('como está a loja Jardim Europa em zero km em dezembro');
   assert.equal(e.heroi.cru, 26200); assert.equal(e.variacao.cru, 4400); assert.equal(e.itens.length, 3);

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '20261231v5';
+  var VERSAO = '20261231v6';
   var atual = null;   // controlador aberto
   var abrindo = null; // abertura em curso: quem pedir de novo recebe a mesma
   var tentativa = 0;  // descarta um carregamento que ficou para trás
