@@ -3,11 +3,15 @@
 // A chave fica no segredo ELEVENLABS_API_KEY e nunca volta para o navegador.
 // Objeto novo: não altera resultado-mes nem resultado-mes-v2.
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+// Só homologação e desenvolvimento local. A produção (brabus.blistiq.com.br) fica de fora de propósito.
+// Mesmos domínios de environment-guard.js e intelligence-runtime-config.homolog.js, no front-end.
+const ORIGENS_HOMOLOGACAO = ["https://luisgamadio-spec.github.io"];
+const ORIGEM_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+
+function origemPermitida(req: Request): string | null {
+  const origem = req.headers.get("Origin") || "";
+  return ORIGENS_HOMOLOGACAO.includes(origem) || ORIGEM_LOCAL.test(origem) ? origem : null;
+}
 
 const VOZ_ELVIS = "zNEsdgTUa3ndwKry8Xcq";
 const MODELO_FALA = "eleven_v4";
@@ -20,7 +24,7 @@ const EXTENSOES: Record<string, string> = {
 };
 
 function json(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
 type Pedido = { acao?: unknown; audio_base64?: unknown; audio_mime?: unknown; texto?: unknown; frases?: unknown };
@@ -81,8 +85,7 @@ async function falar(texto: string, chave: string) {
   return json(200, { audio_base64: btoa(bin), mime: "audio/mpeg" });
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+async function atender(req: Request): Promise<Response> {
   if (req.method !== "POST") return json(405, { erro: "Use POST." });
 
   const url = Deno.env.get("SUPABASE_URL") || "";
@@ -124,4 +127,18 @@ Deno.serve(async (req) => {
     if (!chave) return json(503, { erro: "Voz indisponível." });
     return await falar(texto, chave);
   } catch { return json(502, { erro: "O serviço de voz não respondeu." }); }
+}
+
+// A origem é conferida antes de tudo, inclusive no preflight: origem recusada não chega ao banco nem à voz.
+Deno.serve(async (req) => {
+  const origem = origemPermitida(req);
+  const resposta = !origem ? json(403, { erro: "Origem não autorizada." })
+    : req.method === "OPTIONS" ? new Response("ok") : await atender(req);
+  resposta.headers.set("Vary", "Origin");
+  if (origem) {
+    resposta.headers.set("Access-Control-Allow-Origin", origem);
+    resposta.headers.set("Access-Control-Allow-Headers", "authorization, apikey, content-type");
+    resposta.headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+  }
+  return resposta;
 });

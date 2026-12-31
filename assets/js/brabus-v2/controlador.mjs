@@ -7,11 +7,11 @@ import { ESTADOS } from './contratos.mjs?v=20261230v3';
 import { interpretar } from './interpretar.mjs?v=20261230v3';
 import { consultar, limparCache } from './consultar.mjs?v=20261230v3';
 import { montar } from './montar.mjs?v=20261230v3';
-import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261230v3';
+import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261230v4';
 import { criarGestorDePalco } from './modo.mjs?v=20261230v3';
 import { criarVoz, textoParaFalar } from './voz.mjs?v=20261230v3';
 
-const VERSAO_3D = '20261230v3';
+const VERSAO_3D = '20261230v4';
 
 const INICIO = [
   { rotulo: 'Grupo neste mês', pergunta: 'Resultado do grupo neste mês' },
@@ -239,6 +239,7 @@ export function abrir(opcoes) {
     const mudouTela = antes.nome !== estado.nome || antes.pedidoId !== estado.pedidoId || antes.tela !== estado.tela;
     if (!estado.ouvir) { if (antes.ouvir) voz.calar(); return; }
     if (antes.ouvir && !mudouTela) return;
+    if (voz.microfone()) return; // microfone em uso: a narração entraria na gravação; a resposta fica só na tela
     const texto = textoParaFalar(estado);
     if (texto) voz.falar(texto); else if (antes.ouvir) voz.calar();
   }

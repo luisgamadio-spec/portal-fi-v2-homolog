@@ -3,7 +3,7 @@
    transição; a viagem inteira roda no vertex shader. Mesma interface e mesma geometria
    do palco leve (medirGrafico), então os rótulos em DOM servem aos dois sem mudança.
    Parado, não existe requestAnimationFrame. Ao fechar, o contexto WebGL é devolvido. */
-import { CARRO, TEMPO, limitar, medirGrafico, nuvemDoGrafico, sorteio, suave } from './palco2d.mjs?v=20261230v3';
+import { CARRO, TEMPO, limitar, medirGrafico, nuvemDoGrafico, sorteio, suave } from './palco2d.mjs?v=20261230v4';
 import { criarMedidorFps } from './modo.mjs?v=20261230v3';
 
 const TRES = '../vendor/three-0.160.0/three.module.min.js';

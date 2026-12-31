@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { criarMedidorFps, criarGestorDePalco, decidirModo, ehSoftware, sondarWebGL, CHAVE_MODO } from '../../assets/js/brabus-v2/modo.mjs';
 import { criarPalco, projetarCarro } from '../../assets/js/brabus-v2/palco3d.mjs';
 import { criarVoz, erroDoMicrofone, erroDoServico, textoParaFalar, MENSAGENS, MAX_GRAVACAO_MS, MAX_TEXTO_FALA } from '../../assets/js/brabus-v2/voz.mjs';
-import { estadoInicial, reduzir } from '../../assets/js/brabus-v2/controlador.mjs';
+import { CARRO, TONS_CSS, VERMELHO, medirGrafico, nuvemDoGrafico } from '../../assets/js/brabus-v2/palco2d.mjs';
+import { abrir, estadoInicial, reduzir } from '../../assets/js/brabus-v2/controlador.mjs';
 import { ESTADOS } from '../../assets/js/brabus-v2/contratos.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -42,7 +43,8 @@ test('index.html não carrega o CSS, o three.js nem outro arquivo da v2 além da
   });
 });
 
-function abrirEntrada({ busca = '?brv2=1', master = true, ambiente = 'HOMOLOG' }) {
+/* ambiente: o objeto NX_ENVIRONMENT inteiro; null = o guard não carregou. */
+function abrirEntrada({ busca = '?brv2=1', master = true, ambiente = { name: 'AUTHORIZED_HOMOLOGATION' } }) {
   const links = [];
   const janela = {
     location: { search: busca, hash: '#/resultado-mes' }, URL, Promise, Object, Error,
@@ -50,15 +52,31 @@ function abrirEntrada({ busca = '?brv2=1', master = true, ambiente = 'HOMOLOG' }
       baseURI: 'http://127.0.0.1/portal/', createElement: () => ({ remove() { links.splice(links.indexOf(this), 1); } }),
       head: { appendChild: (l) => links.push(l) }
     },
-    NX_AUTH_CORE: { getContext: () => ({ isMaster: master }) }, NX_ENVIRONMENT: { name: ambiente }
+    NX_AUTH_CORE: { getContext: () => ({ isMaster: master }) }, NX_ENVIRONMENT: ambiente || undefined
   };
   janela.window = janela;
   vm.runInNewContext(ler(V2 + 'entrada.js'), janela);
   return { v2: janela.NX_BRABUS_V2, links };
 }
 
+test('entrada: só abre em homologação ou desenvolvimento local; qualquer outro ambiente fica bloqueado', async () => {
+  const guard = ler('assets/js/environment-guard.js');
+  for (const name of ['AUTHORIZED_HOMOLOGATION', 'LOCAL_DEV']) {
+    assert.ok(guard.includes("'" + name + "'"), name + ' existe no environment-guard');
+    assert.equal(abrirEntrada({ ambiente: { name } }).v2.ativo(), true, name);
+    assert.equal(abrirEntrada({ ambiente: { name }, master: false }).v2.ativo(), false, name + ' sem MASTER');
+  }
+  const bloqueados = [null, {}, { name: undefined }, { name: '' }, { name: 'UNKNOWN_HOST' }, { name: 'HOMOLOG' }, { name: 'local_dev' }, { name: 'AUTHORIZED_PRODUCTION' }];
+  for (const ambiente of bloqueados) {
+    const { v2, links } = abrirEntrada({ ambiente });
+    assert.equal(v2.ativo(), false, JSON.stringify(ambiente));
+    await assert.rejects(v2.abrir());
+    assert.equal(links.length, 0);
+  }
+});
+
 test('entrada: o CSS só entra com a v2 ativa e sai quando ela fecha', async () => {
-  for (const caso of [{ busca: '' }, { master: false }, { ambiente: 'AUTHORIZED_PRODUCTION' }]) {
+  for (const caso of [{ busca: '' }, { master: false }, { ambiente: { name: 'AUTHORIZED_PRODUCTION' } }]) {
     const { v2, links } = abrirEntrada(caso);
     assert.equal(links.length, 0);
     await assert.rejects(v2.abrir());
@@ -278,6 +296,33 @@ test('palco 3D: fps baixo avisa; movimento reduzido troca sem animar; perda de c
   quieto.grafico('colunas', ITENS); assert.equal(quieto.parado(), true); assert.equal(quieto.progresso(), 1); quieto.destruir();
 });
 
+test('vermelho Brabus só no carro: nenhum ponto do gráfico é vermelho, no palco leve nem no 3D', (t) => {
+  const avermelhado = (c, k) => c[k] > c[k + 1] + 30 && c[k] > c[k + 2] + 30;
+  const vermelhos = (c) => { let n = 0; for (let k = 0; k < c.length; k += 4) if (avermelhado(c, k)) n += 1; return n; };
+  assert.deepEqual(VERMELHO.slice(0, 3), [0xff, 0x25, 0x3a]);
+  assert.equal(vermelhos(CARRO.flat()), CARRO.length, 'o carro continua vermelho');
+
+  for (const forma of ['colunas', 'comparacao', 'proporcao']) {
+    for (const total of [3200, 64000]) {
+      const medidas = medirGrafico(forma, ITENS, 1200, 700), nuvem = nuvemDoGrafico(medidas, total);
+      assert.equal(vermelhos(nuvem.c), 0, forma + ' ' + total);
+      assert.ok(nuvem.s.every((s) => s > 0), 'todos os pontos têm lugar no gráfico');
+      const cores = medidas.barras.map((b) => TONS_CSS[b.tom].match(/\d+/g).map(Number));
+      assert.ok(Math.min(...cores[0]) >= 240, 'herói em prata claro');
+      cores.slice(1).forEach(([r, g, b]) => assert.ok(b > g && g > r && r < 200, 'demais em cinza-azulado'));
+    }
+  }
+
+  ambiente3d(t, 1);
+  const { THREE, c } = tresFalso();
+  const palco = criarPalco(canvasFalso(), { THREE, picape: projetarCarro([lerBin('picape-1.bin')]), total: TOTAL, baixar: () => new Promise(() => {}), reduzido: true });
+  const destino = c.pontos.geometry.attributes.corB.array;
+  assert.ok(vermelhos(destino) > TOTAL / 2, 'carro 3D vermelho');
+  palco.grafico('colunas', ITENS);
+  assert.equal(vermelhos(destino), 0, 'gráfico 3D sem vermelho');
+  palco.destruir();
+});
+
 // ------------------------------------------------------------------ voz
 
 test('cada falha do microfone tem uma mensagem própria', () => {
@@ -308,6 +353,7 @@ function estudio(extra) {
       return { ok: true, status: 200, json: async () => r };
     }
   }, extra);
+  e.deps = deps;
   e.voz = criarVoz({ aoMicrofone: (f) => e.fases.push(f), aoTexto: (x) => e.textos.push(x), aoErro: (m, c) => e.erros.push(c) }, deps);
   return e;
 }
@@ -396,6 +442,59 @@ test('Ouvir: envia só o texto, e a fala nova interrompe a anterior', async () =
   assert.equal(lento.audios.length, 0, 'resposta atrasada não toca'); assert.deepEqual(lento.erros, []);
 });
 
+/* DOM mínimo: só o que o controlador toca. Os canvas não têm contexto, então o palco não desenha. */
+function domFalso(t) {
+  const criados = [];
+  const no = (tag) => {
+    const n = {
+      tag, className: '', textContent: '', value: '', style: {}, ouvintes: {}, classList: { add() {}, remove() {} },
+      setAttribute() {}, append() {}, appendChild() {}, prepend() {}, replaceChildren() {}, remove() {}, focus() {},
+      querySelectorAll: () => [], getContext: () => null, getBoundingClientRect: () => ({ width: 800, height: 500 }),
+      addEventListener(nome, f) { n.ouvintes[nome] = f; }, removeEventListener(nome) { delete n.ouvintes[nome]; }
+    };
+    criados.push(n);
+    return n;
+  };
+  const antes = { document: globalThis.document, window: globalThis.window };
+  const documento = Object.assign(no('document'), { body: no('body'), activeElement: null, createElement: no, createElementNS: (ns, tag) => no(tag) });
+  globalThis.document = documento;
+  globalThis.window = no('window');
+  t.after(() => { globalThis.document = antes.document; globalThis.window = antes.window; });
+  return {
+    clicar: (classe) => criados.find((n) => n.className.split(' ').includes(classe)).ouvintes.click({}),
+    teclar: (key) => documento.ouvintes.keydown({ key, preventDefault() {}, stopPropagation() {} })
+  };
+}
+
+test('Ouvir: não narra a resposta que chega com o microfone gravando', async (t) => {
+  const dom = domFalso(t), e = estudio();
+  const v2 = abrir({ urlCarro: null, depsVoz: e.deps });
+  const tela = (frase) => ({ forma: 'carro', titulo: 'Grupo', heroi: { rotulo: 'Receita', valor: 'R$ 10,00', cru: 10 }, apoios: [], itens: [], sugestoes: [], frase, aviso: '' });
+  const perguntar = () => v2.despachar({ tipo: 'PERGUNTAR', texto: 'grupo' }).pedidoId;
+  const responder = async (pedidoId, frase) => { v2.despachar({ tipo: 'RESPOSTA', pedidoId, tela: tela(frase) }); await passar(); };
+  const narradas = () => e.chamadas.filter((c) => c.corpo.acao === 'falar').map((c) => c.corpo.texto);
+
+  dom.clicar('bv2Ouvir');
+  await responder(perguntar(), 'Primeira.');
+  assert.deepEqual(narradas(), ['Receita: R$ 10,00. Primeira.'], 'sem microfone, narra');
+
+  const pendente = perguntar();
+  dom.clicar('bv2Mic'); await passar();
+  assert.equal(v2.estado().microfone, ESTADOS.OUVINDO);
+  await responder(pendente, 'Segunda.');
+  assert.equal(v2.estado().tela.frase, 'Segunda.', 'a resposta aparece na tela');
+  assert.equal(narradas().length, 1, 'gravando, não narra');
+  assert.equal(v2.estado().microfone, ESTADOS.OUVINDO, 'a gravação continua'); assert.equal(e.trilhas, 1);
+  dom.clicar('bv2Ouvir'); dom.clicar('bv2Ouvir'); await passar();
+  assert.equal(narradas().length, 1, 'religar o Ouvir durante a gravação também não narra');
+
+  dom.teclar('Escape'); // desiste da gravação
+  assert.equal(v2.estado().microfone, null); assert.equal(e.trilhas, 0);
+  await responder(perguntar(), 'Terceira.');
+  assert.deepEqual(narradas().slice(1), ['Receita: R$ 10,00. Terceira.'], 'microfone solto, volta a narrar');
+  v2.fechar(false);
+});
+
 test('texto narrado: herói, frase e aviso, dentro do limite', () => {
   const tela = { heroi: { rotulo: 'Receita total · Europa', valor: 'R$ 10,00', cru: 10 }, frase: 'Europa está em primeiro.', aviso: '' };
   assert.equal(textoParaFalar({ tela }), 'Receita total, Europa: R$ 10,00. Europa está em primeiro.');
@@ -415,6 +514,47 @@ test('Edge Function: voz e modelos fixos, chave só no segredo', () => {
 });
 
 const semTipos = typeof modulo.stripTypeScriptTypes === 'function';
+const ORIGEM_HOMOLOG = 'https://luisgamadio-spec.github.io';
+
+test('Edge Function: só responde a origens de homologação e desenvolvimento local', { skip: semTipos ? false : 'este Node não remove tipos do TypeScript' }, async () => {
+  const ts = ler(EDGE);
+  assert.ok(!/Allow-Origin"?[,:]\s*"\*"/.test(ts), 'sem curinga');
+  assert.ok(ler('assets/js/intelligence-runtime-config.homolog.js').includes("authorizedHomologationHostnames: ['" + new URL(ORIGEM_HOMOLOG).hostname + "']"));
+  assert.ok(ler('assets/js/intelligence-runtime-config.production.js').includes("authorizedHostnames: ['brabus.blistiq.com.br']"));
+
+  let atender, externas = 0;
+  const Deno = { env: { get: (k) => (k === 'SUPABASE_URL' ? 'https://exemplo.invalid' : 'ficticia') }, serve: (f) => { atender = f; } };
+  const buscar = async (url) => {
+    externas += 1;
+    return url.includes('/rpc/operational_metrics') ? Response.json({ scope: { is_master: true } }) : new Response(new Uint8Array([65, 66, 67]));
+  };
+  new Function('Deno', 'fetch', modulo.stripTypeScriptTypes(ts))(Deno, buscar);
+  const pedir = (method, origem) => atender(new Request('https://exemplo.invalid/f', {
+    method, headers: Object.assign({ Authorization: 'Bearer x' }, origem == null ? {} : { Origin: origem }),
+    body: method === 'POST' ? JSON.stringify({ acao: 'falar', texto: 'a' }) : undefined
+  }));
+
+  const recusadas = [
+    'https://brabus.blistiq.com.br', 'https://desconhecido.invalid', null, 'null', 'http://luisgamadio-spec.github.io',
+    'https://outro.github.io', 'https://luisgamadio-spec.github.io.invasor.invalid', 'http://localhost.invasor.invalid', 'http://localhost:8000@invasor.invalid'
+  ];
+  for (const origem of recusadas) for (const metodo of ['OPTIONS', 'POST']) {
+    const r = await pedir(metodo, origem);
+    assert.equal(r.status, 403, metodo + ' ' + origem);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), null);
+    assert.equal(r.headers.get('Vary'), 'Origin');
+  }
+  assert.equal(externas, 0, 'origem recusada não chega ao banco nem à voz');
+
+  for (const origem of [ORIGEM_HOMOLOG, 'http://localhost', 'http://localhost:8000', 'http://127.0.0.1:8000']) for (const metodo of ['OPTIONS', 'POST']) {
+    const r = await pedir(metodo, origem);
+    assert.equal(r.status, 200, metodo + ' ' + origem);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), origem);
+    assert.equal(r.headers.get('Vary'), 'Origin');
+    assert.match(r.headers.get('Access-Control-Allow-Headers'), /authorization/);
+  }
+});
+
 test('Edge Function: método, sessão, MASTER, validação e respostas', { skip: semTipos ? false : 'este Node não remove tipos do TypeScript' }, async () => {
   const js = modulo.stripTypeScriptTypes(ler(EDGE));
   let master = true, fornecedor = 200, chave = 'chave-ficticia', atender; const externas = [];
@@ -428,12 +568,12 @@ test('Edge Function: método, sessão, MASTER, validação e respostas', { skip:
   };
   new Function('Deno', 'fetch', js)(Deno, buscar);
   const pedir = async (corpo, op) => {
-    const r = await atender(new Request('https://exemplo.invalid/f', Object.assign({ method: 'POST', headers: { Authorization: 'Bearer x' }, body: JSON.stringify(corpo) }, op)));
+    const r = await atender(new Request('https://exemplo.invalid/f', Object.assign({ method: 'POST', headers: { Origin: ORIGEM_HOMOLOG, Authorization: 'Bearer x' }, body: JSON.stringify(corpo) }, op)));
     return { status: r.status, corpo: r.status === 200 && r.headers.get('Content-Type') !== 'application/json' ? null : await r.json() };
   };
-  assert.equal((await atender(new Request('https://exemplo.invalid/f', { method: 'OPTIONS' }))).status, 200);
+  assert.equal((await atender(new Request('https://exemplo.invalid/f', { method: 'OPTIONS', headers: { Origin: ORIGEM_HOMOLOG } }))).status, 200);
   assert.equal((await pedir(null, { method: 'GET', body: undefined })).status, 405);
-  assert.equal((await pedir({}, { headers: {} })).status, 401);
+  assert.equal((await pedir({}, { headers: { Origin: ORIGEM_HOMOLOG } })).status, 401);
   assert.equal((await pedir({ acao: 'outra' })).status, 400);
   assert.equal((await pedir({ acao: 'transcrever', audio_base64: '' })).status, 400);
   assert.equal((await pedir({ acao: 'transcrever', audio_base64: 'QUJD', audio_mime: 'text/html' })).status, 400);

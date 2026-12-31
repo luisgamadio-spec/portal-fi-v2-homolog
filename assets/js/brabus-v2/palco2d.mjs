@@ -1,6 +1,6 @@
 /* Brabus Resultados v2 — palco leve em Canvas 2D (sem three.js).
    Os mesmos ~3.200 pontos são o carro e são o gráfico: eles viajam, nunca somem.
-   Vermelho Brabus só no carro e no ponto de destaque; o resto é prata e azul frio.
+   Vermelho Brabus só no carro. No gráfico, o herói é prata claro e o resto é cinza-azulado.
    Parado, o palco não desenha: não existe requestAnimationFrame em repouso. */
 export const TOTAL_PONTOS = 3200;
 export const TEMPO = Object.freeze({ VOLTAR: 600, GRAFICO: 900 });
@@ -94,8 +94,7 @@ export function nuvemDoGrafico(medidas, total = TOTAL_PONTOS) {
   const barras = medidas.barras;
   const area = barras.reduce((s, b) => s + b.w * b.h, 0);
   const naBase = medidas.base ? Math.round(260 * densidade) : 0;
-  const noDestaque = barras.some((b) => b.heroi && b.w * b.h > 0) ? Math.round(70 * densidade) : 0;
-  const livres = total - naBase - noDestaque;
+  const livres = total - naBase;
   let i = 0;
   if (medidas.base) {
     const n = area ? naBase : total;
@@ -108,10 +107,6 @@ export function nuvemDoGrafico(medidas, total = TOTAL_PONTOS) {
     const n = k === ultima ? restante : Math.min(restante, Math.round(livres * (b.w * b.h) / area));
     preencher(nuvem, i, n, b, TONS[b.tom], r);
     i += n; restante -= n;
-    if (b.heroi && noDestaque && b.w * b.h > 0) {
-      // o ponto de destaque: um fio vermelho na ponta da barra do herói
-      for (let q = 0; q < noDestaque; q++, i++) por(nuvem, i, b.x + b.w * (q + 0.5) / noDestaque, b.y - 4 + r() * 1.5, 2.2, VERMELHO);
-    }
   });
   return nuvem;
 }

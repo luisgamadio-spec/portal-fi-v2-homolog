@@ -1,10 +1,10 @@
 /* Brabus Resultados v2 — porta de entrada (único arquivo da v2 no index.html).
    Só abre com o parâmetro de teste (?brv2=1 na URL ou #/resultado-mes?v2=1),
-   perfil MASTER e fora da produção. O resto da v2, inclusive o CSS, carrega sob demanda. */
+   perfil MASTER e só em homologação ou desenvolvimento local. O resto da v2, inclusive o CSS, carrega sob demanda. */
 (function () {
   'use strict';
 
-  var VERSAO = '20261230v3';
+  var VERSAO = '20261230v4';
   var atual = null;   // controlador aberto
   var tentativa = 0;  // descarta um carregamento que ficou para trás
   var estilo = null;  // { link, pronto }: existe só enquanto a v2 está aberta ou abrindo
@@ -15,8 +15,12 @@
     var ctx = window.NX_AUTH_CORE && window.NX_AUTH_CORE.getContext();
     return !!(ctx && ctx.isMaster === true);
   }
-  function producao() { return !!(window.NX_ENVIRONMENT && window.NX_ENVIRONMENT.name === 'AUTHORIZED_PRODUCTION'); }
-  function ativo() { return parametro() && ehMaster() && !producao(); }
+  // Lista do que pode, com os nomes de environment-guard.js: ambiente ausente ou desconhecido fica bloqueado.
+  function ambienteLiberado() {
+    var nome = window.NX_ENVIRONMENT && window.NX_ENVIRONMENT.name;
+    return nome === 'AUTHORIZED_HOMOLOGATION' || nome === 'LOCAL_DEV';
+  }
+  function ativo() { return parametro() && ehMaster() && ambienteLiberado(); }
 
   function porEstilo() {
     if (estilo) return estilo.pronto;
