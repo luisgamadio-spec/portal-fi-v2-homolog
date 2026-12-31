@@ -83,23 +83,28 @@ Alguns comentários antigos citam pastas `docs/` e `tests/` que não estão nest
 4. **Brabus Resultados é exclusivo do perfil MASTER e só existe no homolog.** Não o leve para produção nem libere outros perfis sem decisão explícita de Luis. Mantenha a verificação no servidor (`brn_perfis_liberados`).
 5. **Banco compartilhado com a produção:** toda mudança de banco ou de Edge Function pode afetar a produção imediatamente. Faça **somente mudanças aditivas**: novas tabelas, novas RPCs ou novas Edge Functions com nomes novos. Nunca altere nem apague objetos existentes (tabelas, funções, políticas RLS, permissões ou Edge Functions), inclusive com `CREATE OR REPLACE` sobre algo existente. Toda tabela nova precisa de RLS ativado. Se uma correção parecer exigir alteração de objeto existente, pare e leve a proposta a Luis.
 
-## Papéis das IAs
+## Papéis das IAs (organograma definido em 30/12/2026)
 
-Todas podem ler os repositórios a que tiverem acesso, para entender o contexto. Para escrever:
+O Portal F&I funciona como uma empresa. Luis é o dono e dá a palavra final. O **CEO do Portal F&I** (Grok Bot) recebe as demandas de Luis, divide em tarefas, escolhe quem executa cada uma pelo ponto forte de cada IA e confere o resultado antes de levar a Luis. Os papéis abaixo são o padrão, e o CEO pode realocar uma tarefa quando outra IA for mais adequada.
 
-| IA | Responsabilidade | Pode propor mudanças em | Não faz sem combinar |
+| IA | Cargo | Faz | Branch |
 |---|---|---|---|
-| **Grok** | layout, design e desenvolvimento | front-end, CSS, telas, animações 3D e integrações necessárias | mudar segurança ou cálculos da Análise Geral |
-| **Claude** | segurança | auditorias, autenticação, autorização, RLS, permissões e proteção de dados | mudar layout ou criar funcionalidades de negócio |
-| **Kimi K3** (Moonshot AI) | novas funcionalidades | novos módulos e recursos, com os objetos de banco aditivos necessários | mudar o design aprovado, cálculos da Análise Geral ou regras de segurança |
+| **Grok Bot** (CEO do Portal F&I) | CEO, produto e coordenação | recebe as demandas, divide e distribui as tarefas, confere os números contra a Análise Geral, aprova o visual e prepara o merge com o OK de Luis | `grok/<assunto>` |
+| **Claude Code** | Engenharia principal | funcionalidades complexas que mexem em vários arquivos, arquitetura, refatorações, SQL aditivo, RPCs e Edge Functions | `claude/<assunto>` |
+| **Codex** | Qualidade e revisão | revisa todo PR (código, segurança, permissões, RLS e dados pessoais), escreve testes, investiga e corrige bugs | `codex/<assunto>` |
+| **Grok** (Grok Build) | Interface e design | telas, CSS, animações e 3D (como o Brabus Resultados), voz e acabamento visual | `grok/<assunto>` |
+| **Kimi K3** (Moonshot AI) | Dados, documentação e volume | confere os números contra a Análise Geral com SQL só de leitura, faz tarefas em lote, testes de regressão em massa, documentação e protótipos rápidos de novas ideias | `kimi/<assunto>` |
 
-- Mudança em autenticação, permissões, RLS, Edge Functions ou dados pessoais pede revisão de segurança do Claude antes da promoção.
-- Uma IA por arquivo aberto de cada vez: confira os PRs abertos antes de começar. Se precisar sair da sua área, combine com Luis ou mencione no PR.
+Regras da equipe:
+- **Quem escreve não revisa.** Todo PR é revisado por outra IA, normalmente o Codex. Quando o Codex for o autor, o Claude revisa.
+- Mudança em autenticação, permissões, RLS, Edge Functions ou dados pessoais precisa de **duas revisões** de IAs diferentes do autor, sendo uma delas do Codex ou do Claude.
+- Todo número novo exibido no portal é conferido pelo Kimi ou pelo CEO contra a Análise Geral antes do merge.
+- Uma IA por arquivo de cada vez: confira os PRs abertos antes de começar. Se precisar sair do seu cargo, mencione no PR.
 - Esta divisão não dá a nenhuma IA permissão para fazer merge, aplicar SQL ou publicar Edge Functions.
 
 ## Fluxo obrigatório
 
-1. Crie uma branch a partir da `main` atualizada, por exemplo `grok/<assunto>`, `claude/<assunto>` ou `kimi/<assunto>`. Evite force push.
+1. Crie uma branch a partir da `main` atualizada, por exemplo `grok/<assunto>`, `claude/<assunto>`, `codex/<assunto>` ou `kimi/<assunto>`. Evite force push.
 2. Abra um **pull request para a `main` do homolog**. Para mudanças de banco, abra o PR em `brabus-banco-estrutura` e referencie os PRs relacionados. Quem muda as regras deste documento atualiza os dois `AGENTS.md`.
 3. Descreva no PR o que mudou, os testes feitos e se há impacto em banco, permissões ou produção.
 4. **Só Luis faz o merge**, ou o Grok com a aprovação explícita de Luis para aquele PR. Nenhuma outra IA faz merge.
