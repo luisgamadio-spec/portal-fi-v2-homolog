@@ -13,7 +13,7 @@
    Tela (saída de montar.mjs): UMA por pergunta
      { intencao, forma, titulo, heroi: { rotulo, valor, cru },
        apoios: [{ rotulo, valor, cru }], itens: [{ nome, valor, texto, heroi }],
-       frase, aviso, sugestoes: [{ rotulo, pergunta }] } */
+       frase, aviso, veiculo: 'picape' | 'suv', sugestoes: [{ rotulo, pergunta }] } */
 
 export const ESTADOS = Object.freeze({
   ABRINDO: 'ABRINDO',

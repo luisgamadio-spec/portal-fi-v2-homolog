@@ -1,8 +1,8 @@
 /* Brabus Resultados v2 — dados → UMA tela.
    Função pura. Um herói, até 3 apoios e no máximo 4 medidas contando o gráfico.
    Os números chegam prontos de consultar.mjs; aqui só se escolhe e se escreve. */
-import { LIMITES, validarTela } from './contratos.mjs?v=20261230v2';
-import { rotuloDatas } from './interpretar.mjs?v=20261230v2';
+import { LIMITES, validarTela } from './contratos.mjs?v=20261230v3';
+import { rotuloDatas } from './interpretar.mjs?v=20261230v3';
 
 export const cent = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const uma = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -136,6 +136,10 @@ function ordenar(lista, p) {
   return (lista || []).slice().sort((a, b) => fator * ((a.numeros[m] || 0) - (b.numeros[m] || 0)));
 }
 
+/* Quantos apoios cabem junto destes itens. Quem monta a tela escolhe quais ficam;
+   o corte de validarTela é só a última rede e nunca deve descartar nada em silêncio. */
+const vagasDeApoio = (itens) => Math.min(LIMITES.MAX_APOIOS, LIMITES.MAX_MEDIDAS_TELA - 1 - itens.filter((i) => !i.heroi).length);
+
 function vazia(p, dados, assunto, aviso) {
   return { forma: 'carro', titulo: titulo(assunto, p, dados), heroi: { rotulo: 'Sem dados no período', valor: '—', cru: null }, apoios: [], itens: [], aviso };
 }
@@ -165,6 +169,7 @@ function comparada(p, dados, assunto, nome) {
     { nome: contra, valor: antes, texto: MEDIDAS[nome].fmt(antes) },
     { nome: p.rotuloPeriodo, valor: agora, texto: heroi.valor, heroi: true }
   ];
+  tela.apoios = apoios.slice(0, vagasDeApoio(tela.itens)); // COMPANHIA vem em ordem de importância
   return tela;
 }
 
@@ -188,13 +193,14 @@ function duasLojas(p, dados) {
   return tela;
 }
 
-/* Lista ordenada → 1º no herói, até 4 itens no gráfico. "Demais" só para medidas que se somam. */
-function classificada(p, dados, lista, assunto, comDemais, nomear) {
+/* Lista ordenada → 1º no herói, até 4 itens no gráfico. "Demais" só para medidas que se somam.
+   Quem for acrescentar apoios informa quantos, e o gráfico cede o lugar deles no teto de medidas. */
+function classificada(p, dados, lista, assunto, comDemais, nomear, apoiosPrevistos) {
   const ordenada = ordenar(lista, p);
   if (!ordenada.length) return vazia(p, dados, assunto, 'Nenhum resultado neste recorte.');
   const nome = p.plano ? 'fins' : nomeMedida(p);
   const fmt = MEDIDAS[nome].fmt;
-  const max = LIMITES.MAX_ITENS_GRAFICO;
+  const max = Math.min(LIMITES.MAX_ITENS_GRAFICO, LIMITES.MAX_MEDIDAS_TELA - (apoiosPrevistos || 0));
   const soma = ['share', 'ticket', 'retorno', 'pmt', 'prazo', 'entrada'].indexOf(nome) < 0;
   const agrupa = comDemais && soma && p.ordem !== 'asc' && ordenada.length > max;
   const visiveis = ordenada.slice(0, agrupa ? max - 1 : max);
@@ -248,6 +254,8 @@ function telaPlano(p, dados) {
   if (!a.fins) { tela.aviso = 'Nenhum contrato no ' + nome + ' neste recorte.'; return tela; }
   tela.forma = 'proporcao';
   tela.itens = [{ nome, valor: a.fins, texto: inteiro(a.fins), heroi: true }, { nome: 'Outros planos', valor: outros, texto: inteiro(outros) }];
+  // Com o gráfico cabem dois: produção e o período anterior. O retorno só entra quando falta um deles.
+  tela.apoios = apoios.slice(0, vagasDeApoio(tela.itens));
   return tela;
 }
 
@@ -279,6 +287,16 @@ function telaVendedor(p, dados) {
   return tela;
 }
 
+export const AVISO_SEGURO = 'A contagem de contratos com seguro ("de cada 100") só existe por grupo ou loja. Neste recorte aparece apenas a receita do seguro (SPF).';
+
+/* Seguro pedido por modelo ou por vendedor: a auditoria não separa os contratos assim. */
+function seguroSemContagem(p, dados) {
+  if (dados.seguro) return false;
+  if (p.intencao === 'seguro') return !!(p.familia || p.modelo || p.vendedor);
+  // "seguro do vendedor Fulano" chega como intenção vendedor com a medida do seguro
+  return p.intencao === 'vendedor' && p.medida === 'receitaSPF' && dados.atual.vendedor.status === 'ok';
+}
+
 export function montar(dados) {
   const p = dados.pedido;
   let tela;
@@ -290,9 +308,10 @@ export function montar(dados) {
         (l) => nomePessoa(l.nome) + (p.departamento === 'Grupo' && l.departamento ? ' · ' + l.departamento : ''));
       break;
     case 'modelos': {
-      tela = classificada(p, dados, dados.modelos, 'Modelos', true, (m) => (p.familia ? nomeCarro(m.codigo.replace(p.familia + ' ', '')) : nomeCarro(m.codigo)));
+      const comVendas = nomeMedida(p) !== 'vendas';
+      tela = classificada(p, dados, dados.modelos, 'Modelos', true, (m) => (p.familia ? nomeCarro(m.codigo.replace(p.familia + ' ', '')) : nomeCarro(m.codigo)), comVendas ? 1 : 0);
       const primeiro = ordenar(dados.modelos, p)[0];
-      if (tela.forma === 'colunas' && primeiro && nomeMedida(p) !== 'vendas') tela.apoios = [medida('vendas', primeiro.numeros)];
+      if (tela.forma === 'colunas' && primeiro && comVendas) tela.apoios = [medida('vendas', primeiro.numeros)];
       if (tela.apoios.length) tela.apoios[0].rotulo = 'Vendas · ' + tela.itens[0].nome;
       break;
     }
@@ -303,7 +322,9 @@ export function montar(dados) {
     default: tela = comparada(p, dados, '', nomeMedida(p));
   }
   if (dados.comparacaoFalhou) tela.aviso = [tela.aviso, 'A comparação com o período anterior não carregou.'].filter(Boolean).join(' ');
+  if (seguroSemContagem(p, dados)) tela.aviso = [tela.aviso, AVISO_SEGURO].filter(Boolean).join(' ');
   tela.intencao = p.intencao;
+  tela.veiculo = p.familia && p.familia !== 'TRITON' ? 'suv' : 'picape'; // o carro de pontos acompanha o modelo da pergunta
   tela.sugestoes = sugestoes(p, dados);
   return validarTela(tela);
 }

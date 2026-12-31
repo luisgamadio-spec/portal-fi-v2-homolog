@@ -11,7 +11,7 @@ for (const f of ['adapters/dashbi.adapter.js', 'adapters/dashbi-real-view-model.
 const imp = (f) => import(pathToFileURL(REPO + 'brabus-v2/' + f).href);
 const { interpretar } = await imp('interpretar.mjs');
 const { consultar, limparCache, seguroNoRecorte } = await imp('consultar.mjs');
-const { montar, sinalPct } = await imp('montar.mjs');
+const { montar, sinalPct, AVISO_SEGURO } = await imp('montar.mjs');
 const { contarMedidas, ESTADOS } = await imp('contratos.mjs');
 const { reduzir, estadoInicial } = await imp('controlador.mjs');
 const { medirGrafico, amostrarCarro } = await imp('palco2d.mjs');
@@ -110,6 +110,52 @@ test('telas: limites, título e ida e volta das sugestões', async () => {
     const h = t.itens.find((i) => i.heroi); if (h) assert.equal(h.texto, t.heroi.valor);
     for (const s of t.sugestoes) { const r = q(s.pergunta); assert.equal(r.tipo, 'analise', f + ' → ' + s.pergunta + ' ' + r.mensagem); await tela(s.pergunta); }
   }
+});
+
+test('modelos: o apoio Vendas aparece mesmo com muitos modelos, dentro do teto de 4 medidas', async () => {
+  const lista = ['TRITON KATANA', 'TRITON HPE', 'OUTLANDER SIGNATURE', 'ECLIPSE CROSS RUSH', 'ECLIPSE CROSS HPE', 'TRITON GLX']
+    .map((codigo, i) => ({ codigo, numeros: { receitaTotal: 600 - i * 100, vendas: 10 + i } }));
+  const base = await consultar(q('análise de modelos'), deps());
+  for (let n = 1; n <= lista.length; n++) {
+    const modelos = lista.slice(0, n);
+    const t = montar({ ...base, modelos });
+    assert.deepEqual(t.apoios.map((a) => [a.rotulo, a.cru]), [['Vendas · ' + t.itens[0].nome, 10]], n + ' modelos');
+    assert.equal(t.itens.length, Math.min(n, 3)); assert.ok(contarMedidas(t) <= 4);
+    assert.equal(t.itens.reduce((s, i) => s + i.valor, 0), modelos.reduce((s, m) => s + m.numeros.receitaTotal, 0), 'Demais fecha a soma');
+  }
+  const v = montar({ ...base, pedido: q('vendas por modelo'), modelos: lista });
+  assert.equal(v.apoios.length, 0); assert.equal(v.itens.length, 4);
+});
+
+test('plano e comparação entre períodos: os apoios escolhidos cabem, sem corte silencioso', async () => {
+  const c = await tela('dezembro contra novembro');
+  assert.equal(c.forma, 'comparacao');
+  assert.deepEqual(c.apoios.map((a) => a.rotulo), ['Vendas', 'Financiamentos']); assert.equal(contarMedidas(c), 4);
+  const p = await tela('plano balão');
+  assert.equal(p.forma, 'proporcao');
+  assert.equal(p.apoios.length, 2); assert.equal(p.apoios[0].rotulo, 'Produção'); assert.match(p.apoios[1].rotulo, /^Contratos em /); assert.equal(contarMedidas(p), 4);
+  // sem período anterior sobra uma vaga, e o retorno aparece
+  const ano = await tela('plano balão neste ano');
+  assert.deepEqual(ano.apoios.map((a) => a.rotulo), ['Produção', 'Retorno']);
+});
+
+test('seguro por modelo ou vendedor avisa que o "de cada 100" não existe no recorte', async () => {
+  for (const f of ['seguro do Eclipse', 'seguro do Eclipse Rush', 'seguro do vendedor Ficticio TesteAY']) {
+    const d = await consultar(q(f), deps());
+    if (d.pedido.vendedor) d.atual.vendedor = { status: 'ok', nome: 'FICTICIO TESTE AY', nomes: ['FICTICIO TESTE AY'], numeros: d.atual.numeros };
+    const t = montar(d);
+    assert.ok(t.aviso.includes(AVISO_SEGURO), f + ' → ' + t.aviso);
+    assert.match(t.heroi.rotulo, /^Receita do seguro/, f);
+  }
+  for (const f of ['seguro', 'seguro da Europa', 'Eclipse em dezembro', 'ranking de lojas']) assert.ok(!(await tela(f)).aviso.includes('de cada 100'), f);
+  const semNome = await tela('seguro do vendedor Inexistente'); // não achou a pessoa: a tela não fala de seguro
+  assert.ok(!semNome.aviso.includes('de cada 100'));
+});
+
+test('o carro de pontos acompanha o modelo da pergunta', async () => {
+  assert.equal((await tela('Eclipse em dezembro')).veiculo, 'suv');
+  assert.equal((await tela('Triton em dezembro')).veiculo, 'picape');
+  assert.equal((await tela('resultado do grupo')).veiculo, 'picape');
 });
 
 test('modelo sem venda é zero; anterior também', async () => {

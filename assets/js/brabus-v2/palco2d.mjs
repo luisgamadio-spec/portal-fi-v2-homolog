@@ -6,13 +6,13 @@ export const TOTAL_PONTOS = 3200;
 export const TEMPO = Object.freeze({ VOLTAR: 600, GRAFICO: 900 });
 
 // Cores em [r, g, b, a]. As do carro vão da sombra à luz.
-const VERMELHO = [255, 37, 58, 1]; // #ff253a
-const CARRO = [[92, 12, 26, 0.85], [150, 20, 38, 0.92], [205, 28, 48, 0.96], VERMELHO];
+export const VERMELHO = [255, 37, 58, 1]; // #ff253a
+export const CARRO =[[92, 12, 26, 0.85], [150, 20, 38, 0.92], [205, 28, 48, 0.96], VERMELHO];
 const TONS = [[244, 247, 252, 0.96], [159, 180, 212, 0.9], [101, 130, 174, 0.88], [78, 100, 136, 0.88]];
 const BASE = [84, 100, 128, 0.7];
 export const TONS_CSS = TONS.map((c) => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')');
 
-function sorteio(semente) {
+export function sorteio(semente) {
   let a = semente >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -21,8 +21,8 @@ function sorteio(semente) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
-const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+export const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
+export const suave =(t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 // ------------------------------------------------------------------ geometria (pura)
 
@@ -63,7 +63,7 @@ export function medirGrafico(forma, itens, w, h) {
   };
 }
 
-const novaNuvem = () => ({ x: new Float32Array(TOTAL_PONTOS), y: new Float32Array(TOTAL_PONTOS), s: new Float32Array(TOTAL_PONTOS), c: new Float32Array(TOTAL_PONTOS * 4) });
+const novaNuvem = (n = TOTAL_PONTOS) => ({ x: new Float32Array(n), y: new Float32Array(n), s: new Float32Array(n), c: new Float32Array(n * 4) });
 
 function por(nuvem, i, x, y, s, cor) {
   nuvem.x[i] = x; nuvem.y[i] = y; nuvem.s[i] = s;
@@ -87,16 +87,18 @@ function preencher(nuvem, i0, n, b, cor, r) {
   }
 }
 
-function nuvemDoGrafico(medidas) {
-  const nuvem = novaNuvem(), r = sorteio(77);
+/* total: quantos pontos o palco tem. O palco 3D usa esta mesma geometria com mais pontos. */
+export function nuvemDoGrafico(medidas, total = TOTAL_PONTOS) {
+  const nuvem = novaNuvem(total), r = sorteio(77);
+  const densidade = Math.min(5, total / TOTAL_PONTOS);
   const barras = medidas.barras;
   const area = barras.reduce((s, b) => s + b.w * b.h, 0);
-  const naBase = medidas.base ? 260 : 0;
-  const noDestaque = barras.some((b) => b.heroi && b.w * b.h > 0) ? 70 : 0;
-  const livres = TOTAL_PONTOS - naBase - noDestaque;
+  const naBase = medidas.base ? Math.round(260 * densidade) : 0;
+  const noDestaque = barras.some((b) => b.heroi && b.w * b.h > 0) ? Math.round(70 * densidade) : 0;
+  const livres = total - naBase - noDestaque;
   let i = 0;
   if (medidas.base) {
-    const n = area ? naBase : TOTAL_PONTOS;
+    const n = area ? naBase : total;
     for (let k = 0; k < n; k++, i++) por(nuvem, i, medidas.base.x + medidas.base.w * (k + 0.5) / n, medidas.base.y + 3 + r() * 1.5, 1.5, BASE);
     if (!area) return nuvem;
   }
@@ -181,7 +183,8 @@ function nuvemDoCarro(pts, w, h) {
 
 // ------------------------------------------------------------------ palco
 
-/* opcoes: { aoMedir(medidas | null), urlCarro, reduzido } */
+/* opcoes: { aoMedir(medidas | null), urlCarro, reduzido, cena }
+   cena: na troca de modo, o palco novo já nasce no que estava na tela. */
 export function criarPalco(canvas, opcoes) {
   const op = opcoes || {};
   const g = globalThis;
@@ -195,7 +198,7 @@ export function criarPalco(canvas, opcoes) {
 
   let pts = carroDesenhado();
   let w = 0, h = 0, dpr = 1, raf = 0, morto = false;
-  let cena = { tipo: 'carro' };
+  let cena = op.cena || { tipo: 'carro' };
   let de = null, para = null, atual = novaNuvem();
   let inicio = 0, duracao = 0, progresso = 1;
 
@@ -294,6 +297,7 @@ export function criarPalco(canvas, opcoes) {
   }
 
   return {
+    modo: 'leve',
     carro() {
       if (cena.tipo === 'carro') return;
       cena = { tipo: 'carro' };
