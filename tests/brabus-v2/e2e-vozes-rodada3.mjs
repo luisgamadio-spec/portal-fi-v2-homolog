@@ -102,6 +102,7 @@ function instrumentar() {
   }
   setInterval(medir, 15);
 
+  delete window.SpeechRecognition; delete window.webkitSpeechRecognition; // aqui se testa a gravação; o ditado fica em e2e-rodada7-voz.mjs
   window.__trilhas = []; // microfones abertos
   const pedir = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   navigator.mediaDevices.getUserMedia = async (o) => { const f = await pedir(o); window.__trilhas.push(...f.getTracks()); return f; };

@@ -1,14 +1,33 @@
 /* Brabus Resultados v2 — voz: microfone (pergunta falada) e Ouvir (resposta narrada).
-   Fala só com a Edge Function brabus-v2-voz. A voz e o modelo são fixos no servidor.
+   Microfone: ditado ao vivo pelo reconhecimento de fala do navegador. Sem ele, grava e transcreve pela Edge Function
+   brabus-v2-voz-2, que também narra. A voz e os modelos são fixos no servidor.
    A transcrição volta sozinha, sem esperar narração nem tela.
-   `deps` permite testar sem navegador: { nav, seguro, Gravador, Audio, fetch, token, config, agendar, desagendar, agora }. */
-export const FUNCAO = '/functions/v1/brabus-v2-voz';
+   `deps` permite testar sem navegador: { nav, seguro, Reconhecimento, Gravador, Audio, fetch, token, config, agendar, desagendar, agora }. */
+export const FUNCAO = '/functions/v1/brabus-v2-voz-2';
 export const MAX_GRAVACAO_MS = 30000;
 export const MIN_GRAVACAO_MS = 500;
 export const MAX_TEXTO_FALA = 900;
-const ESPERA_MS = 45000;
+export const SILENCIO_FINAL_MS = 1500;   // depois de um trecho confirmado, este silêncio encerra o ditado
+export const SILENCIO_PARCIAL_MS = 3000; // trecho ainda não confirmado: pode ser só uma pausa no meio da frase
+export const ESPERA_FIM_MS = 2000;       // depois de parar, quanto se espera o navegador confirmar o fim
+export const ESPERA_INICIO_MS = 15000;   // inclui o tempo de a pessoa responder ao pedido de permissão
+export const ESPERA_MS = 45000;          // maior que o prazo total da função (35 s): o erro específico dela chega antes
 const MIMES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
 const SILENCIO = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+
+/* `codigo` que a brabus-v2-voz-2 devolve quando o ElevenLabs falha → o que a pessoa lê. */
+const MOTIVOS = {
+  CHAVE_AUSENTE: 'a chave do ElevenLabs não está configurada no servidor',
+  CHAVE_RECUSADA: 'o ElevenLabs recusou a chave do servidor',
+  SEM_PERMISSAO: 'a chave do ElevenLabs não tem permissão para isso',
+  COTA: 'a cota do ElevenLabs acabou',
+  OCUPADO: 'o ElevenLabs está com pedidos demais agora',
+  MODELO: 'o ElevenLabs recusou o modelo configurado',
+  RECUSADO: 'o ElevenLabs não aceitou o pedido',
+  FORA: 'o ElevenLabs não respondeu',
+  DEMORA: 'o ElevenLabs demorou demais para responder'
+};
+const porMotivo = (prefixo, inicio, fim) => Object.fromEntries(Object.entries(MOTIVOS).map(([k, m]) => [prefixo + k, inicio + m + fim]));
 
 export const MENSAGENS = Object.freeze({
   INSEGURO: 'O microfone só funciona em conexão segura (https). Escreva a pergunta.',
@@ -24,12 +43,21 @@ export const MENSAGENS = Object.freeze({
   GRANDE: 'A gravação ficou grande demais. Faça uma pergunta mais curta.',
   SESSAO: 'Sua sessão expirou. Entre de novo no portal.',
   SEM_ACESSO: 'A voz é exclusiva do perfil MASTER.',
+  ACESSO: 'Não consegui verificar o seu acesso agora. Tente de novo.',
+  DITADO_CAPTURA: 'O reconhecimento de fala não captou o microfone: ele está ausente ou em uso por outro programa.',
+  DITADO_SILENCIO: 'Não ouvi nenhuma fala. Toque no microfone e fale a pergunta.',
+  DITADO_REDE: 'O reconhecimento de fala do navegador está sem conexão. Toque de novo no microfone para gravar a pergunta.',
+  DITADO_SERVICO: 'O reconhecimento de fala não está liberado neste navegador. Toque de novo no microfone para gravar a pergunta.',
+  DITADO_NAO_INICIOU: 'O reconhecimento de fala do navegador não iniciou. Toque de novo no microfone para gravar a pergunta.',
+  DITADO_FALHOU: 'O reconhecimento de fala do navegador falhou. Toque de novo no microfone para gravar a pergunta.',
   REDE: 'Sem conexão com o serviço de voz. Confira a internet e tente de novo.',
-  DEMOROU: 'O serviço de voz demorou demais para responder. Tente de novo.',
-  SERVICO: 'O serviço de voz está indisponível no momento. Escreva a pergunta.',
-  FALA_INDISPONIVEL: 'O serviço de voz está indisponível no momento. A resposta continua na tela.',
+  DEMOROU: 'O servidor de voz demorou demais para responder. Tente de novo.',
+  SERVICO: 'O servidor de voz do portal (brabus-v2-voz-2) está indisponível. Escreva a pergunta.',
+  FALA_INDISPONIVEL: 'O servidor de voz do portal (brabus-v2-voz-2) está indisponível. A resposta continua na tela.',
   FALA_BLOQUEADA: 'O navegador bloqueou o áudio. Toque em Ouvir de novo.',
-  FALA_FALHOU: 'Não consegui tocar a resposta em áudio.'
+  FALA_FALHOU: 'Não consegui tocar a resposta em áudio.',
+  ...porMotivo('TRANSCREVER_', 'A transcrição falhou: ', '. Escreva a pergunta.'),
+  ...porMotivo('FALAR_', 'A narração falhou: ', '. A resposta continua na tela.')
 });
 
 export class ErroDeVoz extends Error {
@@ -47,8 +75,39 @@ export function erroDoMicrofone(erro) {
   }
 }
 
-/* Status HTTP da função → código de MENSAGENS. */
-export function erroDoServico(status, acao) {
+/* Erro do SpeechRecognition → código de MENSAGENS. */
+export function erroDoDitado(nome) {
+  switch (nome) {
+    case 'not-allowed': return 'PERMISSAO';
+    case 'audio-capture': return 'DITADO_CAPTURA';
+    case 'no-speech': return 'DITADO_SILENCIO';
+    case 'network': return 'DITADO_REDE';
+    case 'service-not-allowed': case 'language-not-supported': return 'DITADO_SERVICO';
+    default: return 'DITADO_FALHOU';
+  }
+}
+/* Nestas falhas quem não serviu foi o reconhecimento do navegador: o próximo toque grava. */
+const SEM_DITADO = ['DITADO_REDE', 'DITADO_SERVICO', 'DITADO_NAO_INICIOU', 'DITADO_FALHOU'];
+/* Nestas, a gravação funcionou e o problema foi o som: não é motivo para voltar ao ditado que já falhou. */
+const SOM_RUIM = ['CURTO', 'VAZIO', 'NAO_ENTENDI'];
+
+/* Junta os trechos do reconhecimento. O Chrome do Android manda trechos cumulativos ("ranking", "ranking de lojas"):
+   o que repete o começo substitui em vez de somar. */
+export function textoDitado(resultados) {
+  let texto = '', parcial = false;
+  Array.from(resultados || []).forEach((r) => {
+    const trecho = String((r[0] && r[0].transcript) || '').replace(/\s+/g, ' ').trim();
+    if (!trecho) return;
+    if (!r.isFinal) parcial = true;
+    texto = !texto || (trecho + ' ').toLowerCase().startsWith(texto.toLowerCase() + ' ') ? trecho : texto + ' ' + trecho;
+  });
+  return { texto, parcial };
+}
+
+/* Status HTTP e `codigo` da função → código de MENSAGENS. */
+export function erroDoServico(status, acao, codigo) {
+  if (codigo === 'ACESSO') return codigo;
+  if (Object.hasOwn(MOTIVOS, String(codigo))) return (acao === 'falar' ? 'FALAR_' : 'TRANSCREVER_') + codigo;
   if (status === 401) return 'SESSAO';
   if (status === 403) return 'SEM_ACESSO';
   if (status === 413) return 'GRANDE';
@@ -80,7 +139,8 @@ export function paraBase64(bytes) {
 function padroes() {
   const g = globalThis;
   return {
-    nav: g.navigator, seguro: g.isSecureContext !== false, Gravador: g.MediaRecorder, Audio: g.Audio,
+    nav: g.navigator, seguro: g.isSecureContext !== false, Gravador: g.MediaRecorder,
+    Reconhecimento: g.SpeechRecognition || g.webkitSpeechRecognition, Audio: g.Audio,
     fetch: (u, o) => g.fetch(u, o),
     token: () => (g.NX_AUTH && g.NX_AUTH.getAccessToken ? g.NX_AUTH.getAccessToken() : Promise.resolve(null)),
     config: () => g.NX_INTELLIGENCE_CONFIG || {},
@@ -121,12 +181,14 @@ function player() {
 /* Silêncio imediato: aborta a busca em curso, para e zera o player, e invalida qualquer resposta que ainda chegue. */
 export function calarGlobal() { player().calar(); }
 
-/* avisos: { aoMicrofone('gravando' | 'transcrevendo' | null), aoTexto(texto), aoErro(mensagem, codigo),
-             aoErroFala(mensagem, codigo), aoFalando(true | false), pedidoAtual() } — os três últimos são opcionais;
+/* avisos: { aoMicrofone('ouvindo' | 'gravando' | 'transcrevendo' | null), aoTexto(texto), aoErro(mensagem, codigo),
+             aoParcial(texto) — o ditado até aqui; '' quando foi enviado ou cancelado. Numa falha ele não é apagado,
+             aoErroFala(mensagem, codigo), aoFalando(true | false), pedidoAtual() } — de aoParcial em diante são opcionais;
              sem aoErroFala, a falha da narração também vai para aoErro */
 export function criarVoz(avisos, deps) {
   const d = Object.assign(padroes(), deps || {});
-  let sessao = null;      // gravação ou transcrição em curso; trocar o objeto invalida tudo que ficou para trás
+  let semDitado = false;  // o reconhecimento do navegador falhou: o próximo toque grava
+  let sessao = null;      // ditado, gravação ou transcrição em curso; trocar o objeto invalida tudo que ficou para trás
   let morto = false;
 
   async function chamar(corpo, controle) {
@@ -144,7 +206,10 @@ export function criarVoz(avisos, deps) {
         headers: { 'Content-Type': 'application/json', apikey: cfg.supabasePublishableKey, Authorization: 'Bearer ' + token },
         body: JSON.stringify(corpo)
       });
-      if (!r.ok) throw new ErroDeVoz(erroDoServico(r.status, corpo.acao));
+      if (!r.ok) {
+        const falha = await r.json().catch(() => null); // só o `codigo` interessa, e só se for conhecido
+        throw new ErroDeVoz(erroDoServico(r.status, corpo.acao, falha && falha.codigo));
+      }
       return await r.json();
     } catch (erro) {
       if (erro instanceof ErroDeVoz) throw erro;
@@ -157,14 +222,76 @@ export function criarVoz(avisos, deps) {
 
   // ---------------------------------------------------------------- microfone
 
-  const soltarMicrofone = (s) => { if (s.stream) s.stream.getTracks().forEach((t) => t.stop()); s.stream = null; d.desagendar(s.limite); };
+  const soltarMicrofone = (s) => {
+    if (s.stream) s.stream.getTracks().forEach((t) => t.stop());
+    s.stream = null;
+    d.desagendar(s.limite); d.desagendar(s.silencio);
+    if (s.ditado) { // sem ouvintes antes de abortar: resultado atrasado não é mais de ninguém
+      const rec = s.ditado;
+      s.ditado = rec.onstart = rec.onresult = rec.onerror = rec.onend = null;
+      try { rec.abort(); } catch (e) { /* já encerrado */ }
+    }
+  };
 
   function encerrar(s, codigo) {
     if (sessao !== s) return;
+    if (SEM_DITADO.includes(codigo)) semDitado = true;
+    else if (codigo && !s.ditado && !SOM_RUIM.includes(codigo)) semDitado = false; // a gravação também falhou: volta ao ditado
     soltarMicrofone(s);
     sessao = null;
     avisos.aoMicrofone(null);
     if (codigo) avisos.aoErro(MENSAGENS[codigo], codigo);
+  }
+
+  /* Ditado ao vivo. Termina por silêncio, novo toque, limite de tempo ou porque o navegador encerrou; sai uma vez só,
+     porque quem conclui antes solta a sessão. Nunca recomeça sozinho. */
+  function ditar() {
+    const s = sessao = { fase: 'abrindo', ditado: null, texto: '', limite: 0, silencio: 0 };
+    if (!d.seguro) return encerrar(s, 'INSEGURO');
+    try {
+      const rec = s.ditado = new d.Reconhecimento();
+      rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+      rec.onstart = () => {
+        if (sessao !== s || s.fase !== 'abrindo') return;
+        s.fase = 'ouvindo';
+        d.desagendar(s.limite);
+        s.limite = d.agendar(() => pararDitado(s), MAX_GRAVACAO_MS);
+        avisos.aoMicrofone('ouvindo');
+      };
+      rec.onresult = (e) => {
+        if (sessao !== s) return;
+        const { texto, parcial } = textoDitado(e.results);
+        s.texto = texto; // vazio também vale: o navegador pode retirar um trecho provisório, e ele não pode ser enviado
+        if (avisos.aoParcial) avisos.aoParcial(texto);
+        if (s.fase !== 'ouvindo') return; // já parando: é só a confirmação do que foi dito
+        d.desagendar(s.silencio);
+        if (!texto) return; // nada a enviar: segue ouvindo até o limite de tempo
+        s.silencio = d.agendar(() => pararDitado(s), parcial ? SILENCIO_PARCIAL_MS : SILENCIO_FINAL_MS);
+      };
+      rec.onerror = (e) => {
+        const codigo = erroDoDitado(e && e.error);
+        if (codigo === 'DITADO_SILENCIO' && s.texto) concluirDitado(s); else encerrar(s, codigo);
+      };
+      rec.onend = () => { if (s.fase === 'abrindo') encerrar(s, 'DITADO_FALHOU'); else concluirDitado(s); };
+      s.limite = d.agendar(() => encerrar(s, 'DITADO_NAO_INICIOU'), ESPERA_INICIO_MS);
+      rec.start();
+    } catch (erro) { encerrar(s, 'DITADO_FALHOU'); }
+  }
+
+  function pararDitado(s) {
+    if (sessao !== s || s.fase !== 'ouvindo') return;
+    s.fase = 'encerrando';
+    d.desagendar(s.limite); d.desagendar(s.silencio);
+    s.limite = d.agendar(() => concluirDitado(s), ESPERA_FIM_MS); // se o navegador não avisar o fim, vale o que está na tela
+    try { s.ditado.stop(); } catch (e) { concluirDitado(s); }
+  }
+
+  function concluirDitado(s) {
+    if (sessao !== s) return;
+    if (!s.texto) return encerrar(s, 'DITADO_SILENCIO');
+    if (avisos.aoParcial) avisos.aoParcial('');
+    encerrar(s);
+    avisos.aoTexto(s.texto);
   }
 
   async function gravar() {
@@ -222,16 +349,22 @@ export function criarVoz(avisos, deps) {
   function cancelarMicrofone() {
     const s = sessao;
     if (!s) return;
+    if (s.texto && avisos.aoParcial) avisos.aoParcial('');
     encerrar(s);
-    s.controle.abort();
+    if (s.controle) s.controle.abort();
     if (s.rec && s.rec.state !== 'inactive') { try { s.rec.stop(); } catch (e) { /* já parado */ } }
   }
 
-  /* Um toque grava, o outro envia. Durante a transcrição o toque não faz nada. */
+  /* Um toque ouve, o outro envia. Durante a transcrição o toque não faz nada. */
   function alternarMicrofone() {
     if (morto) return Promise.resolve();
-    if (!sessao) return gravar();
-    if (sessao.fase === 'abrindo') cancelarMicrofone(); else parar(sessao);
+    if (!sessao) {
+      calarGlobal(); // a narração para antes de o microfone abrir
+      if (!d.Reconhecimento || semDitado) return gravar();
+      ditar();
+    } else if (sessao.fase === 'abrindo') cancelarMicrofone();
+    else if (sessao.fase === 'ouvindo') pararDitado(sessao);
+    else parar(sessao);
     return Promise.resolve();
   }
 
@@ -257,7 +390,7 @@ export function criarVoz(avisos, deps) {
     const p = player();
     p.calar();
     const texto = String(textoCru || '').trim().slice(0, MAX_TEXTO_FALA);
-    if (morto || !texto) return;
+    if (morto || !texto || sessao) return; // microfone em uso: a narração entraria na pergunta
     const falaId = p.ativoFalaId = ++p.falaId;
     const controle = p.controle = new AbortController();
     const vale = () => !morto && p.ativoFalaId === falaId && (pedidoId == null || !avisos.pedidoAtual || avisos.pedidoAtual() === pedidoId);

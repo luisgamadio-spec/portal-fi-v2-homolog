@@ -2,8 +2,8 @@
    Função pura. Um herói com a variação, os KPIs, os três meses, o detalhamento do recorte e os alertas:
    tudo na mesma tela, sem clique. Os números chegam prontos de consultar.mjs; aqui só se escolhe e se escreve.
    O valor exato, no centavo, está sempre no painel; o rótulo do gráfico é que vem abreviado ("R$ 34,1 mil"). */
-import { LIMITES, validarTela } from './contratos.mjs?v=20261231v13';
-import { mesCurto, rotuloDatas, rotuloMes } from './interpretar.mjs?v=20261231v13';
+import { LIMITES, validarTela } from './contratos.mjs?v=20261231v14';
+import { mesCurto, rotuloDatas, rotuloMes } from './interpretar.mjs?v=20261231v14';
 
 export const cent = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const uma = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -222,11 +222,15 @@ function nomesDeKpi(p, heroi) {
 function linhaDe(nome, n, b, op) {
   const o = op || {}, principal = o.medida || 'receitaTotal';
   const apoio = [contar(n.vendas, 'vendido', 'vendidos'), contar(n.fins, 'financiado', 'financiados'), pct(n.share) + ' de share'];
-  if (principal !== 'receitaTotal') apoio.push(cent(n.receitaTotal) + ' de receita');
+  const apoioAnterior = b ? ['vendas', 'fins', 'share'].map((m) => valorAnterior(m, b)) : [];
+  if (principal !== 'receitaTotal') {
+    apoio.push(cent(n.receitaTotal) + ' de receita');
+    if (b) apoioAnterior.push(valorAnterior('receitaTotal', b));
+  }
   return Object.assign({
     nome, valor: MEDIDAS[principal].fmt(n[principal]), cru: n[principal] || 0,
     vendidos: n.vendas || 0, financiados: n.fins || 0, share: n.share || 0, receita: n.receitaTotal || 0,
-    apoio, destaque: !!o.destaque
+    apoio, apoioAnterior, destaque: !!o.destaque
   }, camposDaVariacao(variarDe(principal, n, b)));
 }
 
@@ -244,10 +248,12 @@ const deptosDe = (dados) => dados.departamentos.map((x) => Object.assign({}, x, 
 
 function blocoDePlanos(planos, antes, destaque) {
   const lista = planosEmOrdem(planos), total = lista.reduce((s, x) => s + x.qtd, 0);
+  const totalAntes = antes && planosEmOrdem(antes).reduce((s, x) => s + x.qtd, 0);
   return bloco('Planos de Novos', lista.map((x) => {
-    const v = antes ? variarDe('fins', { fins: x.qtd }, { fins: antes[x.k] || 0 }) : null;
+    const v = antes && antes[x.k] != null ? variarDe('fins', { fins: x.qtd }, { fins: antes[x.k] }) : null;
     return Object.assign({
       nome: PLANO_NOME[x.k], valor: contar(x.qtd, 'contrato', 'contratos'), cru: x.qtd, vendidos: null, financiados: x.qtd, share: null, receita: null,
+      apoioAnterior: v && totalAntes ? [pct(antes[x.k] / totalAntes)] : [],
       apoio: [pct(x.qtd / total) + ' dos financiamentos'], destaque: x.k === destaque
     }, camposDaVariacao(v));
   }));
@@ -465,6 +471,16 @@ function telaSeguro(p, dados) {
   ]);
 }
 
+function linhaDoPlano(nome, n, b, destaque) {
+  const producao = n.producao != null;
+  return {
+    nome, valor: contar(n.fins, 'contrato', 'contratos'), cru: n.fins, vendidos: null, financiados: n.fins, share: null, receita: null,
+    apoio: producao ? [cent(n.producao) + ' de produção'] : [],
+    apoioAnterior: producao && b ? [valorAnterior('producao', b)] : [],
+    destaque, ...camposDaVariacao(variarDe('fins', n, b))
+  };
+}
+
 function telaDuasLojas(p, dados) {
   const nome = p.plano ? 'fins' : nomeMedida(p), fmt = MEDIDAS[nome].fmt, contra = contraDe(p);
   const ler = p.plano ? (l) => l.plano : (l) => l.numeros;
@@ -477,7 +493,10 @@ function telaDuasLojas(p, dados) {
     variacao: variarDe(nome, ler(frente.lado), frente.lado.antes && ler(frente.lado.antes), contra),
     kpis: [{ rotulo: 'Diferença entre as lojas', valor: fmt(dif), cru: dif, variacao: '', direcao: '' }],
     tendencia3m: tendenciaDe(frente.lado.tendencia, nome, ler, frente.nome),
-    detalhes: [bloco('Lado a lado', lados.map((l) => linhaDe(l.nome, l.lado.numeros, l.lado.antes && l.lado.antes.numeros, { destaque: l === frente })))],
+    detalhes: [bloco('Lado a lado', lados.map((l) => {
+      const atual = ler(l.lado), antes = l.lado.antes && ler(l.lado.antes);
+      return p.plano ? linhaDoPlano(l.nome, atual, antes, l === frente) : linhaDe(l.nome, atual, antes, { destaque: l === frente });
+    }))],
     alertas: [], forma: 'carro', itens: [], aviso: '',
     frase: x.valor === y.valor ? 'As duas lojas empatam neste recorte.' : frente.nome + ' está à frente de ' + outra.nome + '.'
   };
@@ -508,10 +527,7 @@ function telaRanking(p, dados, lista, assunto, tituloDaLista) {
   };
   const quantos = visiveis.length < ordenada.length ? ' · ' + visiveis.length + ' de ' + ordenada.length : '';
   tela.detalhes.push(p.plano
-    ? bloco(tituloDaLista + quantos, visiveis.map((x) => ({
-      nome: x.nome, valor: contar(x.numeros.fins, 'contrato', 'contratos'), cru: x.numeros.fins || 0, vendidos: null, financiados: x.numeros.fins || 0, share: null, receita: null,
-      apoio: [cent(x.numeros.producao) + ' de produção'], variacao: '', direcao: '', destaque: x === primeiro
-    })))
+    ? bloco(tituloDaLista + quantos, visiveis.map((x) => linhaDoPlano(x.nome, x.numeros, x.antes, x === primeiro)))
     : bloco(tituloDaLista + quantos, visiveis.map((x) => linhaDe(x.nome, x.numeros, x.antes, { medida: nome, destaque: x === primeiro }))));
   if (!p.plano) tela.alertas = limitarAlertas(alertasDe(ordenada, dados.atual.numeros, contra));
   comGrafico(tela, 'colunas', itensDaLista(ordenada, nome, { ordem: p.ordem }));

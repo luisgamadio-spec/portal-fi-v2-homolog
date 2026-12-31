@@ -1,5 +1,5 @@
 /* Brabus Resultados v2 — escolha entre o palco 3D e o modo leve.
-   Regras: um só palco por vez (o antigo morre antes de o novo nascer), o carro nunca
+   Regras: um só palco por vez (o antigo morre antes de o novo nascer), a forma da abertura nunca
    some (o palco leve cobre a tela enquanto o 3D carrega) e, na dúvida, modo leve.
    Sem DOM próprio: quem chama entrega a fábrica de canvas. */
 export const CHAVE_MODO = 'brv2_modo_leve';
@@ -78,7 +78,7 @@ let lentoNestaPagina = false; // o aparelho já mostrou que não acompanha: a pr
 /* deps: { novoCanvas(), criarLeve(canvas, op), carregar3d(sinal) → criar(canvas, op),
            aoMedir(medidas), aoModo({ leve, motivo }), aoSemPalco(), armazem, reduzido(), sondar() } */
 export function criarGestorDePalco(deps) {
-  let palco = null, cena = { tipo: 'carro' }, morto = false;
+  let palco = null, cena = { tipo: 'forma' }, morto = false;
   let leve = true, carga = null, insistiu = false;
   let falando = false, contadas = 0; // o palco pode ser trocado no meio da fala: quem lembra é o gestor
 
@@ -139,7 +139,7 @@ export function criarGestorDePalco(deps) {
   return {
     iniciar() {
       if (morto) return Promise.resolve();
-      usarLeve(); // o carro aparece já; o 3D assume quando estiver pronto
+      usarLeve(); // a forma aparece já; o 3D assume quando estiver pronto
       const d = decidir();
       anunciar(d.leve, d.motivo);
       return d.leve ? Promise.resolve() : carregar();
@@ -153,6 +153,10 @@ export function criarGestorDePalco(deps) {
       const d = decidirModo({ preferencia: '0', reduzido: deps.reduzido(), lento: false, sondar: deps.sondar || sondarWebGL });
       anunciar(d.leve, d.motivo);
       return d.leve ? Promise.resolve() : carregar();
+    },
+    forma() {
+      cena = { tipo: 'forma', veiculo: cena.veiculo };
+      if (palco && palco.forma) palco.forma();
     },
     carro(veiculo) {
       cena = { tipo: 'carro', veiculo: veiculo || cena.veiculo };

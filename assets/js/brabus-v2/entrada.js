@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '20261231v13';
+  var VERSAO = '20261231v14';
 
   /* Este arquivo de novo na mesma página, igual ou mais velho que o já carregado: não faz nada. A tela aberta, o foco, a
      pergunta e a gravação continuam com o controlador que já está lá. Sem `versao`, a cópia é anterior a esta regra (0). */
