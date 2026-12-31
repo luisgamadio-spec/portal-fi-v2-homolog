@@ -1,6 +1,6 @@
 /* Brabus Resultados v2, no desenho do portal: fundo neutro, linhas finas, cantos de 3px em controles e 6px em blocos.
    As cores repetem design-tokens.css. Três faixas em grade (topo, meio, doca). Na abertura o palco ocupa a largura toda;
-   com pergunta, a resposta executiva fica à esquerda e o palco à direita. Nada flutua por cima de botão; sobre o palco, só os rótulos do gráfico e o aviso de carregamento. Vermelho Brabus só no botão Perguntar; no palco, só no carro.
+   com pergunta, a resposta executiva fica à esquerda e o palco à direita. Nada flutua por cima de botão; sobre o palco, só os rótulos do gráfico. Vermelho Brabus só no botão Perguntar; no palco, só no carro.
    Subindo é verde, caindo e atenção são âmbar. Sem desfoque sobre o canvas.
    Carregado por entrada.js só com a v2 aberta. Tudo vive sob #bv2Raiz: a base usa
    :where (peso do id e nada mais) e cada componente soma uma classe, então vence
@@ -102,24 +102,25 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2Rotulo .bv2RotuloNome,#bv2Raiz.bv2SemPalco .bv2Rotulo,#bv2Raiz.bv2SemPalco .bv2RotuloNome{position:static}
 #bv2Raiz .bv2Cor{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:1px}
 
-/* carregando: só transform e opacity, que não disputam a GPU com a cena. O atraso evita piscar quando a resposta já está no cache */
-#bv2Raiz .bv2Carregando{display:none;position:absolute;left:50%;bottom:clamp(12px,6%,56px);transform:translateX(-50%);justify-items:center;gap:2px;width:max-content;max-width:min(92%,560px);text-align:center;pointer-events:none}
-#bv2Raiz[data-estado=BUSCANDO] .bv2Carregando{display:grid;animation:bv2Surgir .18s .12s ease-out both}
-#bv2Raiz .bv2Carregando strong{font-size:clamp(15px,.95vw,22px);font-weight:600;line-height:1.3}
-#bv2Raiz .bv2CarregandoPergunta{color:var(--suave);font-size:clamp(14px,.85vw,20px);overflow-wrap:anywhere}
-#bv2Raiz .bv2CarregandoBarra{position:relative;width:160px;height:1px;margin-top:8px;background:var(--linha-forte);overflow:hidden}
-#bv2Raiz .bv2CarregandoBarra::after{content:"";position:absolute;inset:0;width:40%;background:var(--texto);animation:bv2Correr 1.2s ease-in-out infinite}
-@keyframes bv2Surgir{from{opacity:0}to{opacity:1}}
+/* analisando: a barra só usa transform, que não disputa a GPU com a cena */
+#bv2Raiz .bv2Barra{position:relative;display:block;width:160px;height:2px;background:var(--linha-forte);overflow:hidden}
+#bv2Raiz .bv2Barra::after{content:"";position:absolute;inset:0;width:40%;background:var(--texto);animation:bv2Correr 1.2s ease-in-out infinite}
 @keyframes bv2Correr{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media (prefers-reduced-motion:reduce){
-  #bv2Raiz .bv2CarregandoBarra{display:none}
+  #bv2Raiz .bv2Barra{display:none}
 }
 
-/* doca: atalhos como as abas da Análise Geral (.dbModeGroup), sobre uma linha fina, e a pergunta logo abaixo */
+/* doca: sugestões recolhidas atrás de um atalho discreto, e a pergunta logo abaixo */
 #bv2Raiz .bv2Doca{display:grid;gap:10px;min-width:0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
-#bv2Raiz .bv2Status{color:var(--suave);font-size:13px}
+#bv2Raiz .bv2Status{color:var(--texto);font-size:14px}
 #bv2Raiz .bv2Status:empty{display:none}
-#bv2Raiz .bv2Sugestoes{display:flex;flex-wrap:wrap;gap:4px;min-height:41px;padding-bottom:8px;border-bottom:1px solid var(--linha)}
+#bv2Raiz [hidden]{display:none}
+#bv2Raiz .bv2VerSugestoes{justify-self:start;min-height:32px;padding:0;border:0;background:none;color:var(--suave);font-size:13px}
+#bv2Raiz .bv2VerSugestoes::after{content:"▾";margin-left:6px}
+#bv2Raiz .bv2VerSugestoes[aria-expanded=true]::after{content:"▴"}
+/* em análise não há sugestão, mas o lugar fica guardado: a cena não muda de tamanho a cada pergunta */
+#bv2Raiz[data-estado=BUSCANDO] .bv2VerSugestoes{display:block;visibility:hidden}
+#bv2Raiz .bv2Sugestoes:not([hidden]){display:flex;flex-wrap:wrap;gap:4px}
 #bv2Raiz .bv2Sugestao{min-height:32px;padding:0 10px;border:1px solid var(--linha-forte);border-radius:3px;background:none;color:var(--suave);font-size:14px}
 #bv2Raiz .bv2Form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
 #bv2Raiz .bv2Campo{min-width:0;height:40px;padding:0 12px;border:1px solid var(--linha-forte);border-radius:3px;background:var(--bloco);font-size:16px}
@@ -127,9 +128,10 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2Mic{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--linha-forte);border-radius:3px;background:none;color:var(--suave)}
 #bv2Raiz .bv2Mic[aria-disabled=true]{opacity:.5;cursor:default}
 #bv2Raiz .bv2Enviar{height:40px;padding:0 20px;border:0;border-radius:3px;background:var(--acao);color:var(--fundo);font-weight:600}
+#bv2Raiz .bv2Enviar:disabled{opacity:.45;cursor:default}
 
-#bv2Raiz :is(.bv2Botao,.bv2Sugestao,.bv2Mic):hover{color:var(--texto)}
-#bv2Raiz .bv2Enviar:hover{filter:brightness(1.08)}
+#bv2Raiz :is(.bv2Botao,.bv2VerSugestoes,.bv2Sugestao,.bv2Mic):hover{color:var(--texto)}
+#bv2Raiz .bv2Enviar:not(:disabled):hover{filter:brightness(1.08)}
 /* ligado: inverte para claro, como o .dbBtnActive do portal; o vermelho é só do carro e do Perguntar; o contorno de foco é claro */
 #bv2Raiz :is(.bv2Botao,.bv2Mic)[aria-pressed=true]{color:var(--fundo);background:var(--texto);border-color:var(--texto)}
 
@@ -185,8 +187,10 @@ body.bv2Aberto{overflow:hidden}
   #bv2Raiz .bv2Rotulo strong{font-size:clamp(11px,3.1vw,15px)}
   #bv2Raiz .bv2RotuloNome{font-size:12px}
   /* dedo em vez de mouse: alvos maiores, mesma aparência */
-  #bv2Raiz .bv2Sugestoes{flex-wrap:nowrap;min-height:49px;overflow-x:auto;scrollbar-width:none}
-  #bv2Raiz .bv2Sugestao{flex:none;min-height:40px;padding:0 12px}
+  #bv2Raiz .bv2Doca{gap:4px}
+  #bv2Raiz .bv2VerSugestoes{min-height:40px}
+  #bv2Raiz .bv2Sugestoes:not([hidden]){padding-bottom:6px}
+  #bv2Raiz .bv2Sugestao{min-height:40px;padding:0 12px}
   #bv2Raiz .bv2Campo{height:44px}
   #bv2Raiz .bv2Mic{width:44px;height:44px}
   #bv2Raiz .bv2Enviar{height:44px;padding:0 14px}
