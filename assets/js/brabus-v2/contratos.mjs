@@ -17,7 +17,7 @@
        variacao: { direcao, valor, contra, anterior, fala, cru, pct } | null,
        kpis: [{ rotulo, valor, cru, variacao, direcao, anterior }],
        tendencia3m: { rotulo, medida, meses: [{ nome, periodo, valor, cru, vendas, fins, share, apoio, direcao, atual }] } | null,
-       detalhes: [{ titulo, linhas: [{ nome, valor, cru, vendidos, financiados, share, receita, apoio, variacao, direcao, anterior, parte, destaque }] }],
+       detalhes: [{ titulo, linhas: [{ nome, valor, cru, vendidos, financiados, share, receita, apoio, apoioAnterior, variacao, direcao, anterior, parte, destaque }] }],
        alertas: [{ tipo: 'destaque' | 'atencao', texto }],
        forma, itens: [{ nome, valor, texto, heroi }],
        frase, fala (opcional: o que a voz diz no lugar da frase), aviso, sugestoes: [{ rotulo, pergunta }] } */
@@ -105,7 +105,8 @@ function linhaValida(l) {
   return {
     nome: texto(l.nome), valor: texto(l.valor), cru: n(l.cru),
     vendidos: n(l.vendidos), financiados: n(l.financiados), share: n(l.share), receita: n(l.receita),
-    apoio: (l.apoio || []).map(texto).filter(Boolean), variacao: texto(l.variacao), direcao: direcaoValida(l.direcao, 'Detalhe'), anterior: texto(l.anterior),
+    apoio: (l.apoio || []).map(texto).filter(Boolean), apoioAnterior: (l.apoioAnterior || []).map(texto),
+    variacao: texto(l.variacao), direcao: direcaoValida(l.direcao, 'Detalhe'), anterior: texto(l.anterior),
     parte: Math.min(1, Math.max(0, n(l.parte) || 0)), destaque: l.destaque === true
   };
 }

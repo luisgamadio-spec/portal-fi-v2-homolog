@@ -1,14 +1,16 @@
 /* Brabus Resultados v2 — palco 3D (three.js local, carregado só quando este modo abre).
-   Os mesmos pontos são o carro e são o gráfico. A CPU monta o destino uma vez por
+   Os mesmos pontos são a forma da abertura, o carro e o gráfico. A CPU monta o destino uma vez por
    transição; a viagem inteira roda no vertex shader. Mesma interface e mesma geometria
    do palco leve (medirGrafico), então os rótulos em DOM servem aos dois sem mudança.
-   Toda resposta se anima e, enquanto a voz fala, a cena segue viva: só três uniforms mudam por quadro, sem mexer
-   na geometria. Em repouso e em silêncio não existe requestAnimationFrame. Ao fechar, o contexto WebGL é devolvido. */
-import { CARRO, TEMPO, criarVida, limitar, medirGrafico, nuvemDoGrafico, sorteio, suave } from './palco2d.mjs?v=20261231v13';
-import { criarMedidorFps } from './modo.mjs?v=20261231v13';
+   Toda resposta se anima e, enquanto a voz fala, a cena segue viva: só uniforms mudam por quadro, sem mexer
+   na geometria. Na abertura a forma respira e gira; no gráfico em repouso e em silêncio não há quadro.
+   Ao fechar, o contexto WebGL é devolvido. */
+import { CARRO, TEMPO, corDaForma, criarVida, limitar, medirGrafico, nuvemDoGrafico, poseDaForma, pontosDaForma, sorteio, suave } from './palco2d.mjs?v=20261231v14';
+import { criarMedidorFps } from './modo.mjs?v=20261231v14';
 
 const TRES = '../vendor/three-0.160.0/three.module.min.js';
-const PONTOS_CELULAR = 24000;      // só o arquivo -1
+const PONTOS_CELULAR = 12000;      // menos pontos no celular: a forma da abertura precisa caber no orçamento
+const PONTOS_MESA = 48000;
 const DPR_MAX = 1.5;
 const DISTANCIA = 9;               // câmera, em unidades do carro
 const FUNDO = 0x0a0a0a;            // o mesmo --fundo do CSS: canvas opaco compõe mais rápido
@@ -87,6 +89,32 @@ function nuvemDoCarro(carro, total, w, h, unidade) {
   return nuvem;
 }
 
+/* A mesma nuvem abstrata do palco leve, com profundidade para o giro e a respiração. */
+function nuvemDaForma3d(total, w, h, unidade) {
+  const pts = pontosDaForma(total);
+  const pose = poseDaForma(0, true);
+  const tilt = 0.38, cg = Math.cos(pose.giro), sg = Math.sin(pose.giro), ct = Math.cos(tilt), st = Math.sin(tilt);
+  const projetar = (p) => {
+    const x = p[0] * cg + p[2] * sg, z = -p[0] * sg + p[2] * cg;
+    return [x, p[1] * ct - z * st, p[1] * st + z * ct, p[3]];
+  };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const vistos = pts.map(projetar);
+  vistos.forEach((q) => { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; });
+  const escala = Math.min(unidade * 1.15, w * 0.62 / Math.max(x1 - x0, 0.01), h * 0.58 / Math.max(y1 - y0, 0.01));
+  const cx = w / 2, cy = h * 0.5;
+  const s = limitar(escala * 0.012, 1.1, 2.8);
+  const nuvem = { pos: new Float32Array(total * 3), cor: new Uint8Array(total * 4), tam: new Float32Array(total).fill(s) };
+  for (let i = 0; i < total; i++) {
+    const q = vistos[i];
+    nuvem.pos[i * 3] = cx + q[0] * escala;
+    nuvem.pos[i * 3 + 1] = cy - q[1] * escala;
+    nuvem.pos[i * 3 + 2] = q[2] * escala;
+    nuvem.cor.set(bytes(corDaForma(q[3])), i * 4);
+  }
+  return nuvem;
+}
+
 function nuvemPlana(medidas, total) {
   const g = nuvemDoGrafico(medidas, total);
   const nuvem = { pos: new Float32Array(total * 3), cor: new Uint8Array(total * 4), tam: g.s };
@@ -104,7 +132,7 @@ function nuvemPlana(medidas, total) {
 const VERTICE = `
 attribute vec3 posA; attribute vec4 corA; attribute vec4 corB;
 attribute float tamA; attribute float tamB; attribute float atraso;
-uniform float uT, uFoco, uDpr, uGiroA, uGiroB, uArco, uTempo, uOrbita, uOnda; uniform vec2 uCentro, uTela;
+uniform float uT, uFoco, uDpr, uGiroA, uGiroB, uArco, uTempo, uOrbita, uOnda, uForma, uGiroForma, uRespiro; uniform vec2 uCentro, uTela;
 varying vec4 vCor; varying float vTam;
 vec3 girar(vec3 p, float g) {
   float c = cos(g), s = sin(g), x = p.x - uCentro.x;
@@ -115,6 +143,10 @@ void main() {
   k = k < 0.5 ? 4.0 * k * k * k : 1.0 - pow(max(2.0 - 2.0 * k, 0.0), 3.0) / 2.0;
   vec3 p = mix(girar(posA, uGiroA * k), girar(position, uGiroB * (1.0 - k)), k);
   p.z += uArco * (0.4 + 2.7 * atraso) * sin(3.14159265 * k);
+  float viva = uForma * step(0.999, uT);
+  p.xy = mix(p.xy, uCentro + (p.xy - uCentro) * uRespiro, viva);
+  p.z *= mix(1.0, uRespiro, viva);
+  p = girar(p, uGiroForma * viva);
   p = girar(p, uOrbita);
   float fase = atraso * 285.0;
   p.xy += uOnda * vec2(sin(uTempo * 1.9 + fase), cos(uTempo * 1.5 + fase * 1.3));
@@ -143,7 +175,7 @@ export async function carregar(sinal) {
   const partes = celular ? [1] : [1, 2];
   const [THREE, picape] = await Promise.all([import(TRES), baixarCarro('picape', partes, sinal)]);
   return (canvas, opcoes) => criarPalco(canvas, Object.assign({
-    THREE, picape, total: celular ? PONTOS_CELULAR : 64000, baixar: (v, s) => baixarCarro(v, partes, s)
+    THREE, picape, total: celular ? PONTOS_CELULAR : PONTOS_MESA, baixar: (v, s) => baixarCarro(v, partes, s)
   }, opcoes));
 }
 
@@ -175,6 +207,7 @@ export function criarPalco(canvas, opcoes) {
   const u = {
     uT: { value: 1 }, uFoco: { value: 1 }, uDpr: { value: 1 }, uGiroA: { value: 0 }, uGiroB: { value: 0 }, uArco: { value: 0 },
     uTempo: { value: 0 }, uOrbita: { value: 0 }, uOnda: { value: 0 },
+    uForma: { value: 0 }, uGiroForma: { value: 0 }, uRespiro: { value: 1 },
     uCentro: { value: new THREE.Vector2() }, uTela: { value: new THREE.Vector2(1, 1) }
   };
   let material = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERTICE, fragmentShader: FRAGMENTO, transparent: true, depthTest: false, depthWrite: false });
@@ -190,10 +223,24 @@ export function criarPalco(canvas, opcoes) {
   let querido = 'picape', mostrado = 'picape';
   let cena = op.cena || { tipo: 'carro' };
   let w = 0, h = 0, dpr = 0, raf = 0, morto = false;
-  let inicio = 0, duracao = 0, progresso = 1, noCarro = false;
+  let inicio = 0, duracao = 0, progresso = 1, noCarro = false, naForma = false;
   let falando = !!op.falando, transicoes = 0;
+  let tempoForma = 0, ultimoForma = 0;
   const vida = criarVida();
   const viva = () => falando && !semMovimento();
+  const oculta = () => !!(g.document && g.document.hidden);
+  const formaViva = () => naForma && progresso >= 1 && !semMovimento() && !oculta();
+
+  function poseAtual() {
+    return poseDaForma(tempoForma, semMovimento() || !formaViva());
+  }
+
+  function uniformsDaForma() {
+    const pose = poseAtual();
+    u.uForma.value = naForma && progresso >= 1 ? 1 : 0;
+    u.uGiroForma.value = naForma && progresso >= 1 ? pose.giro - poseDaForma(0, true).giro : 0;
+    u.uRespiro.value = naForma && progresso >= 1 ? pose.respiro : 1;
+  }
 
   function medir() {
     const caixa = canvas.getBoundingClientRect();
@@ -222,9 +269,24 @@ export function criarPalco(canvas, opcoes) {
     lado.pos.needsUpdate = lado.cor.needsUpdate = lado.tam.needsUpdate = true;
   }
 
+  function aplicarForma(pos) {
+    const n = { pos: new Float32Array(N * 3), cor: B.cor.array, tam: B.tam.array };
+    const pose = poseAtual(), giro = pose.giro - poseDaForma(0, true).giro, respiro = pose.respiro;
+    const c = Math.cos(giro), s = Math.sin(giro), cx = w / 2, cy = h / 2;
+    for (let i = 0; i < N; i++) {
+      const j = i * 3;
+      let x = cx + (pos[j] - cx) * respiro, y = cy + (pos[j + 1] - cy) * respiro, z = pos[j + 2] * respiro;
+      const dx = x - cx;
+      n.pos[j] = cx + dx * c + z * s;
+      n.pos[j + 1] = y;
+      n.pos[j + 2] = z * c - dx * s;
+    }
+    return n;
+  }
+
   /* Onde cada ponto está agora, para partir dali mesmo no meio de outro movimento. */
   function capturar() {
-    if (progresso >= 1) return { pos: B.pos.array, cor: B.cor.array, tam: B.tam.array };
+    if (progresso >= 1) return naForma && !semMovimento() ? aplicarForma(B.pos.array) : { pos: B.pos.array, cor: B.cor.array, tam: B.tam.array };
     const n = { pos: new Float32Array(N * 3), cor: new Uint8Array(N * 4), tam: new Float32Array(N) };
     const pa = A.pos.array, pb = B.pos.array, cx = w / 2;
     for (let i = 0; i < N; i++) {
@@ -243,6 +305,7 @@ export function criarPalco(canvas, opcoes) {
   }
 
   function alvo() {
+    if (cena.tipo === 'forma') return { nuvem: nuvemDaForma3d(N, w, h, unidade()), medidas: null };
     if (cena.tipo === 'carro') return { nuvem: nuvemDoCarro(carros[mostrado], N, w, h, unidade()), medidas: null };
     const medidas = medirGrafico(cena.forma, cena.itens, w, h);
     return { nuvem: nuvemPlana(medidas, N), medidas };
@@ -250,15 +313,25 @@ export function criarPalco(canvas, opcoes) {
 
   const parar = () => { if (raf) g.cancelAnimationFrame(raf); raf = 0; };
 
+  function avancarForma(agora) {
+    if (!formaViva()) { ultimoForma = 0; return; }
+    const passo = ultimoForma ? Math.min(Math.max(agora - ultimoForma, 0), 64) / 1000 : 0;
+    ultimoForma = agora;
+    tempoForma += passo;
+  }
+
   function quadro(agora) {
     raf = 0;
     if (morto) return;
+    if (oculta()) { vida.repousar(); ultimoForma = 0; medidor.zerar(); return; }
     if (progresso < 1) {
       if (!inicio) inicio = agora;
       progresso = limitar((agora - inicio) / duracao, 0, 1);
       u.uT.value = progresso;
     }
-    vida.avancar(agora, viva(), noCarro);
+    avancarForma(agora);
+    uniformsDaForma();
+    vida.avancar(agora, viva(), noCarro || naForma);
     u.uTempo.value = vida.tempo(); u.uOrbita.value = vida.orbita(); u.uOnda.value = vida.onda();
     desenhar();
     medidor.quadro(agora);
@@ -266,11 +339,12 @@ export function criarPalco(canvas, opcoes) {
     if (op.aoLento && medidor.lento()) { medidor.zerar(); op.aoLento(); } // pode destruir este palco
   }
 
-  /* Único lugar que pede quadro: transição em curso, voz falando ou o movimento da fala se desfazendo. */
+  /* Pede quadro na transição, na fala, no desfazer da fala ou enquanto a forma da abertura está viva. */
   function seguir() {
     if (morto || raf) return;
-    if (progresso < 1 || viva() || vida.ativa()) raf = g.requestAnimationFrame(quadro);
-    else { vida.repousar(); medidor.zerar(); }
+    if (oculta()) { vida.repousar(); ultimoForma = 0; medidor.zerar(); return; }
+    if (progresso < 1 || viva() || vida.ativa() || formaViva()) raf = g.requestAnimationFrame(quadro);
+    else { vida.repousar(); medidor.zerar(); uniformsDaForma(); }
   }
 
   function irPara(ms) {
@@ -287,15 +361,24 @@ export function criarPalco(canvas, opcoes) {
     // só um carro inteiro gira ao se desfazer; nuvem pega no meio do caminho já vem girada
     u.uGiroA.value = anima && inteiro && noCarro ? GIRO_SAIDA : 0;
     noCarro = cena.tipo === 'carro';
+    naForma = cena.tipo === 'forma';
+    uniformsDaForma();
     u.uGiroB.value = noCarro ? -GIRO_CHEGADA : 0;
-    if (!anima) { progresso = 1; u.uT.value = 1; desenhar(); seguir(); return; }
+    if (!anima) { progresso = 1; u.uT.value = 1; uniformsDaForma(); desenhar(); seguir(); return; }
     duracao = ms; inicio = 0; progresso = 0; u.uT.value = 0;
+    uniformsDaForma();
     transicoes += 1;
     medidor.zerar();
     seguir();
   }
 
   function aoRedimensionar() { if (!morto && mudouTamanho()) irPara(0); }
+
+  function aoVisibilidade() {
+    if (morto) return;
+    if (oculta()) { parar(); vida.repousar(); ultimoForma = 0; medidor.zerar(); }
+    else seguir();
+  }
 
   /* O outro carro só é baixado quando a pergunta pede; até chegar, fica o que está na tela. */
   function escolher(veiculo) {
@@ -322,6 +405,7 @@ export function criarPalco(canvas, opcoes) {
     cancelar.abort();
     if (observador) observador.disconnect();
     if (g.removeEventListener) g.removeEventListener('resize', aoRedimensionar);
+    if (g.document && g.document.removeEventListener) g.document.removeEventListener('visibilitychange', aoVisibilidade);
     canvas.removeEventListener('webglcontextlost', aoPerderContexto);
     cenario.remove(pontos);
     geometria.dispose();
@@ -341,11 +425,16 @@ export function criarPalco(canvas, opcoes) {
     irPara(0);
   } catch (erro) { destruir(); throw erro; } // nasceu quebrado: não deixa contexto para trás
   if (g.addEventListener) g.addEventListener('resize', aoRedimensionar);
+  if (g.document && g.document.addEventListener) g.document.addEventListener('visibilitychange', aoVisibilidade);
   observador = typeof g.ResizeObserver === 'function' ? new g.ResizeObserver(aoRedimensionar) : null;
   if (observador) observador.observe(canvas);
 
   return {
     modo: '3d',
+    forma() {
+      cena = { tipo: 'forma' };
+      irPara(TEMPO.VOLTAR);
+    },
     /* Sempre anima, mesmo de carro para carro: os pontos giram, se abrem em profundidade e se refazem. */
     carro(veiculo) {
       if (veiculo) escolher(veiculo);

@@ -16,7 +16,7 @@
     },
     "aviso": "Dados 100% FICTÍCIOS. Nenhum dado real do Grupo Brabus, nenhum nome real de pessoa (vendedores são \"Vendedor Alfa\", \"Vendedor Beta\" etc.).",
     "formatoRpc": "Envelopes idênticos aos retornados pelas RPCs operational_metrics e operational_model_metrics com p_group_view=true (rows, scope, period_start, period_end e as propriedades de segurança autoclasse contains_* = false).",
-    "convenção": "Dinheiro em R$ com 2 casas (número, ex.: 425195.18). Razões (share, penetracao, retorno, entradaPct) são frações exatas em ponto flutuante — comparar com tolerância.",
+    "convenção": "Dinheiro em R$ com 2 casas (número, ex.: 123456.78). Razões (share, penetracao, retorno, entradaPct) são frações exatas em ponto flutuante — comparar com tolerância.",
     "cobertura": [
       "8 lojas canônicas em ambos os períodos, Novos e Seminovos",
       "plan_breakdown participando exatamente do financed_count de cada linha (invariante das RPCs reais)",

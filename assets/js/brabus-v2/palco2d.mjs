@@ -1,10 +1,12 @@
 /* Brabus Resultados v2 — palco leve em Canvas 2D (sem three.js).
-   Os mesmos ~3.200 pontos são o carro e são o gráfico: eles viajam, nunca somem.
-   Vermelho Brabus só no carro. No gráfico, o herói é prata claro e o resto é cinza neutro, como no portal.
+   Os mesmos pontos são a forma da abertura, o carro e o gráfico: eles viajam, nunca somem.
+   Vermelho Brabus só no carro e numa minoria dos pontos da forma. No gráfico, o herói é prata claro e o resto é cinza neutro, como no portal.
    Toda resposta se anima, mesmo a que termina na mesma cena, e enquanto a voz fala a cena continua viva.
-   Em repouso e em silêncio o palco não desenha: não existe requestAnimationFrame. */
+   Na abertura a forma respira e gira devagar. No gráfico em repouso e em silêncio o palco não desenha. */
 export const TOTAL_PONTOS = 3200;
+export const PONTOS_CELULAR = 1600;
 export const TEMPO = Object.freeze({ VOLTAR: 600, GRAFICO: 900 });
+export const TEXTO_ABERTURA = 'Faça sua pergunta ou peça um relatório';
 
 // Cores em [r, g, b, a]. As do carro vão da sombra à luz.
 export const VERMELHO = [255, 37, 58, 1]; // #ff253a
@@ -12,6 +14,13 @@ export const CARRO =[[92, 12, 26, 0.85], [150, 20, 38, 0.92], [205, 28, 48, 0.96
 const TONS = [[240, 241, 242, 0.96], [171, 173, 177, 0.9], [128, 130, 134, 0.88], [98, 100, 104, 0.88], [72, 74, 78, 0.9]];
 const BASE = [104, 106, 110, 0.7];
 export const TONS_CSS = TONS.map((c) => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')');
+export const FRACAO_VERMELHO_FORMA = 0.15; // minoria dos pontos da abertura; o resto fica no cinza do portal
+
+/* Código 0–3: cinza do portal, do mais claro ao mais escuro. 4–7: o mesmo degrau em vermelho Brabus. */
+export function corDaForma(codigo) {
+  const tom = codigo & 3;
+  return codigo >= 4 ? CARRO[3 - tom] : TONS[tom];
+}
 
 export function sorteio(semente) {
   let a = semente >>> 0;
@@ -196,16 +205,71 @@ export function amostrarCarro(buffer) {
   return pts;
 }
 
-function nuvemDoCarro(pts, w, h) {
-  const nuvem = novaNuvem();
+function nuvemDoCarro(pts, w, h, total = TOTAL_PONTOS) {
+  const nuvem = novaNuvem(total);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   pts.forEach((p) => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
   const escala = Math.min(w * 0.86 / (x1 - x0), h * 0.74 / (y1 - y0));
   const cx = w / 2 - (x0 + x1) / 2 * escala, cy = h * 0.52 + (y0 + y1) / 2 * escala;
   const s = limitar(escala * 0.017, 1.3, 6);
-  pts.forEach((p, i) => por(nuvem, i, cx + p[0] * escala, cy - p[1] * escala, s, CARRO[p[2]]));
+  for (let i = 0; i < total; i++) {
+    const p = pts[i % pts.length];
+    por(nuvem, i, cx + p[0] * escala, cy - p[1] * escala, s, CARRO[p[2]]);
+  }
   return nuvem;
 }
+
+/* Nuvem abstrata da abertura: um toro irregular, quase todo cinza, com vermelho só numa minoria dos pontos. */
+export function pontosDaForma(total = TOTAL_PONTOS) {
+  const r = sorteio(19), acento = sorteio(23), pts = [];
+  const anel = 1.52, tubo = 0.5;
+  for (let i = 0; i < total; i++) {
+    const u = (i + r()) * Math.PI * 2 * 11 / total;
+    const v = r() * Math.PI * 2;
+    const casca = 0.92 + r() * 0.16;
+    const raio = anel + tubo * Math.cos(v) * casca;
+    const x = raio * Math.cos(u), y = tubo * Math.sin(v) * casca * 0.82, z = raio * Math.sin(u);
+    const luz = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(v + u * 0.15));
+    const degrau = luz > 0.78 ? 0 : luz > 0.56 ? 1 : luz > 0.36 ? 2 : 3;
+    pts.push([x, y, z, acento() < FRACAO_VERMELHO_FORMA ? degrau + 4 : degrau]);
+  }
+  return pts;
+}
+
+export const GIRO_FORMA = 0.28;     // rad/s: giro lento
+export const RESPIRO_FORMA = 0.07;  // amplitude da respiração
+export const RITMO_FORMA = 1.05;    // rad/s da respiração
+export const POSE_FORMA = 0.42;     // pose parada, com movimento reduzido
+
+export function poseDaForma(tempo, parado) {
+  if (parado) return { giro: POSE_FORMA, respiro: 1 };
+  return { giro: POSE_FORMA + tempo * GIRO_FORMA, respiro: 1 + RESPIRO_FORMA * Math.sin(tempo * RITMO_FORMA) };
+}
+
+/* Projeta a forma no palco. giro e respiro vêm de poseDaForma. */
+export function nuvemDaForma(pts, w, h, giro, respiro, total = pts.length) {
+  const nuvem = novaNuvem(total);
+  const tilt = 0.38, cg = Math.cos(giro), sg = Math.sin(giro), ct = Math.cos(tilt), st = Math.sin(tilt);
+  const projetar = (p) => {
+    const x = p[0] * cg + p[2] * sg, z = -p[0] * sg + p[2] * cg;
+    return [x, p[1] * ct - z * st, p[1] * st + z * ct, p[3]];
+  };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const q = projetar(pts[i]);
+    if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1];
+  }
+  const escala = Math.min(w * 0.62 / Math.max(x1 - x0, 0.01), h * 0.58 / Math.max(y1 - y0, 0.01)) * respiro;
+  const cx = w / 2, cy = h * 0.5;
+  const s = limitar(escala * 0.018, 1.3, 5.2);
+  for (let i = 0; i < total; i++) {
+    const q = projetar(pts[i % pts.length]);
+    por(nuvem, i, cx + q[0] * escala, cy - q[1] * escala, s, corDaForma(q[3]));
+  }
+  return nuvem;
+}
+
+export const pontosDoPalco = (g) => (g && g.matchMedia && g.matchMedia('(pointer: coarse)').matches ? PONTOS_CELULAR : TOTAL_PONTOS);
 
 // ------------------------------------------------------------------ palco
 
@@ -218,30 +282,52 @@ export function criarPalco(canvas, opcoes) {
   const midia = g.matchMedia ? g.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const semMovimento = () => (op.reduzido != null ? op.reduzido : !!(midia && midia.matches));
   const cancelar = typeof AbortController === 'function' ? new AbortController() : null;
-  const atraso = new Float32Array(TOTAL_PONTOS);
+  const N = op.total || pontosDoPalco(g);
+  const tetoDpr = (g.matchMedia && g.matchMedia('(pointer: coarse)').matches) ? 1.5 : 2;
+  const atraso = new Float32Array(N);
   const r = sorteio(3);
-  for (let i = 0; i < TOTAL_PONTOS; i++) atraso[i] = r() * 0.22;
+  for (let i = 0; i < N; i++) atraso[i] = r() * 0.22;
 
   let pts = carroDesenhado();
+  const formaPts = pontosDaForma(N);
   let w = 0, h = 0, dpr = 1, raf = 0, morto = false;
   let cena = op.cena || { tipo: 'carro' };
-  let de = null, para = null, atual = novaNuvem();
+  let de = null, para = null, atual = novaNuvem(N);
   let inicio = 0, duracao = 0, progresso = 1, rajada = 0;
   let falando = !!op.falando, transicoes = 0;
+  let tempoForma = 0, ultimoForma = 0;
   const vida = criarVida();
   const viva = () => falando && !semMovimento();
+  const oculta = () => !!(g.document && g.document.hidden);
+  const formaViva = () => cena.tipo === 'forma' && progresso >= 1 && !semMovimento() && !oculta();
 
   function tamanho() {
     const caixa = canvas.getBoundingClientRect();
     w = Math.max(1, Math.round(caixa.width)); h = Math.max(1, Math.round(caixa.height));
-    dpr = limitar(g.devicePixelRatio || 1, 1, 2);
+    dpr = limitar(g.devicePixelRatio || 1, 1, tetoDpr);
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   }
 
+  function nuvemDaCena() {
+    if (cena.tipo === 'forma') {
+      const pose = poseDaForma(tempoForma, semMovimento() || progresso < 1);
+      return nuvemDaForma(formaPts, w, h, pose.giro, pose.respiro, N);
+    }
+    if (cena.tipo === 'carro') return nuvemDoCarro(pts, w, h, N);
+    return null;
+  }
+
   function alvo() {
-    if (cena.tipo === 'carro') return { nuvem: nuvemDoCarro(pts, w, h), medidas: null };
-    const medidas = medirGrafico(cena.forma, cena.itens, w, h);
-    return { nuvem: nuvemDoGrafico(medidas), medidas };
+    if (cena.tipo === 'grafico') {
+      const medidas = medirGrafico(cena.forma, cena.itens, w, h);
+      return { nuvem: nuvemDoGrafico(medidas, N), medidas };
+    }
+    return { nuvem: nuvemDaCena(), medidas: null };
+  }
+
+  function visual() {
+    if (cena.tipo === 'forma' && progresso >= 1) return nuvemDaCena();
+    return atual;
   }
 
   function desenhar() {
@@ -249,25 +335,26 @@ export function criarPalco(canvas, opcoes) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     let ultima = -1;
-    const c = atual.c;
+    const nuvem = visual();
+    const c = nuvem.c;
     // em movimento, cor em degraus de 8 (menos trocas de fillStyle); parado, a cor exata
-    const mascara = progresso < 1 ? 248 : 255;
+    const mascara = progresso < 1 || formaViva() ? 248 : 255;
     // a oscilação da fala entra só na hora de desenhar; as posições da cena ficam intactas
     const onda = vida.onda(), tempo = vida.tempo(), balanco = vida.orbita() * 60;
-    for (let i = 0; i < TOTAL_PONTOS; i++) {
+    for (let i = 0; i < N; i++) {
       const k = i * 4;
       const cr = c[k] & mascara, cg = c[k + 1] & mascara, cb = c[k + 2] & mascara, ca = Math.round(c[k + 3] * 100);
       const chave = ((cr * 256 + cg) * 256 + cb) * 128 + ca;
       if (chave !== ultima) { ctx.fillStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + ca / 100 + ')'; ultima = chave; }
-      const s = atual.s[i];
-      let x = atual.x[i] - s / 2, y = atual.y[i] - s / 2;
+      const s = nuvem.s[i];
+      let x = nuvem.x[i] - s / 2, y = nuvem.y[i] - s / 2;
       if (onda > 0) { const fase = atraso[i] * 285; x += balanco + onda * Math.sin(tempo * 1.9 + fase); y += onda * Math.cos(tempo * 1.5 + fase * 1.3); }
       ctx.fillRect(x, y, s, s);
     }
   }
 
   function misturar(p) {
-    for (let i = 0; i < TOTAL_PONTOS; i++) {
+    for (let i = 0; i < N; i++) {
       const t = suave(limitar((p - atraso[i]) / 0.78, 0, 1));
       // todo ponto faz um arco: quando a origem e o destino são iguais, a nuvem se abre e volta
       const abre = rajada * Math.sin(Math.PI * t) * (0.4 + 2.7 * atraso[i]), angulo = atraso[i] * 285;
@@ -278,23 +365,33 @@ export function criarPalco(canvas, opcoes) {
     }
   }
 
+  function avancarForma(agora) {
+    if (!formaViva()) { ultimoForma = 0; return; }
+    const passo = ultimoForma ? Math.min(Math.max(agora - ultimoForma, 0), 64) / 1000 : 0;
+    ultimoForma = agora;
+    tempoForma += passo;
+  }
+
   function quadro(agora) {
     raf = 0;
     if (morto) return;
+    if (oculta()) { vida.repousar(); ultimoForma = 0; return; }
     if (progresso < 1) {
       if (!inicio) inicio = agora;
       progresso = limitar((agora - inicio) / duracao, 0, 1);
       misturar(progresso);
     }
-    vida.avancar(agora, viva(), cena.tipo === 'carro');
+    avancarForma(agora);
+    vida.avancar(agora, viva(), cena.tipo === 'carro' || cena.tipo === 'forma');
     desenhar();
     seguir();
   }
 
-  /* Único lugar que pede quadro: transição em curso, voz falando ou o movimento da fala se desfazendo. */
+  /* Pede quadro na transição, na fala, no desfazer da fala ou enquanto a forma da abertura está viva. */
   function seguir() {
     if (morto || raf) return;
-    if (progresso < 1 || viva() || vida.ativa()) raf = g.requestAnimationFrame(quadro);
+    if (oculta()) { vida.repousar(); ultimoForma = 0; return; }
+    if (progresso < 1 || viva() || vida.ativa() || formaViva()) raf = g.requestAnimationFrame(quadro);
     else vida.repousar();
   }
 
@@ -303,16 +400,17 @@ export function criarPalco(canvas, opcoes) {
 
   /* O arco vale para toda transição, sem perguntar se a cena se repete: com a resposta em cache, carro() e grafico()
      chegam antes de qualquer quadro, e os pontos ainda estão exatamente no destino. */
-  function irPara(ms) {
+  function irPara(ms, partida) {
     if (morto) return;
     parar();
     // no celular o texto da resposta muda a altura do palco: mede antes de calcular
     if (mudouTamanho()) { tamanho(); desenhar(); }
+    const deOnde = partida || (progresso >= 1 ? visual() : atual);
     const a = alvo();
     if (op.aoMedir) op.aoMedir(a.medidas);
     if (!ms || semMovimento()) { atual = a.nuvem; progresso = 1; desenhar(); seguir(); return; }
     // parte de onde os pontos estão agora, mesmo no meio de outro movimento
-    de = copiar(atual); para = a.nuvem; duracao = ms; inicio = 0; progresso = 0;
+    de = copiar(deOnde); para = a.nuvem; duracao = ms; inicio = 0; progresso = 0;
     rajada = Math.min(w, h) * 0.12;
     transicoes += 1;
     seguir();
@@ -320,15 +418,22 @@ export function criarPalco(canvas, opcoes) {
 
   function mudouTamanho() {
     const caixa = canvas.getBoundingClientRect();
-    return Math.max(1, Math.round(caixa.width)) !== w || Math.max(1, Math.round(caixa.height)) !== h || limitar(g.devicePixelRatio || 1, 1, 2) !== dpr;
+    return Math.max(1, Math.round(caixa.width)) !== w || Math.max(1, Math.round(caixa.height)) !== h || limitar(g.devicePixelRatio || 1, 1, tetoDpr) !== dpr;
   }
 
   function aoRedimensionar() {
     if (!morto && mudouTamanho()) irPara(0);
   }
 
+  function aoVisibilidade() {
+    if (morto) return;
+    if (oculta()) { parar(); vida.repousar(); ultimoForma = 0; }
+    else seguir();
+  }
+
   irPara(0);
   if (g.addEventListener) g.addEventListener('resize', aoRedimensionar);
+  if (g.document && g.document.addEventListener) g.document.addEventListener('visibilitychange', aoVisibilidade);
   const observador = typeof g.ResizeObserver === 'function' ? new g.ResizeObserver(aoRedimensionar) : null;
   if (observador) observador.observe(canvas);
 
@@ -347,13 +452,20 @@ export function criarPalco(canvas, opcoes) {
 
   return {
     modo: 'leve',
+    forma() {
+      const partida = progresso >= 1 ? visual() : atual;
+      cena = { tipo: 'forma' };
+      irPara(TEMPO.VOLTAR, partida);
+    },
     carro() {
+      const partida = progresso >= 1 ? visual() : atual;
       cena = { tipo: 'carro' };
-      irPara(TEMPO.VOLTAR);
+      irPara(TEMPO.VOLTAR, partida);
     },
     grafico(forma, itens) {
+      const partida = progresso >= 1 ? visual() : atual;
       cena = { tipo: 'grafico', forma, itens: itens.slice() };
-      irPara(TEMPO.GRAFICO);
+      irPara(TEMPO.GRAFICO, partida);
     },
     /* true enquanto a voz toca: a cena segue viva até o fim da fala. Com movimento reduzido, não muda nada. */
     definirFalando(ativo) { falando = !!ativo; seguir(); },
@@ -362,6 +474,7 @@ export function criarPalco(canvas, opcoes) {
     parado: () => raf === 0,
     animando: () => raf !== 0,
     transicoes: () => transicoes,
+    pontos: () => N,
     destruir() {
       if (morto) return;
       morto = true;
@@ -369,6 +482,7 @@ export function criarPalco(canvas, opcoes) {
       if (cancelar) cancelar.abort();
       if (observador) observador.disconnect();
       if (g.removeEventListener) g.removeEventListener('resize', aoRedimensionar);
+      if (g.document && g.document.removeEventListener) g.document.removeEventListener('visibilitychange', aoVisibilidade);
       if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
       canvas.width = 0; canvas.height = 0;
       de = para = null;

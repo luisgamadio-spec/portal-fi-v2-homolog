@@ -1,6 +1,6 @@
 /* Brabus Resultados v2, no desenho do portal: fundo neutro, linhas finas, cantos de 3px em controles e 6px em blocos.
    As cores repetem design-tokens.css. Três faixas em grade (topo, meio, doca). Na abertura o palco ocupa a largura toda;
-   com pergunta, a resposta executiva fica à esquerda e o palco à direita. Nada flutua por cima de botão; sobre o palco, só os rótulos do gráfico. Vermelho Brabus só no botão Perguntar; no palco, só no carro.
+   com pergunta, a resposta executiva fica à esquerda e o palco à direita. Nada flutua por cima de botão; sobre o palco, só os rótulos do gráfico e o convite da abertura. Vermelho Brabus só no botão Perguntar; no palco, só numa minoria dos pontos da forma.
    Subindo é verde, caindo e atenção são âmbar. Sem desfoque sobre o canvas.
    Carregado por entrada.js só com a v2 aberta. Tudo vive sob #bv2Raiz: a base usa
    :where (peso do id e nada mais) e cada componente soma uma classe, então vence
@@ -8,10 +8,14 @@
 @font-face{font-family:"Titillium Web";src:url("./vendor/fontes-lab/titillium-web-400.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Titillium Web";src:url("./vendor/fontes-lab/titillium-web-600.woff2") format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Titillium Web";src:url("./vendor/fontes-lab/titillium-web-700.woff2") format("woff2");font-weight:700;font-display:swap}
+/* só o sinal %. Na Titillium ele é espremido na largura de um algarismo e desce o dobro dos números abaixo da linha: em
+   corpo pequeno, no Chrome do Windows, parece menor e caído. A IBM Plex Sans, que o portal já usa, entra apenas neste
+   caractere, na altura dos números da Titillium (size-adjust). */
+@font-face{font-family:"BV2 Porcento";src:url("./vendor/fonts/ibm-plex-sans-var.woff2") format("woff2");font-weight:100 700;font-display:swap;unicode-range:U+25;size-adjust:94.5%}
 
 body.bv2Aberto{overflow:hidden}
 #bv2Raiz{--fundo:#0a0a0a;--bloco:#111111;--bloco-2:#161616;--texto:#eef0f1;--suave:#9a9da2;--mudo:#808080;--linha:rgba(255,255,255,.085);--linha-forte:rgba(255,255,255,.16);--sobe:#57b98a;--atencao:#dba648;--acao:#ee4b57;--foco:var(--texto);--lado:clamp(16px,1.7vw,40px);
-  position:fixed;inset:0;z-index:9400;box-sizing:border-box;background:var(--fundo);color:var(--texto);font-family:"Titillium Web",system-ui,sans-serif;font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased}
+  position:fixed;inset:0;z-index:9400;box-sizing:border-box;background:var(--fundo);color:var(--texto);font-family:"BV2 Porcento","Titillium Web",system-ui,sans-serif;font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased}
 #bv2Raiz :where(*){box-sizing:border-box}
 #bv2Raiz :where(p,h1,h2,dl,dd,ol,ul){margin:0;padding:0}
 #bv2Raiz :where(ol,ul){list-style:none}
@@ -31,7 +35,7 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2Botao svg{width:16px;height:16px}
 
 #bv2Raiz .bv2Meio{display:grid;grid-template-columns:minmax(400px,10fr) minmax(0,11fr);gap:clamp(24px,2.2vw,64px);min-height:0;padding-top:16px;padding-bottom:16px}
-/* abertura: só o carro. O painel, vazio, continua no lugar para o leitor de tela anunciar a primeira resposta */
+/* abertura: só a forma e o convite. O painel, vazio, continua no lugar para o leitor de tela anunciar a primeira resposta */
 #bv2Raiz:is([data-estado=ABRINDO],[data-estado=PRONTO]) .bv2Meio{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 #bv2Raiz:is([data-estado=ABRINDO],[data-estado=PRONTO]) .bv2Painel{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
 #bv2Raiz .bv2Painel{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:clamp(16px,1.9vh,28px);align-self:center;min-width:0;max-height:100%;padding:2px 14px 2px 2px;
@@ -60,10 +64,10 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2KpiValor strong{font-size:clamp(23px,1.5vw,38px);font-weight:600;line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bv2Raiz .bv2KpiVariacao{font-size:16px}
 /* o valor do período anterior: menor e neutro. No cartão fica ao lado do % se couber, senão abaixo, sem alargar o cartão */
-#bv2Raiz .bv2Anterior{color:var(--suave);font-size:13px;font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bv2Raiz .bv2Anterior,#bv2Raiz .bv2ApoioAnterior{color:var(--suave);font-size:13px;font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bv2Raiz .bv2VariacaoAnterior{font-size:.86em;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bv2Raiz .bv2KpiValor .bv2Comparacao{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;width:0;min-width:100%}
-#bv2Raiz .bv2LinhaPe .bv2Comparacao{display:grid;justify-items:end;flex:none}
+#bv2Raiz .bv2LinhaPe .bv2Comparacao{margin-left:auto;display:grid;justify-items:end;flex:none}
 
 #bv2Raiz .bv2Alertas{display:grid;gap:6px}
 #bv2Raiz .bv2Alerta{display:grid;grid-template-columns:8px minmax(0,1fr);gap:10px;font-size:17px;line-height:1.35}
@@ -89,7 +93,9 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2LinhaTopo{flex-wrap:wrap;font-size:19px;line-height:1.3}
 #bv2Raiz .bv2LinhaNome{min-width:0;font-weight:600;overflow-wrap:anywhere}
 #bv2Raiz .bv2LinhaTopo strong{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-#bv2Raiz .bv2LinhaPe{margin-top:2px;color:var(--suave);font-size:15px;line-height:1.4}
+#bv2Raiz .bv2Apoio{display:flex;flex-wrap:wrap;gap:2px 16px;min-width:0}
+#bv2Raiz .bv2Medida{color:var(--texto)}
+#bv2Raiz .bv2LinhaPe{flex-wrap:wrap;margin-top:2px;color:var(--suave);font-size:15px;line-height:1.4}
 #bv2Raiz .bv2LinhaSinal{font-size:1.07em;font-weight:600;white-space:nowrap}
 #bv2Raiz .bv2Trilho{height:2px;margin-top:10px;background:rgba(255,255,255,.085);overflow:hidden}
 #bv2Raiz .bv2Trilho i{display:block;height:100%;background:var(--mudo)}
@@ -100,6 +106,7 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2Canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #bv2Raiz.bv2SemPalco .bv2Canvas{display:none}
 #bv2Raiz .bv2Rotulos{position:absolute;inset:0;pointer-events:none}
+#bv2Raiz .bv2Convite{position:absolute;left:50%;bottom:clamp(28px,6vh,64px);transform:translateX(-50%);margin:0;max-width:min(94%,46em);padding:0 12px;color:var(--texto);font-size:clamp(24px,1.45vw,28px);font-weight:400;line-height:1.3;letter-spacing:.01em;text-align:center;white-space:nowrap;pointer-events:none}
 #bv2Raiz .bv2Rotulo,#bv2Raiz .bv2RotuloNome{position:absolute;left:0;top:0;text-align:center}
 #bv2Raiz .bv2Rotulo strong{display:block;font-size:clamp(15px,1.15vw,26px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bv2Raiz .bv2Rotulo.heroi strong{font-weight:700}
@@ -138,6 +145,7 @@ body.bv2Aberto{overflow:hidden}
 #bv2Raiz .bv2Sugestao{min-height:32px;padding:0 10px;border:1px solid var(--linha-forte);border-radius:3px;background:none;color:var(--suave);font-size:14px}
 #bv2Raiz .bv2Form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
 #bv2Raiz .bv2Campo{min-width:0;height:40px;padding:0 12px;border:1px solid var(--linha-forte);border-radius:3px;background:var(--bloco);font-size:16px}
+#bv2Raiz .bv2Campo:read-only{border-color:var(--texto)}
 #bv2Raiz .bv2Campo::placeholder{color:var(--suave);opacity:1}
 #bv2Raiz .bv2Mic{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--linha-forte);border-radius:3px;background:none;color:var(--suave)}
 #bv2Raiz .bv2Mic[aria-disabled=true]{opacity:.5;cursor:default}
@@ -146,7 +154,7 @@ body.bv2Aberto{overflow:hidden}
 
 #bv2Raiz :is(.bv2Botao,.bv2VerSugestoes,.bv2Sugestao,.bv2Mic):hover{color:var(--texto)}
 #bv2Raiz .bv2Enviar:not(:disabled):hover{filter:brightness(1.08)}
-/* ligado: inverte para claro, como o .dbBtnActive do portal; o vermelho é só do carro e do Perguntar; o contorno de foco é claro */
+/* ligado: inverte para claro, como o .dbBtnActive do portal; o vermelho é só da forma e do Perguntar; o contorno de foco é claro */
 #bv2Raiz :is(.bv2Botao,.bv2Mic)[aria-pressed=true]{color:var(--fundo);background:var(--texto);border-color:var(--texto)}
 
 /* painel estreito: quatro KPIs não cabem numa linha, então vão dois a dois */
@@ -164,7 +172,7 @@ body.bv2Aberto{overflow:hidden}
   #bv2Raiz .bv2Kpi dt,#bv2Raiz .bv2MesNome{font-size:clamp(13px,.62vw,17px)}
   #bv2Raiz .bv2Mes,#bv2Raiz .bv2LinhaPe{font-size:clamp(15px,.8vw,20px)}
   #bv2Raiz .bv2LinhaTopo{font-size:clamp(20px,1.15vw,28px)}
-  #bv2Raiz .bv2Anterior{font-size:clamp(13px,.68vw,18px)}
+  #bv2Raiz .bv2Anterior,#bv2Raiz .bv2ApoioAnterior{font-size:clamp(13px,.68vw,18px)}
   #bv2Raiz .bv2Linhas{grid-template-columns:repeat(2,minmax(0,1fr))}
   #bv2Raiz .bv2Linha:only-child{grid-column:1/-1}
 }
@@ -201,6 +209,7 @@ body.bv2Aberto{overflow:hidden}
   #bv2Raiz .bv2Aviso{padding:6px 10px;font-size:14px}
   #bv2Raiz .bv2Rotulo strong{font-size:clamp(11px,3.1vw,15px)}
   #bv2Raiz .bv2RotuloNome{font-size:12px}
+  #bv2Raiz .bv2Convite{bottom:24px;max-width:94%;padding:0 12px;font-size:19px;line-height:1.5;white-space:normal}
   /* dedo em vez de mouse: alvos maiores, mesma aparência */
   #bv2Raiz .bv2Doca{gap:4px}
   #bv2Raiz .bv2VerSugestoes{min-height:40px}

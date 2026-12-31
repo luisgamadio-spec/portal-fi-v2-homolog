@@ -47,6 +47,7 @@ function preparar() {
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }), signOut: async () => ({ error: null })
   };
   window.supabase = { createClient: () => ({ auth, rpc: async (nome) => ({ data: linhas[nome] || null, error: null }) }) };
+  delete window.SpeechRecognition; delete window.webkitSpeechRecognition; // aqui se testa a gravação; o ditado fica em e2e-rodada7-voz.mjs
   window.__desligado = false;
   new MutationObserver(() => {
     const raiz = document.querySelector('#bv2Raiz');
@@ -80,7 +81,7 @@ async function abrirPortal([, width, height, toque], voz) {
     let corpo = {}; try { corpo = JSON.parse(req.postData() || '{}'); } catch (e) { /* sem corpo */ }
     const rpc = (url.match(/\/rest\/v1\/rpc\/(operational_(?:model_)?metrics)\b/) || [])[1];
     if (rpc) return json(FIXTURE[rpc][corpo.p_start.startsWith('2026-12') ? 'atual' : 'anterior']);
-    if (url.includes('/functions/v1/brabus-v2-voz')) { p.voz.push(corpo.acao); if (voz === 'fala') return new Promise((ok) => { p.soltarVoz = ok; }).then(() => json({ texto: FALADA })); return voz === 'cors' ? route.abort('failed') : json({ code: 'NOT_FOUND' }, 404); }
+    if (url.includes('/functions/v1/brabus-v2-voz-2')) { p.voz.push(corpo.acao); if (voz === 'fala') return new Promise((ok) => { p.soltarVoz = ok; }).then(() => json({ texto: FALADA })); return voz === 'cors' ? route.abort('failed') : json({ code: 'NOT_FOUND' }, 404); }
     return json({});
   });
   await page.goto(BASE + '#/resultado-mes', { waitUntil: 'load' });
@@ -194,7 +195,7 @@ async function envio(p, conferir) {
 }
 
 async function vozForaDoAr(p, conferir) {
-  const indisponivel = /serviço de voz está indisponível/;
+  const indisponivel = /servidor de voz do portal .*indisponível/;
   await tocar(p, '.bv2Ouvir');
   conferir((await ver(p)).ouvir === 'Ouvir,true', 'ligado, o Ouvir deveria indicar por aria-pressed');
   await p.page.fill('.bv2Campo', ECLIPSE); await tocar(p, '.bv2Enviar');

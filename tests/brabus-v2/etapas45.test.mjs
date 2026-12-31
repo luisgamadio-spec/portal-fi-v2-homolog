@@ -418,7 +418,7 @@ test('microfone: um toque grava, o outro envia, e o texto chega sem passar pela 
   assert.equal(e.trilhas, 0, 'microfone solto'); assert.equal(e.prazos.size, 0);
   assert.equal(e.chamadas.length, 1);
   const { url, corpo, o } = e.chamadas[0];
-  assert.equal(url, 'https://exemplo.invalid/functions/v1/brabus-v2-voz'); assert.equal(o.headers.Authorization, 'Bearer token-ficticio');
+  assert.equal(url, 'https://exemplo.invalid/functions/v1/brabus-v2-voz-2'); assert.equal(o.headers.Authorization, 'Bearer token-ficticio');
   assert.deepEqual(corpo, { acao: 'transcrever', audio_base64: btoa('audio-ficticio'), audio_mime: 'audio/mp4' });
 });
 
@@ -581,9 +581,11 @@ test('texto narrado: herói, variação, frase, alertas e aviso, dentro do limit
 
 // ------------------------------------------------------------------ Edge Function
 
-const EDGE = 'supabase/functions/brabus-v2-voz/index.ts';
+// A função publicada continua igual e a nova, que a v2 usa, cumpre o mesmo contrato.
+for (const nome of ['brabus-v2-voz', 'brabus-v2-voz-2']) {
+const EDGE = 'supabase/functions/' + nome + '/index.ts';
 
-test('Edge Function: voz e modelos fixos, chave só no segredo', () => {
+test(nome + ': voz e modelos fixos, chave só no segredo', () => {
   const ts = ler(EDGE);
   assert.ok(ts.includes('"zNEsdgTUa3ndwKry8Xcq"')); assert.ok(ts.includes('"eleven_v4"')); assert.ok(ts.includes('"scribe_v1"'));
   assert.ok(ts.includes('Deno.env.get("ELEVENLABS_API_KEY")')); assert.ok(!/SERVICE_ROLE|sk_[a-z0-9]{8}/i.test(ts));
@@ -592,7 +594,7 @@ test('Edge Function: voz e modelos fixos, chave só no segredo', () => {
 const semTipos = typeof modulo.stripTypeScriptTypes === 'function';
 const ORIGEM_HOMOLOG = 'https://luisgamadio-spec.github.io';
 
-test('Edge Function: só responde a origens de homologação e desenvolvimento local', { skip: semTipos ? false : 'este Node não remove tipos do TypeScript' }, async () => {
+test(nome + ': só responde a origens de homologação e desenvolvimento local', { skip: semTipos ? false : 'este Node não remove tipos do TypeScript' }, async () => {
   const ts = ler(EDGE);
   assert.ok(!/Allow-Origin"?[,:]\s*"\*"/.test(ts), 'sem curinga');
   assert.ok(ler('assets/js/intelligence-runtime-config.homolog.js').includes("authorizedHomologationHostnames: ['" + new URL(ORIGEM_HOMOLOG).hostname + "']"));
@@ -631,7 +633,7 @@ test('Edge Function: só responde a origens de homologação e desenvolvimento l
   }
 });
 
-test('Edge Function: método, sessão, MASTER, validação e respostas', { skip: semTipos ? false : 'este Node não remove tipos do TypeScript' }, async () => {
+test(nome + ': método, sessão, MASTER, validação e respostas', { skip: semTipos ? false : 'este Node não remove tipos do TypeScript' }, async () => {
   const js = modulo.stripTypeScriptTypes(ler(EDGE));
   let master = true, fornecedor = 200, chave = 'chave-ficticia', atender; const externas = [];
   const env = { SUPABASE_URL: 'https://exemplo.invalid', SUPABASE_ANON_KEY: 'anon-ficticia' };
@@ -669,3 +671,4 @@ test('Edge Function: método, sessão, MASTER, validação e respostas', { skip:
   const antes = externas.length; master = false;
   assert.equal((await pedir({ acao: 'falar', texto: 'a' })).status, 403); assert.equal(externas.length, antes);
 });
+}

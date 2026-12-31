@@ -115,7 +115,7 @@ async function abrirPortal({ base = HOMOLOG, perfil = 'MASTER', endereco = '#/la
     let corpo = {}; try { corpo = JSON.parse(req.postData() || '{}'); } catch (e) { /* sem corpo */ }
     const rpc = (url.match(/\/rest\/v1\/rpc\/(operational_(?:model_)?metrics)\b/) || [])[1];
     if (rpc) return json(FIXTURE[rpc][corpo.p_start.startsWith('2026-12') ? 'atual' : 'anterior']);
-    const funcao = (url.match(/\/functions\/v1\/(brabus-v2-voz|resultado-mes-v2)\b/) || [])[1];
+    const funcao = (url.match(/\/functions\/v1\/(brabus-v2-voz-2|resultado-mes-v2)\b/) || [])[1];
     if (funcao) { p.tts.push(funcao + ' ' + corpo.acao); return json({ audio_base64: SOM, mime: 'audio/wav' }); }
     return json({});
   });
@@ -190,7 +190,7 @@ async function abreCaladaEResponde(p, conferir) {
   const d = await retrato(p);
   conferir(d.respostas === 1 && d.viu.respostas === 1, 'esperada 1 resposta; foram ' + d.viu.respostas);
   conferir(d.som.agora === 1 && d.som.maximo === 1, 'esperada 1 voz; agora ' + d.som.agora + ', pico ' + d.som.maximo);
-  conferir(p.tts.join() === 'brabus-v2-voz falar', 'pedidos de voz: ' + p.tts.join(', '));
+  conferir(p.tts.join() === 'brabus-v2-voz-2 falar', 'pedidos de voz: ' + p.tts.join(', '));
   conferir(d.outras === 0 && d.viu.v1 === 0 && d.viu.classica === 0, 'outra versão foi montada depois da pergunta');
   return { abertura: a.som, depois: d.som, tts: p.tts };
 }

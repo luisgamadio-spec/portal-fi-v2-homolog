@@ -4,15 +4,15 @@
    Só um controlador vive no documento (window.__BRV2_CONTROLADOR); o substituído não pergunta nem fala.
    A tela só muda por ação da pessoa ou pela chegada da resposta que ela pediu. O único temporizador é o
    limite da leitura: sem ele, uma consulta que nunca volta deixaria o Perguntar desabilitado para sempre. O palco 3D só é importado quando for usado. */
-import { ESTADOS } from './contratos.mjs?v=20261231v13';
-import { interpretar } from './interpretar.mjs?v=20261231v13';
-import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v13';
-import { montar, veiculoDe } from './montar.mjs?v=20261231v13';
-import { criarPalco as criarPalcoLeve, TONS_CSS } from './palco2d.mjs?v=20261231v13';
-import { criarGestorDePalco } from './modo.mjs?v=20261231v13';
-import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v13';
+import { ESTADOS } from './contratos.mjs?v=20261231v14';
+import { interpretar } from './interpretar.mjs?v=20261231v14';
+import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v14';
+import { montar, veiculoDe } from './montar.mjs?v=20261231v14';
+import { criarPalco as criarPalcoLeve, TEXTO_ABERTURA, TONS_CSS } from './palco2d.mjs?v=20261231v14';
+import { criarGestorDePalco } from './modo.mjs?v=20261231v14';
+import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v14';
 
-const VERSAO_3D = '20261231v13';
+const VERSAO_3D = '20261231v14';
 
 const LIMITE_LEITURA_MS = 60000;
 
@@ -25,15 +25,17 @@ const INICIO = [
 /* microfone: null, ESTADOS.OUVINDO ou ESTADOS.TRANSCREVENDO. Fica fora de `nome` porque gravar
    uma pergunta não apaga a resposta que está na tela.
    falada: pergunta falada que não pôde ser enviada na hora; espera num botão próprio até ser enviada ou descartada.
+   aoVivo: o ditado em curso quando há rascunho no campo; aparece no mesmo lugar da falada. Sem rascunho, vai no campo.
    veiculo: o carro da pergunta em curso, para o SUV já estar em cena quando o Eclipse virar gráfico. */
 export const estadoInicial = () => ({
-  nome: ESTADOS.ABRINDO, pedidoId: 0, pergunta: '', veiculo: null, tela: null, mensagem: '', sugestoes: INICIO, ouvir: false, microfone: null, falada: '', leve: false, status: ''
+  nome: ESTADOS.ABRINDO, pedidoId: 0, pergunta: '', veiculo: null, tela: null, mensagem: '', sugestoes: INICIO, ouvir: false, microfone: null, falada: '', aoVivo: '', leve: false, status: ''
 });
 
 const STATUS_MICROFONE = {
   [ESTADOS.OUVINDO]: 'Gravando. Toque no microfone de novo para enviar (até 30 segundos).',
   [ESTADOS.TRANSCREVENDO]: 'Transcrevendo a pergunta.'
 };
+const STATUS_DITADO = 'Ouvindo. Fale a pergunta: ela é enviada quando você parar (até 30 segundos).';
 const STATUS_MODO = {
   lento: 'Modo leve ligado: o 3D ficou lento neste aparelho.',
   'falha-3d': 'Modo leve ligado: o 3D não abriu.',
@@ -64,7 +66,9 @@ export function reduzir(estado, ev) {
     case 'FALA_FALHOU': // o botão não pode dizer que está ouvindo se a voz não saiu
       return Object.assign({}, estado, { ouvir: false, status: ev.mensagem || '' });
     case 'MICROFONE':
-      return Object.assign({}, estado, { microfone: ev.fase || null, status: STATUS_MICROFONE[ev.fase] || '' });
+      return Object.assign({}, estado, { microfone: ev.fase || null, aoVivo: '', status: ev.ditado ? STATUS_DITADO : STATUS_MICROFONE[ev.fase] || '' });
+    case 'AO_VIVO':
+      return Object.assign({}, estado, { aoVivo: ev.texto || '' });
     case 'FALADA':
       return Object.assign({}, estado, { falada: ev.texto || '', status: ev.mensagem || '' });
     case 'MODO':
@@ -112,7 +116,8 @@ function casca() {
   const painel = el('section', 'bv2Painel', null, { 'aria-live': 'polite', 'aria-label': 'Resposta', tabindex: '0' }); // rola por dentro: precisa do teclado
   const palco = el('section', 'bv2Palco');
   const rotulos = el('div', 'bv2Rotulos');
-  palco.append(rotulos);
+  const convite = el('p', 'bv2Convite', TEXTO_ABERTURA);
+  palco.append(rotulos, convite);
   // Um canvas não troca de 2D para WebGL: cada palco recebe o seu e o anterior sai.
   const novoCanvas = () => {
     palco.querySelectorAll('canvas').forEach((c) => c.remove());
@@ -143,7 +148,7 @@ function casca() {
 
   app.append(topo, meio, doca);
   raiz.append(app);
-  return { raiz, meio, painel, novoCanvas, rotulos, status, verSugestoes, sugestoes, falada, faladaTexto, faladaEnviar, faladaDescartar, form, campo, mic, enviarBotao, ouvir, leve, fechar };
+  return { raiz, meio, painel, novoCanvas, rotulos, convite, status, verSugestoes, sugestoes, falada, faladaTexto, faladaEnviar, faladaDescartar, form, campo, mic, enviarBotao, ouvir, leve, fechar };
 }
 
 const SETAS = { subindo: '▲', caindo: '▼', estavel: '●' };
@@ -219,7 +224,14 @@ function blocoDetalhe(b, quando) {
   b.linhas.forEach((l) => {
     const item = el('li', 'bv2Linha' + (l.destaque ? ' destaque' : '')), cabeca = el('div', 'bv2LinhaTopo'), pe = el('div', 'bv2LinhaPe');
     cabeca.append(el('span', 'bv2LinhaNome', l.nome), comCru(el('strong', '', l.valor), l.cru));
-    pe.append(el('span', '', l.apoio.join(' · ')));
+    const apoio = el('span', 'bv2Apoio');
+    l.apoio.forEach((texto, i) => {
+      const medida = el('span', 'bv2Medida', texto);
+      const anterior = l.apoioAnterior[i];
+      if (quando && anterior) medida.append(el('span', 'bv2ApoioAnterior', ' (' + quando + ': ' + anterior + ')'));
+      apoio.append(medida);
+    });
+    pe.append(apoio);
     if (l.variacao && l.direcao) pe.append(comparacao('bv2LinhaSinal', l, quando));
     const trilho = el('div', 'bv2Trilho', null, { 'aria-hidden': 'true' }), barra = el('i', '');
     barra.style.width = (l.parte * 100).toFixed(1) + '%';
@@ -233,7 +245,7 @@ function blocoDetalhe(b, quando) {
 
 /* Tudo de uma vez, na ordem em que se lê: resultado, KPIs, o que merece atenção, três meses e o detalhamento. */
 function desenharPainel(painel, e) {
-  // Abertura: sem resposta e sem saudação. O CSS recolhe o painel e o carro ocupa o palco inteiro.
+  // Abertura: sem resposta e sem saudação. O CSS recolhe o painel e a forma ocupa o palco inteiro.
   const abertura = e.nome === ESTADOS.ABRINDO || e.nome === ESTADOS.PRONTO;
   painel.setAttribute('tabindex', abertura ? '-1' : '0');
   if (abertura) { painel.replaceChildren(); return; }
@@ -326,10 +338,25 @@ export function abrir(opcoes) {
     aoSemPalco: () => dom.raiz.classList.add('bv2SemPalco') // sem canvas, a resposta em texto continua valendo
   });
 
-  const FASES = { gravando: ESTADOS.OUVINDO, transcrevendo: ESTADOS.TRANSCREVENDO };
+  /* O ditado aparece no campo só quando ele estava vazio; aí o campo fica travado até o fim, para a fala não disputar com
+     a digitação. Com rascunho, aparece em "Você falou" e o campo segue livre. */
+  let ditadoNoCampo = false;
+  const FASES = { ouvindo: ESTADOS.OUVINDO, gravando: ESTADOS.OUVINDO, transcrevendo: ESTADOS.TRANSCREVENDO };
   const voz = criarVoz({
-    aoMicrofone: (fase) => despachar({ tipo: 'MICROFONE', fase: FASES[fase] || null }),
-    /* A voz nunca escreve no campo: o que está lá é da pessoa. Com o campo vazio (ou com o mesmo texto) a falada vai
+    aoMicrofone: (fase) => {
+      const ouvido = estado.aoVivo;
+      if (fase === 'ouvindo') ditadoNoCampo = !dom.campo.value.trim();
+      dom.campo.readOnly = fase === 'ouvindo' && ditadoNoCampo;
+      despachar({ tipo: 'MICROFONE', fase: FASES[fase] || null, ditado: fase === 'ouvindo' });
+      if (!fase && ouvido) despachar({ tipo: 'FALADA', texto: ouvido }); // numa falha, o que já foi ouvido fica para enviar
+    },
+    aoParcial: (texto) => {
+      const visivel = texto.slice(0, 220);
+      if (!ditadoNoCampo) { despachar({ tipo: 'AO_VIVO', texto: visivel }); return; }
+      dom.campo.value = visivel;
+      dom.campo.scrollLeft = dom.campo.scrollWidth; // as últimas palavras à vista
+    },
+    /* A voz nunca apaga o que a pessoa digitou. Com o campo vazio (ou com o mesmo texto) a falada vai
        direto. Com um rascunho, ou com outra pergunta em análise, ela espera no próprio botão. */
     aoTexto: (texto) => {
       const falada = texto.slice(0, 220), rascunho = dom.campo.value.trim(), analisando = estado.nome === ESTADOS.BUSCANDO;
@@ -371,14 +398,18 @@ export function abrir(opcoes) {
     const gravando = estado.microfone === ESTADOS.OUVINDO;
     dom.mic.setAttribute('aria-pressed', String(gravando));
     dom.mic.setAttribute('aria-label', gravando ? 'Parar e enviar a pergunta' : 'Perguntar por voz');
-    dom.mic.setAttribute('aria-disabled', String(estado.microfone === ESTADOS.TRANSCREVENDO));
-    dom.falada.hidden = !estado.falada;
-    dom.faladaTexto.textContent = estado.falada && 'Você falou: ' + estado.falada;
-    dom.faladaEnviar.disabled = dom.enviarBotao.disabled;
+    dom.mic.setAttribute('aria-disabled', String(estado.microfone === ESTADOS.TRANSCREVENDO || !!estado.falada));
+    const falada = estado.aoVivo || estado.falada;
+    dom.falada.hidden = !falada;
+    dom.faladaTexto.textContent = falada && 'Você falou: ' + falada;
+    dom.faladaEnviar.disabled = dom.enviarBotao.disabled || !!estado.aoVivo;
+    dom.faladaDescartar.disabled = !!estado.aoVivo; // ditado em curso: quem encerra é o microfone ou o Esc
     // Ouvir, microfone, pergunta falada e modo mexem só nos próprios botões e no status; a resposta fica como está.
     if (antes && antes.nome === estado.nome && antes.pedidoId === estado.pedidoId && antes.tela === estado.tela) return;
 
     desenharPainel(dom.painel, estado);
+    const abertura = estado.nome === ESTADOS.ABRINDO || estado.nome === ESTADOS.PRONTO;
+    dom.convite.hidden = !abertura;
     dom.meio.scrollTop = 0; // no celular quem rola é a página inteira da resposta
     dom.painel.setAttribute('aria-busy', String(estado.nome === ESTADOS.BUSCANDO));
     dom.sugestoes.replaceChildren(...estado.sugestoes.map((s) => el('button', 'bv2Sugestao', s.rotulo, { type: 'button', 'data-pergunta': s.pergunta })));
@@ -388,6 +419,7 @@ export function abrir(opcoes) {
     abrirSugestoes(escolher);
     rotulos = criarRotulos(dom.rotulos, estado.tela);
     if (estado.tela && estado.tela.forma !== 'carro') gestor.grafico(estado.tela.forma, estado.tela.itens);
+    else if (!estado.tela && (estado.nome === ESTADOS.ABRINDO || estado.nome === ESTADOS.PRONTO)) gestor.forma();
     else gestor.carro(estado.tela ? estado.tela.veiculo : estado.veiculo);
     manterVivo();
     marcarRolagem();
@@ -496,7 +528,7 @@ export function abrir(opcoes) {
   function aoTeclar(e) {
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopPropagation();
-      if (voz.microfone()) voz.cancelarMicrofone(); else fechar(true); // gravando, Esc só desiste da gravação
+      if (voz.microfone()) voz.cancelarMicrofone(); else fechar(true); // com o microfone aberto, Esc só desiste da fala
       return;
     }
     if (e.key !== 'Tab') return;
@@ -509,7 +541,7 @@ export function abrir(opcoes) {
 
   dom.form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (voz.microfone() === 'gravando') voz.alternarMicrofone(); // Perguntar durante a gravação envia o que foi falado
+    if (['ouvindo', 'encerrando', 'gravando'].includes(voz.microfone())) voz.alternarMicrofone(); // Perguntar durante a fala envia o que foi falado
     else enviar(dom.campo.value);
   });
   dom.sugestoes.addEventListener('click', (e) => {
@@ -531,7 +563,12 @@ export function abrir(opcoes) {
   if (observador) { observador.observe(dom.meio); observador.observe(dom.painel); }
   dom.verSugestoes.addEventListener('click', () => abrirSugestoes(dom.sugestoes.hidden));
   dom.ouvir.addEventListener('click', () => { if (!estado.ouvir) voz.destravar(); despachar({ tipo: 'ALTERNAR_OUVIR' }); });
-  dom.mic.addEventListener('click', () => { voz.calar(); voz.alternarMicrofone(); }); // a narração não entra na gravação
+  dom.mic.addEventListener('click', () => {
+    // Uma pergunta falada por vez: a que espera só sai por Enviar ou Descartar, nunca trocada por outra.
+    if (estado.falada && !voz.microfone()) { despachar({ tipo: 'STATUS', mensagem: 'Envie ou descarte a pergunta falada antes de falar outra.' }); return; }
+    voz.calar(); // a narração não entra na gravação
+    voz.alternarMicrofone();
+  });
   dom.leve.addEventListener('click', () => { gestor.alternar(); });
   dom.fechar.addEventListener('click', () => fechar(true));
   window.addEventListener('hashchange', aoTrocarRota);
