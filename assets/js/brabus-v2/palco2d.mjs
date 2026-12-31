@@ -2,7 +2,8 @@
    Os mesmos pontos são a forma da abertura, o carro e o gráfico: eles viajam, nunca somem.
    Vermelho Brabus só no carro e numa minoria dos pontos da forma. No gráfico, o herói é prata claro e o resto é cinza neutro, como no portal.
    Toda resposta se anima, mesmo a que termina na mesma cena, e enquanto a voz fala a cena continua viva.
-   Na abertura a forma respira e gira devagar. No gráfico em repouso e em silêncio o palco não desenha. */
+   Sem gráfico, a forma fica viva: na abertura e no analisando os pontos se juntam no contorno do logo Brabus, oscilam e se dissolvem.
+   Depois da entrada, o gráfico segue com um movimento sutil. Só o movimento reduzido deixa a cena parada. */
 export const TOTAL_PONTOS = 3200;
 export const PONTOS_CELULAR = 1600;
 export const TEMPO = Object.freeze({ VOLTAR: 600, GRAFICO: 900 });
@@ -10,14 +11,18 @@ export const TEXTO_ABERTURA = 'Faça sua pergunta ou peça um relatório';
 
 // Cores em [r, g, b, a]. As do carro vão da sombra à luz.
 export const VERMELHO = [255, 37, 58, 1]; // #ff253a
+export const VERMELHO_DIAMANTE = [238, 75, 87, 0.96]; // #ee4b57, só nos três diamantes do logo
+export const CODIGO_DIAMANTE = 8;
 export const CARRO =[[92, 12, 26, 0.85], [150, 20, 38, 0.92], [205, 28, 48, 0.96], VERMELHO];
 const TONS = [[240, 241, 242, 0.96], [171, 173, 177, 0.9], [128, 130, 134, 0.88], [98, 100, 104, 0.88], [72, 74, 78, 0.9]];
 const BASE = [104, 106, 110, 0.7];
 export const TONS_CSS = TONS.map((c) => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')');
 export const FRACAO_VERMELHO_FORMA = 0.15; // minoria dos pontos da abertura; o resto fica no cinza do portal
 
-/* Código 0–3: cinza do portal, do mais claro ao mais escuro. 4–7: o mesmo degrau em vermelho Brabus. */
+/* Código 0–3: cinza do portal, do mais claro ao mais escuro. 4–7: o mesmo degrau em vermelho Brabus.
+   8: vermelho visível dos diamantes do logo. */
 export function corDaForma(codigo) {
+  if (codigo >= CODIGO_DIAMANTE) return VERMELHO_DIAMANTE;
   const tom = codigo & 3;
   return codigo >= 4 ? CARRO[3 - tom] : TONS[tom];
 }
@@ -240,10 +245,126 @@ export const GIRO_FORMA = 0.28;     // rad/s: giro lento
 export const RESPIRO_FORMA = 0.07;  // amplitude da respiração
 export const RITMO_FORMA = 1.05;    // rad/s da respiração
 export const POSE_FORMA = 0.42;     // pose parada, com movimento reduzido
+export const CICLO_LOGO = 11;       // s: nuvem → logo → nuvem
+export const GIRO_LOGO = 0.16;      // rad: oscila no 3D, sem volta completa, para o texto continuar legível
+export const DESLOC_LOGO_2D = 0.016; // fração da escala: oscilação horizontal leve no palco 2D
+export const ONDA_GRAFICO_REPOUSO = 3.4; // px: perceptível, ainda sutil e legível
+export const ONDA_CARRO_REPOUSO = 0.55;
+const LOGO_MIN = 48;
 
 export function poseDaForma(tempo, parado) {
   if (parado) return { giro: POSE_FORMA, respiro: 1 };
   return { giro: POSE_FORMA + tempo * GIRO_FORMA, respiro: 1 + RESPIRO_FORMA * Math.sin(tempo * RITMO_FORMA) };
+}
+
+/* Ciclo da abertura: a nuvem segura um instante, junta no logo, oscila e se dissolve. */
+export function faseDoLogo(tempo, parado) {
+  if (parado) return { logo: 1, giro: 0, respiro: 1 };
+  const ciclo = ((tempo % CICLO_LOGO) + CICLO_LOGO) % CICLO_LOGO;
+  let logo = 0;
+  if (ciclo >= 1.4 && ciclo < 2.8) logo = suave((ciclo - 1.4) / 1.4);
+  else if (ciclo >= 2.8 && ciclo < 7.2) logo = 1;
+  else if (ciclo >= 7.2 && ciclo < 8.6) logo = 1 - suave((ciclo - 7.2) / 1.4);
+  return {
+    logo,
+    giro: GIRO_LOGO * Math.sin(tempo * 0.62),
+    respiro: 1 + 0.03 * Math.sin(tempo * 1.05),
+    desloc: DESLOC_LOGO_2D * Math.sin(tempo * 0.9)
+  };
+}
+
+export const urlDoLogo = () => new URL('../../images/brabus-logo.png', import.meta.url).href;
+
+/* Contorno e miolo do PNG, em coordenadas centradas. Sem pixels opacos o bastante, devolve null. */
+export function amostrarLogo(dados, largura, altura, total = TOTAL_PONTOS) {
+  if (!dados || largura < 8 || altura < 4) return null;
+  const alfa = (x, y) => (x < 0 || y < 0 || x >= largura || y >= altura) ? 0 : dados[(y * largura + x) * 4 + 3];
+  const borda = [], miolo = [];
+  for (let y = 0; y < altura; y++) {
+    for (let x = 0; x < largura; x++) {
+      const i = (y * largura + x) * 4;
+      if (dados[i + 3] < LOGO_MIN) continue;
+      const p = [x, y, dados[i], dados[i + 1], dados[i + 2]];
+      const corte = alfa(x - 1, y) < LOGO_MIN || alfa(x + 1, y) < LOGO_MIN || alfa(x, y - 1) < LOGO_MIN || alfa(x, y + 1) < LOGO_MIN;
+      (corte ? borda : miolo).push(p);
+    }
+  }
+  if (borda.length + miolo.length < 80) return null;
+  const vermelho = (p) => p[2] > p[3] + 30 && p[2] > p[4] + 30;
+  let rx1 = -Infinity, ry1 = -Infinity, bx0 = Infinity;
+  borda.concat(miolo).forEach((p) => { if (vermelho(p)) { if (p[0] > rx1) rx1 = p[0]; if (p[1] > ry1) ry1 = p[1]; } });
+  // BRABUS é o branco que sobe até a altura dos diamantes; o texto miúdo fica só embaixo, à esquerda
+  borda.concat(miolo).forEach((p) => { if (!vermelho(p) && p[1] <= ry1 && p[0] < bx0) bx0 = p[0]; });
+  const corteX = Number.isFinite(bx0) ? bx0 : rx1 + 12;
+  const miudo = (p) => Number.isFinite(rx1) && !vermelho(p) && p[0] < corteX && p[1] > ry1;
+  const bordaU = borda.filter((p) => !miudo(p)), mioloU = miolo.filter((p) => !miudo(p));
+  const diamante = bordaU.filter(vermelho).concat(mioloU.filter(vermelho));
+  const fonte = bordaU.concat(diamante, diamante, mioloU.filter((_, i) => i % 2 === 0));
+  if (fonte.length < 40) return null;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  fonte.forEach((p) => { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; });
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, sx = Math.max(x1 - x0, 1);
+  const r = sorteio(41), pts = [];
+  for (let i = 0; i < total; i++) {
+    const p = fonte[Math.min(fonte.length - 1, Math.floor((i + r()) * fonte.length / total))];
+    pts.push([(p[0] - cx) / sx, (cy - p[1]) / sx, vermelho(p) ? CODIGO_DIAMANTE : 0]);
+  }
+  return pts;
+}
+
+export function nuvemDoLogo(pts, w, h, giro, respiro, total = pts.length, desloc = 0) {
+  const nuvem = novaNuvem(total);
+  const c = Math.cos(giro), s = Math.sin(giro);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  pts.forEach((p) => { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; });
+  const escala = Math.min(w * 0.88 / Math.max(x1 - x0, 0.01), h * 0.46 / Math.max(y1 - y0, 0.01)) * respiro;
+  const cx = w / 2, cy = h * 0.48;
+  const tam = limitar(escala * 0.0085, 1.15, w < 520 ? 2.3 : 2.9);
+  const dx = desloc * escala;
+  for (let i = 0; i < total; i++) {
+    const p = pts[i % pts.length];
+    const x = p[0] * c - p[1] * s, y = p[0] * s + p[1] * c;
+    por(nuvem, i, cx + x * escala + dx, cy - y * escala, p[2] >= 4 ? tam * 1.35 : tam, corDaForma(p[2]));
+  }
+  return nuvem;
+}
+
+export function misturarNuvens(a, b, t) {
+  const n = novaNuvem(a.x.length), k = limitar(t, 0, 1);
+  for (let i = 0; i < a.x.length; i++) {
+    n.x[i] = a.x[i] + (b.x[i] - a.x[i]) * k;
+    n.y[i] = a.y[i] + (b.y[i] - a.y[i]) * k;
+    n.s[i] = a.s[i] + (b.s[i] - a.s[i]) * k;
+    for (let q = i * 4; q < i * 4 + 4; q++) n.c[q] = a.c[q] + (b.c[q] - a.c[q]) * k;
+  }
+  return n;
+}
+
+/* Lê o PNG do logo e amostra o contorno. Falha de rede, canvas ou imagem devolve null: a forma abstrata segue viva. */
+export async function carregarPontosDoLogo(url, sinal, total = TOTAL_PONTOS) {
+  const g = globalThis;
+  if (!url || !g.document || typeof g.Image !== 'function') return null;
+  try {
+    const img = await new Promise((ok, falha) => {
+      const im = new g.Image();
+      const abortar = () => falha(new Error('logo'));
+      if (sinal) sinal.addEventListener('abort', abortar, { once: true });
+      im.onload = () => ok(im);
+      im.onerror = () => falha(new Error('logo'));
+      im.src = url;
+    });
+    if (sinal && sinal.aborted) return null;
+    const canvas = g.document.createElement('canvas');
+    canvas.width = img.naturalWidth || img.width;
+    canvas.height = img.naturalHeight || img.height;
+    const ctx = canvas.getContext && canvas.getContext('2d');
+    if (!ctx || !canvas.width || !canvas.height) return null;
+    ctx.drawImage(img, 0, 0);
+    const quadro = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return amostrarLogo(quadro.data, quadro.width, quadro.height, total);
+  } catch (e) {
+    return null;
+  }
 }
 
 /* Projeta a forma no palco. giro e respiro vêm de poseDaForma. */
@@ -273,7 +394,7 @@ export const pontosDoPalco = (g) => (g && g.matchMedia && g.matchMedia('(pointer
 
 // ------------------------------------------------------------------ palco
 
-/* opcoes: { aoMedir(medidas | null), urlCarro, reduzido, cena, falando }
+/* opcoes: { aoMedir(medidas | null), urlCarro, urlLogo, reduzido, cena, falando }
    cena e falando: na troca de modo, o palco novo já nasce no que estava na tela. */
 export function criarPalco(canvas, opcoes) {
   const op = opcoes || {};
@@ -281,6 +402,7 @@ export function criarPalco(canvas, opcoes) {
   const ctx = canvas.getContext('2d');
   const midia = g.matchMedia ? g.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const semMovimento = () => (op.reduzido != null ? op.reduzido : !!(midia && midia.matches));
+  let soltarMovimento = () => {};
   const cancelar = typeof AbortController === 'function' ? new AbortController() : null;
   const N = op.total || pontosDoPalco(g);
   const tetoDpr = (g.matchMedia && g.matchMedia('(pointer: coarse)').matches) ? 1.5 : 2;
@@ -290,16 +412,20 @@ export function criarPalco(canvas, opcoes) {
 
   let pts = carroDesenhado();
   const formaPts = pontosDaForma(N);
+  let logoPts = op.logo || null;
   let w = 0, h = 0, dpr = 1, raf = 0, morto = false;
   let cena = op.cena || { tipo: 'carro' };
   let de = null, para = null, atual = novaNuvem(N);
   let inicio = 0, duracao = 0, progresso = 1, rajada = 0;
   let falando = !!op.falando, transicoes = 0;
-  let tempoForma = 0, ultimoForma = 0;
+  let tempoForma = 0, ultimoForma = 0, tempoCena = 0, ultimoCena = 0;
   const vida = criarVida();
   const viva = () => falando && !semMovimento();
   const oculta = () => !!(g.document && g.document.hidden);
   const formaViva = () => cena.tipo === 'forma' && progresso >= 1 && !semMovimento() && !oculta();
+  const graficoVivo = () => cena.tipo === 'grafico' && progresso >= 1 && !semMovimento() && !oculta();
+  const carroVivo = () => cena.tipo === 'carro' && progresso >= 1 && !semMovimento() && !oculta();
+  const cenaViva = () => formaViva() || graficoVivo() || carroVivo();
 
   function tamanho() {
     const caixa = canvas.getBoundingClientRect();
@@ -310,8 +436,16 @@ export function criarPalco(canvas, opcoes) {
 
   function nuvemDaCena() {
     if (cena.tipo === 'forma') {
-      const pose = poseDaForma(tempoForma, semMovimento() || progresso < 1);
-      return nuvemDaForma(formaPts, w, h, pose.giro, pose.respiro, N);
+      const quieto = semMovimento() || progresso < 1;
+      if (logoPts && quieto && semMovimento()) return nuvemDoLogo(logoPts, w, h, 0, 1, N);
+      const pose = poseDaForma(tempoForma, quieto);
+      const toro = nuvemDaForma(formaPts, w, h, pose.giro, pose.respiro, N);
+      if (!logoPts || quieto) return toro;
+      const fase = faseDoLogo(tempoForma, false);
+      if (fase.logo <= 0) return toro;
+      // no 2D o texto fica quase horizontal: respiração e leve oscilação, sem inclinar o plano
+      const logo = nuvemDoLogo(logoPts, w, h, 0, fase.respiro, N, fase.desloc);
+      return fase.logo >= 1 ? logo : misturarNuvens(toro, logo, fase.logo);
     }
     if (cena.tipo === 'carro') return nuvemDoCarro(pts, w, h, N);
     return null;
@@ -338,9 +472,11 @@ export function criarPalco(canvas, opcoes) {
     const nuvem = visual();
     const c = nuvem.c;
     // em movimento, cor em degraus de 8 (menos trocas de fillStyle); parado, a cor exata
-    const mascara = progresso < 1 || formaViva() ? 248 : 255;
-    // a oscilação da fala entra só na hora de desenhar; as posições da cena ficam intactas
-    const onda = vida.onda(), tempo = vida.tempo(), balanco = vida.orbita() * 60;
+    const mascara = progresso < 1 || cenaViva() ? 248 : 255;
+    // a oscilação da fala e o movimento de repouso entram só na hora de desenhar; as posições da cena ficam intactas
+    const ondaRepo = graficoVivo() ? ONDA_GRAFICO_REPOUSO : carroVivo() ? ONDA_CARRO_REPOUSO : 0;
+    const onda = Math.max(vida.onda(), ondaRepo), tempo = vida.ativa() ? vida.tempo() : tempoCena;
+    const balanco = vida.orbita() * 60 + (carroVivo() ? Math.sin(tempoCena * 0.7) * 7 : 0);
     for (let i = 0; i < N; i++) {
       const k = i * 4;
       const cr = c[k] & mascara, cg = c[k + 1] & mascara, cb = c[k + 2] & mascara, ca = Math.round(c[k + 3] * 100);
@@ -348,7 +484,7 @@ export function criarPalco(canvas, opcoes) {
       if (chave !== ultima) { ctx.fillStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + ca / 100 + ')'; ultima = chave; }
       const s = nuvem.s[i];
       let x = nuvem.x[i] - s / 2, y = nuvem.y[i] - s / 2;
-      if (onda > 0) { const fase = atraso[i] * 285; x += balanco + onda * Math.sin(tempo * 1.9 + fase); y += onda * Math.cos(tempo * 1.5 + fase * 1.3); }
+      if (onda > 0 || balanco) { const fase = atraso[i] * 285; x += balanco + onda * Math.sin(tempo * 1.9 + fase); y += onda * Math.cos(tempo * 1.5 + fase * 1.3); }
       ctx.fillRect(x, y, s, s);
     }
   }
@@ -372,26 +508,34 @@ export function criarPalco(canvas, opcoes) {
     tempoForma += passo;
   }
 
+  function avancarCena(agora) {
+    if (!graficoVivo() && !carroVivo()) { ultimoCena = 0; return; }
+    const passo = ultimoCena ? Math.min(Math.max(agora - ultimoCena, 0), 64) / 1000 : 0;
+    ultimoCena = agora;
+    tempoCena += passo;
+  }
+
   function quadro(agora) {
     raf = 0;
     if (morto) return;
-    if (oculta()) { vida.repousar(); ultimoForma = 0; return; }
+    if (oculta()) { vida.repousar(); ultimoForma = 0; ultimoCena = 0; return; }
     if (progresso < 1) {
       if (!inicio) inicio = agora;
       progresso = limitar((agora - inicio) / duracao, 0, 1);
       misturar(progresso);
     }
     avancarForma(agora);
+    avancarCena(agora);
     vida.avancar(agora, viva(), cena.tipo === 'carro' || cena.tipo === 'forma');
     desenhar();
     seguir();
   }
 
-  /* Pede quadro na transição, na fala, no desfazer da fala ou enquanto a forma da abertura está viva. */
+  /* Pede quadro na transição, na fala, no desfazer da fala, na forma viva, no gráfico em repouso ou no carro. */
   function seguir() {
     if (morto || raf) return;
-    if (oculta()) { vida.repousar(); ultimoForma = 0; return; }
-    if (progresso < 1 || viva() || vida.ativa() || formaViva()) raf = g.requestAnimationFrame(quadro);
+    if (oculta()) { vida.repousar(); ultimoForma = 0; ultimoCena = 0; return; }
+    if (progresso < 1 || viva() || vida.ativa() || cenaViva()) raf = g.requestAnimationFrame(quadro);
     else vida.repousar();
   }
 
@@ -427,8 +571,21 @@ export function criarPalco(canvas, opcoes) {
 
   function aoVisibilidade() {
     if (morto) return;
-    if (oculta()) { parar(); vida.repousar(); ultimoForma = 0; }
+    if (oculta()) { parar(); vida.repousar(); ultimoForma = 0; ultimoCena = 0; }
     else seguir();
+  }
+
+  function aoMovimento() {
+    if (morto) return;
+    if (semMovimento()) {
+      parar();
+      if (progresso < 1) { progresso = 1; if (para) atual = para; }
+      vida.repousar(); ultimoForma = 0; ultimoCena = 0;
+      desenhar();
+    } else {
+      ultimoForma = 0; ultimoCena = 0;
+      seguir();
+    }
   }
 
   irPara(0);
@@ -437,8 +594,13 @@ export function criarPalco(canvas, opcoes) {
   const observador = typeof g.ResizeObserver === 'function' ? new g.ResizeObserver(aoRedimensionar) : null;
   if (observador) observador.observe(canvas);
 
-  if (g.fetch && op.urlCarro !== null) {
-    const url = op.urlCarro || new URL('../br-pontos/carros/picape-1.bin', import.meta.url).href;
+  if (midia) {
+    if (midia.addEventListener) { midia.addEventListener('change', aoMovimento); soltarMovimento = () => midia.removeEventListener('change', aoMovimento); }
+    else if (midia.addListener) { midia.addListener(aoMovimento); soltarMovimento = () => midia.removeListener(aoMovimento); }
+  }
+
+  if (g.fetch && typeof op.urlCarro === 'string') {
+    const url = op.urlCarro;
     g.fetch(url, cancelar ? { signal: cancelar.signal } : undefined)
       .then((resp) => (resp.ok ? resp.arrayBuffer() : null))
       .then((buf) => {
@@ -448,6 +610,14 @@ export function criarPalco(canvas, opcoes) {
         if (cena.tipo === 'carro') irPara(TEMPO.VOLTAR);
       })
       .catch(() => {}); // fica o carro desenhado
+  }
+
+  if (op.urlLogo !== null && !logoPts) {
+    carregarPontosDoLogo(op.urlLogo || urlDoLogo(), cancelar && cancelar.signal, N).then((amostra) => {
+      if (!amostra || morto) return;
+      logoPts = amostra;
+      if (cena.tipo === 'forma' && progresso >= 1) { desenhar(); seguir(); }
+    });
   }
 
   return {
@@ -483,6 +653,7 @@ export function criarPalco(canvas, opcoes) {
       if (observador) observador.disconnect();
       if (g.removeEventListener) g.removeEventListener('resize', aoRedimensionar);
       if (g.document && g.document.removeEventListener) g.document.removeEventListener('visibilitychange', aoVisibilidade);
+      soltarMovimento();
       if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
       canvas.width = 0; canvas.height = 0;
       de = para = null;
