@@ -4,7 +4,8 @@
    Sem DOM próprio: quem chama entrega a fábrica de canvas. */
 export const CHAVE_MODO = 'brv2_modo_leve';
 export const FPS_MINIMO = 30;
-const JANELA_FPS_MS = 500;
+export const JANELA_FPS_MS = 800;
+export const LENTIDAO_FPS_MS = 2400;
 const RENDER_SOFTWARE = /swiftshader|llvmpipe|softpipe|microsoft basic render|software/i;
 
 // ------------------------------------------------------------------ preferência
@@ -51,23 +52,33 @@ export function decidirModo({ preferencia, reduzido, lento, sondar }) {
   return { leve: false, motivo: '' };
 }
 
-/* Fps médio de um movimento. Só acusa lentidão depois de uma janela sustentada; ignora os dois
-   primeiros quadros (compilação do shader) e recomeça se a aba ficou parada. */
+/* Fps da janela recente. A média acumulada esconderia uma queda longa depois de um começo rápido.
+   Só acusa lentidão depois de várias janelas consecutivas (pelo menos 2,4 s); ignora os dois
+   primeiros quadros (compilação do shader), um tranco isolado e recomeça se a aba ficou parada
+   ou se o fps se recuperou. */
 export function criarMedidorFps() {
-  let ultimo = 0, quadros = 0, tempo = 0, pular = 2;
-  const zerar = () => { ultimo = 0; quadros = 0; tempo = 0; pular = 2; };
+  let ultimo = 0, pular = 2, lentoDesde = 0;
+  const amostras = [];
+  const zerar = () => { ultimo = 0; pular = 2; lentoDesde = 0; amostras.length = 0; };
+  const soma = () => amostras.reduce((s, a) => s + a.dt, 0);
+  const vao = () => (amostras.length ? amostras[amostras.length - 1].t - amostras[0].t + amostras[0].dt : 0);
+  const fpsJanela = () => { const tempo = soma(); return tempo ? (amostras.length * 1000) / tempo : 0; };
+  const janelaLenta = () => vao() >= JANELA_FPS_MS && fpsJanela() < FPS_MINIMO;
   return {
     zerar,
     quadro(agora) {
       const passo = ultimo ? agora - ultimo : 0;
       ultimo = agora;
       if (!passo) return;
-      if (passo > 1000) { zerar(); return; }
+      if (passo > 1000) { zerar(); ultimo = agora; return; }
       if (pular > 0) { pular -= 1; return; }
-      quadros += 1; tempo += passo;
+      amostras.push({ t: agora, dt: passo });
+      while (amostras.length > 2 && agora - amostras[1].t >= JANELA_FPS_MS) amostras.shift();
+      if (janelaLenta()) { if (!lentoDesde) lentoDesde = agora - vao(); }
+      else lentoDesde = 0;
     },
-    fps: () => (tempo ? (quadros * 1000) / tempo : 0),
-    lento: () => tempo >= JANELA_FPS_MS && (quadros * 1000) / tempo < FPS_MINIMO
+    fps: fpsJanela,
+    lento: () => lentoDesde > 0 && ultimo - lentoDesde >= LENTIDAO_FPS_MS
   };
 }
 

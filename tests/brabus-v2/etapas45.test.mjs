@@ -171,10 +171,39 @@ test('sonda de WebGL devolve o contexto que abriu', () => {
 test('medidor de fps: só acusa lentidão sustentada', () => {
   const correr = (passo, ms) => { const m = criarMedidorFps(); for (let t = 1; t <= ms; t += passo) m.quadro(t); return m; };
   assert.equal(correr(16, 900).lento(), false);
-  assert.equal(correr(50, 900).lento(), true);
+  assert.equal(correr(50, 3000).lento(), true);
+  assert.equal(correr(50, 1200).lento(), false, 'uma janela lenta não basta');
   assert.equal(correr(50, 300).lento(), false, 'janela curta não conta');
   const aba = criarMedidorFps(); [1, 17, 33, 49, 5000, 5016, 5032, 5048].forEach((t) => aba.quadro(t));
   assert.equal(aba.lento(), false, 'aba parada não é lentidão');
+  const recente = criarMedidorFps();
+  for (let t = 1; t <= 30000; t += 16) recente.quadro(t);
+  assert.equal(recente.lento(), false, 'começo rápido não pode mascarar a janela');
+  for (let t = 30016; t <= 40000; t += 50) recente.quadro(t);
+  assert.equal(recente.lento(), true, 'queda sustentada depois de 30 s rápidos');
+  const tranco = criarMedidorFps();
+  for (let t = 1; t <= 2000; t += 16) tranco.quadro(t);
+  tranco.quadro(2080);
+  for (let t = 2096; t <= 2800; t += 16) tranco.quadro(t);
+  assert.equal(tranco.lento(), false, 'um tranco isolado não troca o modo');
+  const oscila = criarMedidorFps();
+  let t = 1;
+  for (let i = 0; i < 80; i++) { t += 32; oscila.quadro(t); }
+  assert.equal(oscila.lento(), false);
+  t += 80; oscila.quadro(t);
+  assert.ok(oscila.fps() < 30, 'o tranco derruba a janela: ' + oscila.fps().toFixed(2));
+  assert.equal(oscila.lento(), false, 'oscilação isolada a 31,25 fps não troca o modo');
+  for (let i = 0; i < 40; i++) { t += 32; oscila.quadro(t); }
+  assert.equal(oscila.lento(), false, 'depois de recuperar, a oscilação isolada continua sem troca');
+  const recupera = criarMedidorFps();
+  for (let u = 1; u <= 1600; u += 50) recupera.quadro(u);
+  assert.equal(recupera.lento(), false, '1,6 s a 20 fps ainda não confirma');
+  for (let u = 1616; u <= 2800; u += 16) recupera.quadro(u);
+  assert.equal(recupera.lento(), false, 'recuperar o fps zera a contagem');
+  for (let u = 2850; u <= 4400; u += 50) recupera.quadro(u);
+  assert.equal(recupera.lento(), false, 'nova queda curta depois da recuperação não conta a anterior');
+  for (let u = 4450; u <= 5600; u += 50) recupera.quadro(u);
+  assert.equal(recupera.lento(), true, 'queda sustentada para 20 fps troca o modo');
 });
 
 /* Bancada do gestor: conta canvas e palcos vivos. */
@@ -294,11 +323,11 @@ function canvasFalso() {
 const TOTAL = 3000;
 const ITENS = [{ valor: 10, heroi: true }, { valor: 6 }, { valor: 3 }];
 
-test('palco 3D: anima, para sozinho e os pontos continuam na tela', (t) => {
+test('palco 3D: anima, segue vivo e os pontos continuam na tela', (t) => {
   const amb = ambiente3d(t, 3), { THREE, c } = tresFalso(), medidas = [];
-  const palco = criarPalco(canvasFalso(), { THREE, picape: projetarCarro([lerBin('picape-1.bin')]), total: TOTAL, baixar: () => new Promise(() => {}), aoMedir: (m) => medidas.push(m), reduzido: false });
+  const palco = criarPalco(canvasFalso(), { THREE, picape: projetarCarro([lerBin('picape-1.bin')]), total: TOTAL, baixar: () => new Promise(() => {}), urlLogo: null, aoMedir: (m) => medidas.push(m), reduzido: false });
   assert.equal(c.dpr, 1.5, 'densidade limitada');
-  assert.equal(palco.parado(), true); assert.equal(c.desenhos, 1);
+  assert.equal(palco.parado(), false); assert.ok(c.desenhos >= 1);
   palco.grafico('colunas', ITENS);
   assert.equal(palco.parado(), false); assert.equal(medidas.at(-1).barras.length, 3);
   const g = c.pontos.geometry.attributes;
@@ -308,10 +337,10 @@ test('palco 3D: anima, para sozinho e os pontos continuam na tela', (t) => {
   palco.carro(); // interrompe no meio: a partida é onde os pontos estavam
   assert.ok(Array.from(g.posA.array).every(Number.isFinite));
   amb.correr(1500, 16);
-  assert.equal(palco.progresso(), 1); assert.equal(palco.parado(), true); assert.equal(amb.fila.size, 0);
+  assert.equal(palco.progresso(), 1); assert.equal(palco.parado(), false); assert.ok(amb.fila.size > 0);
   assert.equal(dentro(), -1, 'o carro cabe no palco');
-  const parado = c.desenhos; amb.correr(500, 16);
-  assert.equal(c.desenhos, parado, 'parado não desenha');
+  const vivos = c.desenhos; amb.correr(500, 16);
+  assert.ok(c.desenhos > vivos, 'o carro segue em movimento');
   palco.destruir();
 });
 
@@ -338,7 +367,7 @@ test('palco 3D: fps baixo avisa; movimento reduzido troca sem animar; perda de c
   const base = { THREE, picape, total: TOTAL, baixar: () => new Promise(() => {}) };
   const palco = criarPalco(canvas, { ...base, reduzido: false, aoLento: () => { lentos += 1; }, aoPerder: () => { perdas += 1; } });
   palco.grafico('colunas', ITENS); amb.correr(1000, 16); assert.equal(lentos, 0);
-  palco.carro(); palco.grafico('colunas', ITENS); amb.correr(1200, 60); assert.equal(lentos, 1);
+  palco.carro(); palco.grafico('colunas', ITENS); amb.correr(3000, 60); assert.equal(lentos, 1);
   canvas.ouvintes.webglcontextlost({ preventDefault() {} }); assert.equal(perdas, 1);
   palco.destruir();
   const quieto = criarPalco(canvasFalso(), { ...base, reduzido: true });

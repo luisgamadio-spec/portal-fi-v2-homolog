@@ -57,9 +57,9 @@ test('a forma da abertura tem pontos finitos, vermelho só numa minoria, e a pos
   assert.doesNotMatch(css, /#bv2Raiz \.bv2Convite\{[^}]*28ch/);
 });
 
-test('cache da v2 continua em 20261231v14', () => {
-  assert.match(ler('assets/js/brabus-v2/entrada.js'), /VERSAO = '20261231v14'/);
-  assert.match(ler('assets/js/brabus-v2/controlador.mjs'), /VERSAO_3D = '20261231v14'/);
+test('cache da v2 continua em 20261231v15', () => {
+  assert.match(ler('assets/js/brabus-v2/entrada.js'), /VERSAO = '20261231v15'/);
+  assert.match(ler('assets/js/brabus-v2/controlador.mjs'), /VERSAO_3D = '20261231v15'/);
 });
 
 function telaDeMentira() {
@@ -107,10 +107,10 @@ function ambiente(t, ctx2d) {
   };
 }
 
-test('palco leve: a forma da abertura se mexe e o gráfico em silêncio para', (t) => {
+test('palco leve: a forma da abertura se mexe e o gráfico em silêncio segue sutil', (t) => {
   const { quadros, ctx } = telaDeMentira(), amb = ambiente(t, ctx);
   const canvas = { getContext: () => ctx, getBoundingClientRect: () => ({ width: 1200, height: 700 }) };
-  const palco = criarPalcoLeve(canvas, { urlCarro: null, cena: { tipo: 'forma' }, reduzido: false });
+  const palco = criarPalcoLeve(canvas, { urlCarro: null, urlLogo: null, cena: { tipo: 'forma' }, reduzido: false });
   assert.equal(palco.animando(), true);
   amb.correr(400);
   const a = quadros.at(-1);
@@ -121,7 +121,12 @@ test('palco leve: a forma da abertura se mexe e o gráfico em silêncio para', (
   assert.ok(media > 2, 'deslocamento médio de ' + media.toFixed(2) + ' px');
   palco.grafico('colunas', [{ valor: 4, heroi: true }, { valor: 2 }]);
   amb.correr(1200);
-  assert.equal(palco.animando(), false);
+  assert.equal(palco.animando(), true);
+  const g1 = quadros.at(-1);
+  amb.correr(700);
+  const g2 = quadros.at(-1);
+  const sutil = g1.reduce((s, p, i) => s + Math.hypot(p[0] - g2[i][0], p[1] - g2[i][1]), 0) / g1.length;
+  assert.ok(sutil > 0.8 && sutil < 8, 'gráfico sutil: ' + sutil.toFixed(2) + ' px');
   palco.destruir();
   assert.equal(amb.fila.size, 0);
 });
@@ -129,11 +134,11 @@ test('palco leve: a forma da abertura se mexe e o gráfico em silêncio para', (
 test('palco leve: movimento reduzido deixa a forma parada; aba oculta pausa', (t) => {
   const { ctx } = telaDeMentira(), amb = ambiente(t, ctx);
   const canvas = { getContext: () => ctx, getBoundingClientRect: () => ({ width: 1200, height: 700 }) };
-  const quieto = criarPalcoLeve(canvas, { urlCarro: null, cena: { tipo: 'forma' }, reduzido: true });
+  const quieto = criarPalcoLeve(canvas, { urlCarro: null, urlLogo: null, cena: { tipo: 'forma' }, reduzido: true });
   assert.equal(quieto.animando(), false);
   quieto.destruir();
 
-  const palco = criarPalcoLeve(canvas, { urlCarro: null, cena: { tipo: 'forma' }, reduzido: false });
+  const palco = criarPalcoLeve(canvas, { urlCarro: null, urlLogo: null, cena: { tipo: 'forma' }, reduzido: false });
   assert.equal(palco.animando(), true);
   globalThis.document.hidden = true;
   amb.ouvintes.visibilitychange();
@@ -159,7 +164,7 @@ function tresFalso() {
   };
 }
 
-test('palco 3D: a forma da abertura gira só nos uniforms e o gráfico em silêncio para', (t) => {
+test('palco 3D: a forma da abertura gira só nos uniforms e o gráfico em silêncio segue sutil', (t) => {
   const amb = ambiente(t), { THREE, c } = tresFalso();
   const b = fs.readFileSync(path.join(RAIZ, 'assets/js/br-pontos/carros/picape-1.bin'));
   const picape = projetarCarro([b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)]);
@@ -180,7 +185,8 @@ test('palco 3D: a forma da abertura gira só nos uniforms e o gráfico em silên
   amb.correr(1200);
   palco.definirFalando(false);
   amb.correr(400);
-  assert.equal(palco.animando(), false);
+  assert.equal(palco.animando(), true);
+  assert.ok(c.u.uOnda.value > 2 && c.u.uOnda.value < 5, 'onda sutil do gráfico: ' + c.u.uOnda.value);
   assert.equal(c.u.uForma.value, 0);
   assert.equal(fracaoVermelha(cores), 0, 'gráfico 3D sem vermelho');
   palco.forma();

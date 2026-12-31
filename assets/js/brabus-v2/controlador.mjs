@@ -4,15 +4,15 @@
    Só um controlador vive no documento (window.__BRV2_CONTROLADOR); o substituído não pergunta nem fala.
    A tela só muda por ação da pessoa ou pela chegada da resposta que ela pediu. O único temporizador é o
    limite da leitura: sem ele, uma consulta que nunca volta deixaria o Perguntar desabilitado para sempre. O palco 3D só é importado quando for usado. */
-import { ESTADOS } from './contratos.mjs?v=20261231v14';
-import { interpretar } from './interpretar.mjs?v=20261231v14';
-import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v14';
-import { montar, veiculoDe } from './montar.mjs?v=20261231v14';
-import { criarPalco as criarPalcoLeve, TEXTO_ABERTURA, TONS_CSS } from './palco2d.mjs?v=20261231v14';
-import { criarGestorDePalco } from './modo.mjs?v=20261231v14';
-import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v14';
+import { ESTADOS } from './contratos.mjs?v=20261231v15';
+import { interpretar } from './interpretar.mjs?v=20261231v15';
+import { consultar, limparCache, prebuscar } from './consultar.mjs?v=20261231v15';
+import { montar, veiculoDe } from './montar.mjs?v=20261231v15';
+import { criarPalco as criarPalcoLeve, TEXTO_ABERTURA, TONS_CSS } from './palco2d.mjs?v=20261231v15';
+import { criarGestorDePalco } from './modo.mjs?v=20261231v15';
+import { criarVoz, textoParaFalar } from './voz.mjs?v=20261231v15';
 
-const VERSAO_3D = '20261231v14';
+const VERSAO_3D = '20261231v15';
 
 const LIMITE_LEITURA_MS = 60000;
 
@@ -72,7 +72,7 @@ export function reduzir(estado, ev) {
     case 'FALADA':
       return Object.assign({}, estado, { falada: ev.texto || '', status: ev.mensagem || '' });
     case 'MODO':
-      return Object.assign({}, estado, { leve: ev.leve, status: STATUS_MODO[ev.motivo] || estado.status });
+      return Object.assign({}, estado, { leve: ev.leve, status: STATUS_MODO[ev.motivo] || (ev.leve ? estado.status : '') });
     case 'STATUS':
       return Object.assign({}, estado, { status: ev.mensagem || '' });
     default:
@@ -330,7 +330,7 @@ export function abrir(opcoes) {
 
   const gestor = criarGestorDePalco({
     novoCanvas: dom.novoCanvas,
-    criarLeve: (canvas, extras) => criarPalcoLeve(canvas, Object.assign({ urlCarro: op.urlCarro }, extras)),
+    criarLeve: (canvas, extras) => criarPalcoLeve(canvas, Object.assign({ urlCarro: null, urlLogo: op.urlLogo }, extras)),
     carregar3d: (sinal) => import('./palco3d.mjs?v=' + VERSAO_3D).then((m) => m.carregar(sinal)),
     reduzido: () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
     aoMedir: (m) => posicionarRotulos(rotulos, m),
@@ -418,9 +418,9 @@ export function abrir(opcoes) {
     dom.verSugestoes.hidden = escolher || !estado.sugestoes.length;
     abrirSugestoes(escolher);
     rotulos = criarRotulos(dom.rotulos, estado.tela);
-    if (estado.tela && estado.tela.forma !== 'carro') gestor.grafico(estado.tela.forma, estado.tela.itens);
-    else if (!estado.tela && (estado.nome === ESTADOS.ABRINDO || estado.nome === ESTADOS.PRONTO)) gestor.forma();
-    else gestor.carro(estado.tela ? estado.tela.veiculo : estado.veiculo);
+    const temGrafico = !!(estado.tela && estado.tela.forma !== 'carro' && estado.tela.itens && estado.tela.itens.length);
+    if (temGrafico) gestor.grafico(estado.tela.forma, estado.tela.itens);
+    else gestor.forma();
     manterVivo();
     marcarRolagem();
   }

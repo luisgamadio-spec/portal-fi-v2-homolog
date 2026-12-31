@@ -126,7 +126,7 @@ function somDeMentira(automatico) {
   return s;
 }
 
-const abrirV2 = (som) => abrir({ urlCarro: null, hoje: () => HOJE, deps: dependencias(), depsVoz: som.deps });
+const abrirV2 = (som) => abrir({ urlCarro: null, urlLogo: null, hoje: () => HOJE, deps: dependencias(), depsVoz: som.deps });
 
 // ------------------------------------------------------------------ 1. uma voz só
 
@@ -293,7 +293,7 @@ const PERGUNTAS = [
   ['compara outubro, novembro e dezembro', 'comparacao_3m']
 ];
 
-test('cena: toda pergunta vira gráfico animado, segue viva durante a fala e para quando ela acaba', async (t) => {
+test('cena: toda pergunta vira gráfico animado, segue viva durante a fala e continua sutil quando ela acaba', async (t) => {
   const nav = navegador(t), som = somDeMentira(true), v2 = abrirV2(som);
   nav.clicar('bv2Ouvir');
   nav.correr(2000);
@@ -315,19 +315,19 @@ test('cena: toda pergunta vira gráfico animado, segue viva durante a fala e par
     som.audios[0].acabar();
     assert.equal(v2.falando(), false, frase);
     nav.correr(1000);
-    assert.equal(v2.animando(), false, frase + ': em silêncio, não gasta GPU'); assert.equal(nav.fila.size, 0, frase);
+    assert.equal(v2.animando(), true, frase + ': o gráfico segue sutil em silêncio');
   }
   v2.fechar(false);
 });
 
-test('cena: sem voz, anima a resposta e para; recusa volta ao carro animando', async (t) => {
+test('cena: sem voz, anima a resposta e segue sutil; recusa volta à forma animada', async (t) => {
   const nav = navegador(t), v2 = abrirV2(somDeMentira());
   await v2.perguntar('como está o grupo'); nav.correr(1500);
-  assert.equal(v2.animando(), false);
+  assert.equal(v2.animando(), true);
   const antes = v2.transicoes();
   await v2.perguntar('qual o salário do vendedor');
   assert.equal(v2.estado().nome, 'RECUSA'); assert.ok(v2.transicoes() > antes); assert.equal(v2.animando(), true);
-  nav.correr(1500); assert.equal(v2.animando(), false);
+  nav.correr(1500); assert.equal(v2.animando(), true);
   v2.fechar(false);
 });
 
@@ -345,10 +345,10 @@ test('cena leve: pergunta repetida, em cache e sem voz, desloca de verdade os po
   let consultas = 0;
   const deps = dependencias(), { loadMetrics, loadModels } = deps.provider;
   deps.provider = { loadMetrics: (i) => { consultas += 1; return loadMetrics(i); }, loadModels: (i) => { consultas += 1; return loadModels(i); } };
-  const v2 = abrir({ urlCarro: null, hoje: () => HOJE, deps, depsVoz: somDeMentira().deps });
+  const v2 = abrir({ urlCarro: null, urlLogo: null, hoje: () => HOJE, deps, depsVoz: somDeMentira().deps });
   for (const frase of ['como está o grupo', 'planos em dezembro']) {
     await v2.perguntar(frase); await passar(); nav.correr(2000);
-    assert.equal(v2.animando(), false, frase); assert.equal(v2.falando(), false, frase);
+    assert.equal(v2.animando(), true, frase); assert.equal(v2.falando(), false, frase);
     const repouso = quadros.at(-1), feitas = consultas;
     assert.equal(repouso.length, TOTAL_PONTOS); assert.ok(feitas > 0);
     for (let vez = 0; vez < 2; vez++) {
@@ -361,8 +361,8 @@ test('cena leve: pergunta repetida, em cache e sem voz, desloca de verdade os po
       assert.ok(media(pico) > 10, frase + ': deslocamento médio de ' + media(pico).toFixed(2) + ' px no pico');
       assert.ok(pico.filter((d) => d > 1).length > TOTAL_PONTOS * 0.9, frase + ': quase todos os pontos se mexem');
       assert.ok(porQuadro.filter((d) => media(d) > 1).length > 20, frase + ': o movimento dura, não é um salto');
-      assert.ok(Math.max(...porQuadro.at(-1)) < 0.01, frase + ': e o gráfico se refaz no mesmo lugar');
-      assert.equal(v2.animando(), false, frase); assert.equal(nav.fila.size, 0, frase);
+      assert.ok(media(porQuadro.at(-1)) < 8, frase + ': e o gráfico se refaz no mesmo lugar, com movimento sutil');
+      assert.equal(v2.animando(), true, frase);
     }
   }
   v2.fechar(false);
@@ -372,7 +372,7 @@ test('cena leve: com prefers-reduced-motion, a repetição não desloca nada', (
   const { quadros, ctx } = telaDeMentira(), nav = navegador(t, ctx), antes = globalThis.matchMedia;
   globalThis.matchMedia = (q) => ({ matches: q === '(prefers-reduced-motion: reduce)' });
   t.after(() => { globalThis.matchMedia = antes; });
-  const palco = criarPalcoLeve(globalThis.document.createElement('canvas'), { urlCarro: null });
+  const palco = criarPalcoLeve(globalThis.document.createElement('canvas'), { urlCarro: null, urlLogo: null });
   const itens = [{ valor: 3, heroi: true }, { valor: 2 }];
   palco.grafico('colunas', itens);
   const repouso = quadros.at(-1);
@@ -419,7 +419,7 @@ test('cena 3D: durante a fala só os uniforms mudam, sem refazer a geometria; mo
     assert.ok(c.u.uTempo.value > tempo + 2.5); assert.ok(c.desenhos > desenhos + 180); assert.ok(c.u.uOnda.value > 0);
     assert.ok(dados.every((a) => a.needsUpdate === false), 'nenhum atributo reenviado à GPU');
     palco.definirFalando(false); nav.correr(1000);
-    assert.equal(palco.animando(), false); assert.equal(c.u.uOnda.value, 0); assert.equal(nav.fila.size, 0);
+    assert.equal(palco.animando(), true); assert.ok(c.u.uOnda.value > 0); assert.ok(nav.fila.size > 0);
   }
   palco.destruir();
 
@@ -440,7 +440,7 @@ test('cena 3D: repetir o mesmo gráfico também desloca os pontos na tela', (t) 
     return [600 + (pos[i * 3] - 600) * e, 350 + (pos[i * 3 + 1] - 350) * e];
   });
   palco.grafico('colunas', itens); nav.correr(1500);
-  assert.equal(palco.animando(), false);
+  assert.equal(palco.animando(), true);
   const repouso = naTela(attr.position.array);
   palco.carro(); palco.grafico('colunas', itens); // como na resposta em cache: sem quadro entre as duas
   assert.ok(Math.max(...distancias(naTela(attr.posA.array), repouso)) < 0.01, 'parte exatamente do destino');
